@@ -537,7 +537,8 @@ class inventario_janela : public cataimgui::window
                 guardar_alvo = selecionado;
                 guardar_quadro = ImGui::GetFrameCount();
             }
-            const std::string receitas = "Ver receitas que usam " + remove_color_tags( it.tname( 1, false ) );
+            // Só o nome do tipo ("garrafa de plástico"), sem conteúdo nem estado.
+            const std::string receitas = "Ver receitas que usam " + item::nname( it.typeId() );
             if( ui_estilo::botao_secundario( receitas.c_str() ) ) {
                 pedido = pedido_acao{ tipo_acao::receitas, selecionado, item_location() };
             }
@@ -588,8 +589,10 @@ class inventario_janela : public cataimgui::window
             const auto [nome, extra] = nome_e_extra( it );
             ImGui::PushID( loc.get_item() );
             const bool sel = selecionado && selecionado.get_item() == loc.get_item();
-            const std::string rotulo = "      " + nome;
-            ImGui::Selectable( rotulo.c_str(), sel, ImGuiSelectableFlags_AllowDoubleClick );
+            // O nome é desenhado à parte, depois da quantidade, para poder ser
+            // cortado com "…" quando não couber.
+            ImGui::Selectable( "##linha", sel, ImGuiSelectableFlags_AllowDoubleClick,
+                               ImVec2( 0.0f, ImGui::GetTextLineHeight() ) );
             interagir( loc, carregado, true );
             const ImVec2 a = ImGui::GetItemRectMin();
             const ImVec2 b = ImGui::GetItemRectMax();
@@ -608,8 +611,14 @@ class inventario_janela : public cataimgui::window
                                             ui_estilo::cor_falta_fundo, ui_estilo::cor_falta ) - 6.0f;
             }
             if( it.damage_level() > 0 ) {
-                pilula_a_direita( direita, y_texto, "danificado", ui_estilo::cor_falta_fundo, ui_estilo::cor_falta );
+                direita = pilula_a_direita( direita, y_texto, "danificado", ui_estilo::cor_falta_fundo,
+                                            ui_estilo::cor_falta ) - 6.0f;
             }
+            const float x_nome = a.x + 22.0f;
+            const float limite = std::max( x_nome + 20.0f, direita - 6.0f );
+            ImGui::RenderTextEllipsis( ImGui::GetWindowDrawList(), ImVec2( x_nome, y_texto ),
+                                       ImVec2( limite, y_texto + ImGui::GetTextLineHeight() ), limite, limite,
+                                       nome.c_str(), nullptr, nullptr );
             ImGui::PopID();
         }
 

@@ -414,7 +414,8 @@ class fabricacao_janela : public cataimgui::window
                 ImGui::PopStyleColor();
                 return;
             }
-            const float largura_situacao = ImGui::CalcTextSize( "falta mais" ).x + 18.0f;
+            // Largura da pílula mais larga ("pode treinar"), mais a folga da pílula.
+            const float largura_situacao = ImGui::CalcTextSize( "pode treinar" ).x + 22.0f;
             ImGui::PushStyleVar( ImGuiStyleVar_ItemSpacing, ImVec2( 10.0f, 4.0f ) );
             ImGui::PushStyleVar( ImGuiStyleVar_SelectableTextAlign, ImVec2( 0.0f, 0.5f ) );
             const float altura_linha = ImGui::GetTextLineHeight() + 12.0f;
