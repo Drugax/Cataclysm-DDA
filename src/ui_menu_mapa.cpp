@@ -2,6 +2,7 @@
 
 #include <imgui/imgui.h>
 #include <algorithm>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -20,6 +21,7 @@
 #include "output.h"
 #include "point.h"
 #include "string_formatter.h"
+#include "ui_construcao.h"
 #include "ui_estilo.h"
 #include "ui_manager.h"
 
@@ -203,6 +205,12 @@ menu_mapa_ui::escolha menu_mapa_ui::escolher( const tripoint_bub_ms &alvo )
             if( !here.i_at( alvo ).empty() ) {
                 opcoes.push_back( { escolha::pegar, string_format( "Pegar itens (%d)",
                                     static_cast<int>( here.i_at( alvo ).size() ) ) } );
+            }
+            if( const std::optional<std::string> cavar = construcao_ui::cavar_possivel( alvo ) ) {
+                opcoes.push_back( { escolha::cavar, *cavar } );
+            }
+            if( !u.in_vehicle && !u.is_mounted() ) {
+                opcoes.push_back( { escolha::construir, "Construir aqui…" } );
             }
         } else {
             opcoes.push_back( { escolha::andar, "Andar até aqui" } );

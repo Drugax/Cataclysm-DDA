@@ -197,6 +197,9 @@ class uistatedata
         // Nova interface: itens que o jogador já fabricou ao menos uma vez
         // (a tela de fabricação mostra "?" no desenho dos outros).
         std::set<itype_id> itens_fabricados;
+        // Nova interface: construções que o jogador já terminou ao menos uma vez
+        // (a tela de construção mostra "?" no desenho das outras).
+        std::set<construction_group_str_id> construcoes_feitas;
 
         bionic_ui_sort_mode bionic_sort_mode = bionic_ui_sort_mode::POWER;
 

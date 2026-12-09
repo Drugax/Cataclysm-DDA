@@ -2305,20 +2305,23 @@ cata_tiles::find_tile_looks_like_by_string_id( std::string_view id, TILE_CATEGOR
     return find_tile_looks_like( obj.looks_like, category, "", looks_like_jumps_limit - 1 );
 }
 
-const texture *cata_tiles::sprite_de_item( const std::string &id, const std::string &variant ) const
+const texture *cata_tiles::sprite_de_item( const std::string &id, const std::string &variant,
+        TILE_CATEGORY categoria ) const
 {
     if( !tileset_ptr ) {
         return nullptr;
     }
-    std::optional<tile_lookup_res> res = find_tile_looks_like( id, TILE_CATEGORY::ITEM, variant );
+    std::optional<tile_lookup_res> res = find_tile_looks_like( id, categoria, variant );
     if( !res ) {
         return nullptr;
     }
     const tile_type &tipo = res->tile();
-    if( tipo.fg.empty() ) {
+    // Itens e móveis costumam usar o primeiro plano (fg); alguns pisos só têm fundo (bg).
+    const auto &camada = !tipo.fg.empty() ? tipo.fg : tipo.bg;
+    if( camada.empty() ) {
         return nullptr;
     }
-    const std::vector<int> &sprites = tipo.fg.begin()->obj;
+    const std::vector<int> &sprites = camada.begin()->obj;
     if( sprites.empty() || sprites.front() < 0 ) {
         return nullptr;
     }

@@ -1239,7 +1239,6 @@ void place_construction( std::vector<construction_group_str_id> const &groups )
             valid_pair = valid_constructions_near_player( groups, total_inv, player_character );
     std::map<tripoint_bub_ms, const construction *> &valid = valid_pair.first;
     std::vector<construction *> &cons = valid_pair.second;
-    map &here = get_map();
 
     bool blink = true;
     std::optional<tripoint_bub_ms> mouse_pos;
@@ -1290,6 +1289,13 @@ void place_construction( std::vector<construction_group_str_id> const &groups )
         cons.front()->explain_failure( pnt );
         return;
     }
+    place_construction_at( *valid.find( pnt )->second, pnt );
+}
+
+void place_construction_at( const construction &con, const tripoint_bub_ms &pnt )
+{
+    avatar &player_character = get_avatar();
+    map &here = get_map();
     // Maybe there is already a partial_con on an existing trap, that isn't caught by the usual trap-checking.
     // because the pre-requisite construction is already a trap anyway.
     // This shouldn't normally happen, unless it's a spike pit being built on a pit for example.
@@ -1300,7 +1306,6 @@ void place_construction( std::vector<construction_group_str_id> const &groups )
         return;
     }
     std::list<item> used;
-    const construction &con = *valid.find( pnt )->second;
     // create the partial construction struct
     partial_con pc;
     pc.id = con.id;
@@ -1352,6 +1357,10 @@ void complete_construction( Character *you )
     }
     const construction &built = pc->id.obj();
     you->activity.str_values.emplace_back( built.str_id );
+    if( you->is_avatar() ) {
+        // Nova interface: o desenho desta construção deixa de ser "?".
+        uistate.construcoes_feitas.insert( built.group );
+    }
     const auto award_xp = [&]( Character & practicer ) {
         for( const auto &pr : built.required_skills ) {
             practicer.practice( pr.first, static_cast<int>( ( 10 + 15 * pr.second ) *

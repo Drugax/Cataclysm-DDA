@@ -31,6 +31,9 @@ const tema turquesa = { rgb( 23, 112, 124 ), rgb( 31, 138, 152 ), rgb( 43, 179, 
 const tema laranja = { rgb( 201, 74, 20 ), rgb( 226, 86, 27 ), rgb( 240, 138, 93 ),
                        rgb( 255, 176, 143 ), rgb( 46, 28, 18 ), rgb( 58, 34, 23 )
                      };
+const tema verde = { rgb( 70, 122, 40 ), rgb( 86, 146, 50 ), rgb( 132, 190, 86 ),
+                     rgb( 190, 230, 150 ), rgb( 24, 38, 17 ), rgb( 31, 48, 22 )
+                   };
 const tema neutro = { rgb( 58, 63, 70 ), rgb( 74, 80, 88 ), rgb( 141, 147, 154 ),
                       rgb( 233, 231, 227 ), rgb( 31, 34, 38 ), rgb( 42, 46, 51 )
                     };
@@ -242,14 +245,11 @@ SDL_Rect parte_visivel( SDL_Texture *origem, const SDL_Rect &r )
 } // namespace
 #endif
 
-bool sprite_do_tipo( const std::string &id, const std::string &variante, const ImVec2 &centro,
-                     float lado )
-{
 #if defined(TILES)
-    if( !use_tiles || !tilecontext ) {
-        return false;
-    }
-    const texture *t = tilecontext->sprite_de_item( id, variante );
+namespace
+{
+bool desenhar_textura( const texture *t, const ImVec2 &centro, float lado )
+{
     if( t == nullptr || t->sdl_texture() == nullptr ) {
         return false;
     }
@@ -274,9 +274,38 @@ bool sprite_do_tipo( const std::string &id, const std::string &variante, const I
     ImGui::GetWindowDrawList()->AddImage( static_cast<ImTextureID>( reinterpret_cast<std::uintptr_t>
                                           ( t->sdl_texture() ) ), a, ImVec2( a.x + w, a.y + h ), uv0, uv1 );
     return true;
+}
+} // namespace
+#endif
+
+bool sprite_do_tipo( const std::string &id, const std::string &variante, const ImVec2 &centro,
+                     float lado )
+{
+#if defined(TILES)
+    if( !use_tiles || !tilecontext ) {
+        return false;
+    }
+    return desenhar_textura( tilecontext->sprite_de_item( id, variante ), centro, lado );
 #else
     ( void )id;
     ( void )variante;
+    ( void )centro;
+    ( void )lado;
+    return false;
+#endif
+}
+
+bool sprite_do_mapa( const std::string &id, bool movel, const ImVec2 &centro, float lado )
+{
+#if defined(TILES)
+    if( !use_tiles || !tilecontext ) {
+        return false;
+    }
+    return desenhar_textura( tilecontext->sprite_de_item( id, "", movel ? TILE_CATEGORY::FURNITURE :
+                             TILE_CATEGORY::TERRAIN ), centro, lado );
+#else
+    ( void )id;
+    ( void )movel;
     ( void )centro;
     ( void )lado;
     return false;

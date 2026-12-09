@@ -10,8 +10,8 @@
  *
  * Cantos arredondados, cartões com fundo próprio, etiquetas em forma de
  * pílula e barras finas, no mesmo visual do desenho das telas. Cada tela
- * tem uma cor de destaque: turquesa (inventário), laranja (fabricação) e
- * neutra (menu do mapa).
+ * tem uma cor de destaque: turquesa (inventário), laranja (fabricação),
+ * verde (construção) e neutra (menu do mapa).
  */
 namespace ui_estilo
 {
@@ -28,6 +28,7 @@ struct tema {
 extern const tema turquesa;
 extern const tema laranja;
 extern const tema neutro;
+extern const tema verde;
 
 // Cores comuns a todas as telas.
 extern const ImVec4 cor_fundo;
@@ -71,6 +72,9 @@ void terminar_cartao();
 // em `centro`, mantendo a proporção. Devolve false se não houver tileset ou sprite.
 bool sprite_do_tipo( const std::string &id, const std::string &variante, const ImVec2 &centro,
                      float lado );
+// O mesmo, para um terreno (`movel` = false) ou móvel (`movel` = true) do mapa:
+// ex.: "t_wall_wood" ou "f_bed".
+bool sprite_do_mapa( const std::string &id, bool movel, const ImVec2 &centro, float lado );
 // Um "?" num quadrado arredondado: desenho ainda desconhecido.
 void interrogacao( const ImVec2 &centro, float lado );
 

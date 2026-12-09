@@ -91,6 +91,7 @@
 #include "timed_event.h"
 #include "translation.h"
 #include "translations.h"
+#include "ui_construcao.h"
 #include "ui_fabricacao.h"
 #include "ui_menu_mapa.h"
 #include "ui_inventario.h"
@@ -2801,7 +2802,7 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
             if( player_character.in_vehicle ) {
                 add_msg( m_info, _( "You can't construct while in a vehicle." ) );
             } else {
-                construction_menu( false );
+                construcao_ui::abrir();
             }
             break;
 
@@ -3310,6 +3311,12 @@ bool game::handle_action()
                     }
                     case escolha::inventario:
                         inventario_ui::abrir();
+                        return false;
+                    case escolha::cavar:
+                        construcao_ui::cavar( *mouse_target );
+                        return false;
+                    case escolha::construir:
+                        construcao_ui::abrir_em( *mouse_target );
                         return false;
                 }
             }

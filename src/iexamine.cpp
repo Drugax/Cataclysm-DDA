@@ -90,6 +90,7 @@
 #include "trap.h"
 #include "try_parse_integer.h"
 #include "uilist.h"
+#include "ui_fabricacao.h"
 #include "ui_manager.h"
 #include "uistate.h"
 #include "units.h"
@@ -7640,6 +7641,9 @@ void iexamine::workbench_internal( Character &you, const tripoint_bub_ms &examp,
                 you.add_msg_if_player( m_info, _( "You can't craft while you're in your shell." ) );
             } else if( you.has_effect( effect_incorporeal ) ) {
                 add_msg( m_info, _( "You lack the substance to affect anything." ) );
+            } else if( you.is_avatar() ) {
+                // Nova interface: a tela nova de fabricação, fabricando nesta bancada.
+                fabricacao_ui::abrir_na_bancada( examp );
             } else {
                 you.craft( examp );
             }

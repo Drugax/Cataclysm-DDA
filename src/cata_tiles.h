@@ -457,9 +457,10 @@ class cata_tiles
             return tileset_ptr != nullptr;
         }
 
-        /** Nova interface: primeiro sprite de um item no tileset atual (seguindo
-         *  "looks_like"), ou nullptr se o tileset não tiver um. */
-        const texture *sprite_de_item( const std::string &id, const std::string &variant ) const;
+        /** Nova interface: primeiro sprite de um item (ou de um terreno/móvel, conforme
+         *  `categoria`) no tileset atual, seguindo "looks_like"; nullptr se não houver. */
+        const texture *sprite_de_item( const std::string &id, const std::string &variant,
+                                       TILE_CATEGORY categoria = TILE_CATEGORY::ITEM ) const;
 
         /** Draw to screen */
         void draw( const point &dest, const tripoint_bub_ms &center, int width, int height,

@@ -22,6 +22,7 @@
 #include "inventory.h"
 #include "item.h"
 #include "itype.h"
+#include "map.h"
 #include "localized_comparator.h"
 #include "messages.h"
 #include "output.h"
@@ -163,9 +164,10 @@ ImVec4 cor_situacao( situacao s )
 class fabricacao_janela : public cataimgui::window
 {
     public:
-        fabricacao_janela( avatar &personagem, const std::optional<itype_id> &usando ) :
+        fabricacao_janela( avatar &personagem, const std::optional<itype_id> &usando,
+                           const std::optional<tripoint_bub_ms> &onde ) :
             cataimgui::window( "Fabricação", ImGuiWindowFlags_NoCollapse ), u( personagem ),
-            componente( usando ) {
+            componente( usando ), bancada( onde ) {
             if( componente ) {
                 aba = 2;
                 escolher_aba = true;
@@ -217,7 +219,12 @@ class fabricacao_janela : public cataimgui::window
             ImGui::TextUnformatted( "O que você quer fazer?" );
             ImGui::PopStyleColor();
             ImGui::SameLine();
-            ui_estilo::suave( "busque pelo nome do item ou da receita" );
+            if( bancada ) {
+                const std::string onde = "fabricando em: " + remove_color_tags( get_map().name( *bancada ) );
+                ui_estilo::suave( onde.c_str() );
+            } else {
+                ui_estilo::suave( "busque pelo nome do item ou da receita" );
+            }
             draw_filter( ctxt, filtrando );
             ImGui::SameLine();
             ImGui::PushStyleColor( ImGuiCol_Button, ImVec4( 0, 0, 0, 0 ) );
@@ -278,6 +285,10 @@ class fabricacao_janela : public cataimgui::window
         // Quando aberta por "Ver receitas que usam…" no inventário.
         std::optional<itype_id> componente;
         bool escolher_aba = false;
+    public:
+        // Bancada ou local de artesanato onde o item será feito (vazio = nas mãos).
+        std::optional<tripoint_bub_ms> bancada;
+    private:
         std::vector<info_receita> receitas;
         std::vector<size_t> visiveis;
         int contagem[4] = { 0, 0, 0, 0 };
@@ -626,27 +637,32 @@ bool pode_comecar( avatar &u, const recipe &r )
 
 namespace
 {
-void abrir_tela( const std::optional<itype_id> &componente );
+void abrir_tela( const std::optional<itype_id> &componente, const std::optional<tripoint_bub_ms> &bancada );
 } // namespace
 
 void fabricacao_ui::abrir()
 {
-    abrir_tela( std::nullopt );
+    abrir_tela( std::nullopt, std::nullopt );
 }
 
 void fabricacao_ui::abrir_usando( const itype_id &componente )
 {
-    abrir_tela( componente );
+    abrir_tela( componente, std::nullopt );
+}
+
+void fabricacao_ui::abrir_na_bancada( const tripoint_bub_ms &bancada )
+{
+    abrir_tela( std::nullopt, bancada );
 }
 
 namespace
 {
-void abrir_tela( const std::optional<itype_id> &componente )
+void abrir_tela( const std::optional<itype_id> &componente, const std::optional<tripoint_bub_ms> &bancada )
 {
     avatar &u = get_avatar();
     std::optional<pedido_fabricacao> pedido;
     {
-        fabricacao_janela janela( u, componente );
+        fabricacao_janela janela( u, componente, bancada );
         while( true ) {
             ui_manager::redraw();
             if( janela.pedido ) {
@@ -686,14 +702,14 @@ void abrir_tela( const std::optional<itype_id> &componente )
     switch( pedido->tipo ) {
         case tipo_pedido::fabricar:
             if( pedido->rec != nullptr && pode_comecar( u, *pedido->rec ) ) {
-                u.make_craft( pedido->rec->ident(), 1 );
+                u.make_craft( pedido->rec->ident(), 1, bancada );
             }
             break;
         case tipo_pedido::classico_na_receita:
-            u.craft( std::nullopt, pedido->rec != nullptr ? pedido->rec->ident() : recipe_id() );
+            u.craft( bancada, pedido->rec != nullptr ? pedido->rec->ident() : recipe_id() );
             break;
         case tipo_pedido::classico:
-            u.craft();
+            u.craft( bancada );
             break;
     }
 }

@@ -120,6 +120,8 @@ const std::vector<construction> &get_constructions();
 void standardize_construction_times( int time );
 
 void place_construction( std::vector<construction_group_str_id> const &groups );
+// Nova interface: começa `con` direto na casa `pnt` (já escolhida e válida), sem perguntar onde.
+void place_construction_at( const construction &con, const tripoint_bub_ms &pnt );
 void load_construction( const JsonObject &jo );
 void reset_constructions();
 construction_id construction_menu( bool blueprint );
