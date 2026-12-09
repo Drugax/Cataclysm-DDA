@@ -20,6 +20,7 @@
 #include "output.h"
 #include "point.h"
 #include "string_formatter.h"
+#include "ui_estilo.h"
 #include "ui_manager.h"
 
 namespace
@@ -27,11 +28,7 @@ namespace
 
 using menu_mapa_ui::escolha;
 
-// Cor do menu do mapa: cinza neutro, como a tela do jogo.
-const ImVec4 cor_fundo_titulo( 0.12f, 0.13f, 0.15f, 1.0f );
-const ImVec4 cor_borda( 0.40f, 0.43f, 0.47f, 1.0f );
-const ImVec4 cor_hover( 0.23f, 0.13f, 0.09f, 1.0f );
-const ImVec4 cor_texto_suave( 0.64f, 0.66f, 0.68f, 1.0f );
+const ImVec4 &cor_texto_suave = ui_estilo::cor_suave;
 
 struct opcao {
     escolha qual;
@@ -93,12 +90,13 @@ class menu_janela : public cataimgui::window
         }
 
         void draw() override {
-            ImGui::PushStyleColor( ImGuiCol_TitleBg, cor_fundo_titulo );
-            ImGui::PushStyleColor( ImGuiCol_TitleBgActive, cor_fundo_titulo );
-            ImGui::PushStyleColor( ImGuiCol_Border, cor_borda );
-            ImGui::PushStyleColor( ImGuiCol_HeaderHovered, cor_hover );
+            const ui_estilo::escopo estilo( ui_estilo::neutro );
+            ImGui::PushStyleColor( ImGuiCol_WindowBg, ui_estilo::cor_cartao );
+            ImGui::PushStyleColor( ImGuiCol_HeaderHovered, ui_estilo::laranja.fundo_suave );
+            ImGui::PushStyleVar( ImGuiStyleVar_ItemSpacing, ImVec2( 8.0f, 4.0f ) );
             cataimgui::window::draw();
-            ImGui::PopStyleColor( 4 );
+            ImGui::PopStyleVar();
+            ImGui::PopStyleColor( 2 );
         }
 
     protected:
@@ -118,7 +116,7 @@ class menu_janela : public cataimgui::window
                 ImGui::PushID( static_cast<int>( i ) );
                 const std::string rotulo = string_format( "%d  %s", static_cast<int>( i ) + 1, opcoes[i].rotulo );
                 if( ImGui::Selectable( rotulo.c_str(), false, ImGuiSelectableFlags_None,
-                                       ImVec2( 300.0f, 0.0f ) ) ) {
+                                       ImVec2( 300.0f, ImGui::GetTextLineHeight() + 10.0f ) ) ) {
                     resultado = opcoes[i].qual;
                     escolhido = true;
                 }

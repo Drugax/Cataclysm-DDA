@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <functional>
 #include <map>
+#include <set>
 #include <optional>
 #include <string>
 #include <vector>
@@ -30,19 +31,17 @@
 #include "skill.h"
 #include "string_formatter.h"
 #include "translation.h"
+#include "ui_estilo.h"
 #include "ui_manager.h"
 
 namespace
 {
 
-// Cor do modo fabricação: laranja (o inventário usa turquesa).
-const ImVec4 cor_fundo_titulo( 0.18f, 0.11f, 0.07f, 1.0f );
-const ImVec4 cor_principal( 0.79f, 0.29f, 0.08f, 1.0f );
-const ImVec4 cor_principal_clara( 0.94f, 0.54f, 0.36f, 1.0f );
-const ImVec4 cor_hover( 0.89f, 0.34f, 0.11f, 1.0f );
-const ImVec4 cor_texto_suave( 0.64f, 0.66f, 0.68f, 1.0f );
-const ImVec4 cor_tem( 0.56f, 0.86f, 0.90f, 1.0f );      // azul-claro: você tem
-const ImVec4 cor_falta( 1.0f, 0.69f, 0.56f, 1.0f );     // laranja-claro: falta
+// Cor do modo fabricação: laranja (o inventário usa turquesa). Ver ui_estilo.
+const ui_estilo::tema &tema_fab = ui_estilo::laranja;
+const ImVec4 &cor_texto_suave = ui_estilo::cor_suave;
+const ImVec4 &cor_tem = ui_estilo::cor_tem;
+const ImVec4 &cor_falta = ui_estilo::cor_falta;
 
 enum class situacao { pode, pouco, longe };
 
@@ -138,8 +137,13 @@ ImVec4 cor_situacao( situacao s )
 class fabricacao_janela : public cataimgui::window
 {
     public:
-        explicit fabricacao_janela( avatar &personagem ) :
-            cataimgui::window( "Fabricação", ImGuiWindowFlags_NoCollapse ), u( personagem ) {
+        fabricacao_janela( avatar &personagem, const std::optional<itype_id> &usando ) :
+            cataimgui::window( "Fabricação", ImGuiWindowFlags_NoCollapse ), u( personagem ),
+            componente( usando ) {
+            if( componente ) {
+                aba = 2;
+                escolher_aba = true;
+            }
             ctxt = input_context( "default", keyboard_mode::keychar );
             ctxt.register_action( "QUIT" );
             ctxt.register_action( "FILTER" );
@@ -160,19 +164,8 @@ class fabricacao_janela : public cataimgui::window
         std::optional<pedido_fabricacao> pedido;
 
         void draw() override {
-            ImGui::PushStyleColor( ImGuiCol_TitleBg, cor_fundo_titulo );
-            ImGui::PushStyleColor( ImGuiCol_TitleBgActive, cor_fundo_titulo );
-            ImGui::PushStyleColor( ImGuiCol_Border, cor_principal );
-            ImGui::PushStyleColor( ImGuiCol_Header, cor_principal );
-            ImGui::PushStyleColor( ImGuiCol_HeaderHovered, cor_hover );
-            ImGui::PushStyleColor( ImGuiCol_HeaderActive, cor_principal_clara );
-            ImGui::PushStyleColor( ImGuiCol_Button, cor_principal );
-            ImGui::PushStyleColor( ImGuiCol_ButtonHovered, cor_hover );
-            ImGui::PushStyleColor( ImGuiCol_Tab, cor_fundo_titulo );
-            ImGui::PushStyleColor( ImGuiCol_TabHovered, cor_hover );
-            ImGui::PushStyleColor( ImGuiCol_TabSelected, cor_principal );
+            const ui_estilo::escopo estilo( tema_fab );
             cataimgui::window::draw();
-            ImGui::PopStyleColor( 11 );
         }
 
     protected:
@@ -181,14 +174,34 @@ class fabricacao_janela : public cataimgui::window
         }
 
         void draw_controls() override {
+            if( componente ) {
+                ImGui::PushStyleColor( ImGuiCol_Text, tema_fab.texto_claro );
+                ImGui::Text( "Receitas que usam %s", item::nname( *componente ).c_str() );
+                ImGui::PopStyleColor();
+                ImGui::SameLine();
+                if( ImGui::SmallButton( "Ver todas as receitas" ) ) {
+                    componente.reset();
+                    calcular_receitas();
+                    aba_calculada = -1;
+                    detalhes_de = nullptr;
+                }
+                ImGui::Spacing();
+            }
+            ImGui::PushStyleColor( ImGuiCol_Text, tema_fab.texto_claro );
+            ImGui::TextUnformatted( "O que você quer fazer?" );
+            ImGui::PopStyleColor();
+            ImGui::SameLine();
+            ui_estilo::suave( "busque pelo nome do item ou da receita" );
+            draw_filter( ctxt, filtrando );
+            ImGui::SameLine();
+            ImGui::PushStyleColor( ImGuiCol_Button, ImVec4( 0, 0, 0, 0 ) );
+            ImGui::PushStyleColor( ImGuiCol_Border, ui_estilo::cor_borda );
+            ImGui::PushStyleVar( ImGuiStyleVar_FrameBorderSize, 1.0f );
             if( ImGui::Button( "Fabricação clássica" ) ) {
                 pedido = pedido_fabricacao{ tipo_pedido::classico, nullptr };
             }
-            ImGui::SameLine();
-            ImGui::PushStyleColor( ImGuiCol_Text, cor_texto_suave );
-            ImGui::TextUnformatted( "Busque pelo nome do que quer fazer." );
-            ImGui::PopStyleColor();
-            draw_filter( ctxt, filtrando );
+            ImGui::PopStyleVar();
+            ImGui::PopStyleColor( 2 );
             ImGui::Spacing();
 
             if( ImGui::BeginTabBar( "abas" ) ) {
@@ -200,23 +213,34 @@ class fabricacao_janela : public cataimgui::window
             }
             atualizar_lista_visivel();
 
+            ImGui::Spacing();
             const float altura = ImGui::GetContentRegionAvail().y - ImGui::GetTextLineHeightWithSpacing() * 1.8f;
-            if( ImGui::BeginTable( "colunas", 2, ImGuiTableFlags_Resizable | ImGuiTableFlags_BordersInnerV ) ) {
-                ImGui::TableSetupColumn( "Receitas", ImGuiTableColumnFlags_WidthStretch, 0.45f );
-                ImGui::TableSetupColumn( "Detalhes", ImGuiTableColumnFlags_WidthStretch, 0.55f );
+            ImGui::PushStyleVar( ImGuiStyleVar_CellPadding, ImVec2( 10.0f, 0.0f ) );
+            if( ImGui::BeginTable( "colunas", 2, ImGuiTableFlags_Resizable ) ) {
+                ImGui::TableSetupColumn( "Receitas", ImGuiTableColumnFlags_WidthStretch, 0.42f );
+                ImGui::TableSetupColumn( "Detalhes", ImGuiTableColumnFlags_WidthStretch, 0.58f );
                 ImGui::TableNextRow();
+                ImGui::PushStyleColor( ImGuiCol_ChildBg, ui_estilo::cor_cartao );
+                ImGui::PushStyleVar( ImGuiStyleVar_WindowPadding, ImVec2( 10.0f, 10.0f ) );
                 ImGui::TableSetColumnIndex( 0 );
-                if( ImGui::BeginChild( "lista", ImVec2( 0, altura ) ) ) {
+                if( ImGui::BeginChild( "lista", ImVec2( 0, altura ),
+                                       ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding ) ) {
                     desenhar_lista();
                 }
                 ImGui::EndChild();
+                ImGui::PopStyleVar();
+                ImGui::PushStyleVar( ImGuiStyleVar_WindowPadding, ImVec2( 20.0f, 18.0f ) );
                 ImGui::TableSetColumnIndex( 1 );
-                if( ImGui::BeginChild( "detalhes", ImVec2( 0, altura ) ) ) {
+                if( ImGui::BeginChild( "detalhes", ImVec2( 0, altura ),
+                                       ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding ) ) {
                     desenhar_detalhes();
                 }
                 ImGui::EndChild();
+                ImGui::PopStyleVar();
+                ImGui::PopStyleColor();
                 ImGui::EndTable();
             }
+            ImGui::PopStyleVar();
             ImGui::PushStyleColor( ImGuiCol_Text, cor_texto_suave );
             ImGui::TextWrapped( "Clique numa receita para ver o que precisa  ·  clique duplo: fabricar  ·  "
                                 "%s busca  ·  Esc fecha", ctxt.get_desc( "FILTER" ).c_str() );
@@ -225,6 +249,9 @@ class fabricacao_janela : public cataimgui::window
 
     private:
         avatar &u;
+        // Quando aberta por "Ver receitas que usam…" no inventário.
+        std::optional<itype_id> componente;
+        bool escolher_aba = false;
         std::vector<info_receita> receitas;
         std::vector<size_t> visiveis;
         int contagem[4] = { 0, 0, 0, 0 };
@@ -240,11 +267,17 @@ class fabricacao_janela : public cataimgui::window
         // ---------- dados ----------
 
         void calcular_receitas() {
+            receitas.clear();
             u.invalidate_crafting_inventory();
             const inventory &inv = u.crafting_inventory();
-            for( const recipe *r : u.get_group_available_recipes() ) {
+            const recipe_subset &conhecidas = u.get_group_available_recipes();
+            const std::set<const recipe *> *usam = componente ? &conhecidas.of_component( *componente ) : nullptr;
+            for( const recipe *r : conhecidas ) {
                 if( r == nullptr || r->obsolete || r->is_nested() || r->is_blueprint() ||
                     r->category->is_building ) {
+                    continue;
+                }
+                if( usam != nullptr && usam->count( r ) == 0 ) {
                     continue;
                 }
                 info_receita info;
@@ -361,7 +394,12 @@ class fabricacao_janela : public cataimgui::window
 
         void aba_item( const char *titulo, situacao, int indice ) {
             const std::string rotulo = string_format( "%s (%d)###aba%d", titulo, contagem[indice], indice );
-            if( ImGui::BeginTabItem( rotulo.c_str() ) ) {
+            ImGuiTabItemFlags flags = ImGuiTabItemFlags_None;
+            if( escolher_aba && indice == aba ) {
+                flags |= ImGuiTabItemFlags_SetSelected;
+                escolher_aba = false;
+            }
+            if( ImGui::BeginTabItem( rotulo.c_str(), nullptr, flags ) ) {
                 aba = indice;
                 ImGui::EndTabItem();
             }
@@ -376,7 +414,10 @@ class fabricacao_janela : public cataimgui::window
                 ImGui::PopStyleColor();
                 return;
             }
-            const float largura_situacao = ImGui::CalcTextSize( "falta pouco (2)" ).x;
+            const float largura_situacao = ImGui::CalcTextSize( "falta mais" ).x + 18.0f;
+            ImGui::PushStyleVar( ImGuiStyleVar_ItemSpacing, ImVec2( 10.0f, 4.0f ) );
+            ImGui::PushStyleVar( ImGuiStyleVar_SelectableTextAlign, ImVec2( 0.0f, 0.5f ) );
+            const float altura_linha = ImGui::GetTextLineHeight() + 12.0f;
             ImGuiListClipper clipper;
             clipper.Begin( static_cast<int>( visiveis.size() ) );
             while( clipper.Step() ) {
@@ -384,23 +425,37 @@ class fabricacao_janela : public cataimgui::window
                     const info_receita &info = receitas[visiveis[static_cast<size_t>( linha )]];
                     ImGui::PushID( linha );
                     const bool sel = info.rec == selecionada;
-                    if( ImGui::Selectable( info.nome.c_str(), sel, ImGuiSelectableFlags_AllowDoubleClick ) ) {
+                    const std::string rotulo = "  " + info.nome;
+                    if( ImGui::Selectable( rotulo.c_str(), sel, ImGuiSelectableFlags_AllowDoubleClick,
+                                           ImVec2( 0.0f, altura_linha ) ) ) {
                         selecionada = info.rec;
                         if( ImGui::IsMouseDoubleClicked( ImGuiMouseButton_Left ) && info.sit == situacao::pode ) {
                             pedido = pedido_fabricacao{ tipo_pedido::fabricar, info.rec };
                         }
                     }
                     ImGui::SameLine( ImGui::GetWindowWidth() - largura_situacao -
-                                     ImGui::GetStyle().WindowPadding.x * 2.0f );
-                    ImGui::PushStyleColor( ImGuiCol_Text, cor_situacao( info.sit ) );
-                    if( info.sit == situacao::pouco ) {
-                        ImGui::Text( "falta %d", info.faltando );
-                    } else {
-                        ImGui::TextUnformatted( nome_situacao( info.sit ) );
-                    }
-                    ImGui::PopStyleColor();
+                                     ImGui::GetStyle().WindowPadding.x - ImGui::GetStyle().ScrollbarSize );
+                    ImGui::SetCursorPosY( ImGui::GetCursorPosY() + 6.0f );
+                    pilula_situacao( info );
                     ImGui::PopID();
                 }
+            }
+            ImGui::PopStyleVar( 2 );
+        }
+
+        static void pilula_situacao( const info_receita &info ) {
+            switch( info.sit ) {
+                case situacao::pode:
+                    ui_estilo::pilula( info.treino ? "pode treinar" : "pode fazer", ui_estilo::cor_tem_fundo,
+                                       ui_estilo::cor_tem );
+                    break;
+                case situacao::pouco:
+                    ui_estilo::pilula( string_format( "falta %d", info.faltando ).c_str(), ui_estilo::cor_falta_fundo,
+                                       ui_estilo::cor_falta );
+                    break;
+                case situacao::longe:
+                    ui_estilo::pilula( "falta mais", ui_estilo::cor_cartao_claro, ui_estilo::cor_suave );
+                    break;
             }
         }
 
@@ -409,13 +464,19 @@ class fabricacao_janela : public cataimgui::window
                 return;
             }
             ImGui::Spacing();
-            ImGui::TextUnformatted( titulo );
+            ui_estilo::suave( titulo );
+            const float largura_pilula = ImGui::CalcTextSize( "falta" ).x + 22.0f;
             for( const linha_req &l : linhas ) {
-                ImGui::PushStyleColor( ImGuiCol_Text, l.tem ? cor_tem : cor_falta );
-                ImGui::TextUnformatted( l.tem ? "  tem   " : "  falta " );
-                ImGui::PopStyleColor();
-                ImGui::SameLine();
+                const float x0 = ImGui::GetCursorPosX();
+                if( l.tem ) {
+                    ui_estilo::pilula( "tem", ui_estilo::cor_tem_fundo, ui_estilo::cor_tem );
+                } else {
+                    ui_estilo::pilula( "falta", ui_estilo::cor_falta_fundo, ui_estilo::cor_falta );
+                }
+                ImGui::SameLine( x0 + largura_pilula );
+                ImGui::PushStyleColor( ImGuiCol_Text, l.tem ? ui_estilo::cor_texto : ui_estilo::cor_falta );
                 ImGui::TextWrapped( "%s", l.texto.c_str() );
+                ImGui::PopStyleColor();
             }
         }
 
@@ -433,19 +494,21 @@ class fabricacao_janela : public cataimgui::window
             } );
             const situacao sit = it != receitas.end() ? it->sit : situacao::longe;
 
-            cataimgui::draw_colored_text( r.result_name(), c_white );
-            ImGui::PushStyleColor( ImGuiCol_Text, cor_situacao( sit ) );
-            ImGui::TextUnformatted( nome_situacao( sit ) );
-            ImGui::PopStyleColor();
-
             const bool eh_treino = it != receitas.end() && it->treino;
+            ImGui::PushStyleColor( ImGuiCol_Text, tema_fab.texto_claro );
+            ImGui::TextWrapped( "%s", remove_color_tags( r.result_name() ).c_str() );
+            ImGui::PopStyleColor();
+            if( it != receitas.end() ) {
+                pilula_situacao( *it );
+            }
             ImGui::Spacing();
             if( eh_treino ) {
-                ImGui::PushStyleColor( ImGuiCol_Text, cor_principal_clara );
+                ImGui::PushStyleColor( ImGuiCol_Text, tema_fab.destaque_claro );
                 ImGui::TextWrapped( "Receita de treino: você pratica a habilidade durante o tempo indicado "
                                     "e não fabrica nenhum item." );
                 ImGui::PopStyleColor();
             }
+            ImGui::PushStyleColor( ImGuiCol_Text, cor_texto_suave );
             if( !r.description.empty() ) {
                 ImGui::TextWrapped( "%s", r.description.translated().c_str() );
             } else if( !eh_treino ) {
@@ -454,6 +517,7 @@ class fabricacao_janela : public cataimgui::window
                     ImGui::TextWrapped( "%s", tipo->description.translated().c_str() );
                 }
             }
+            ImGui::PopStyleColor();
 
             ImGui::Spacing();
             ImGui::PushStyleColor( ImGuiCol_Text, cor_texto_suave );
@@ -479,14 +543,13 @@ class fabricacao_janela : public cataimgui::window
             secao( "Materiais", det_materiais );
 
             ImGui::Spacing();
-            ImGui::Separator();
-            const ImVec2 largura( -FLT_MIN, 0 );
+            ImGui::Spacing();
             ImGui::BeginDisabled( sit != situacao::pode );
-            if( ImGui::Button( eh_treino ? "Treinar" : "Fabricar", largura ) ) {
+            if( ui_estilo::botao_principal( eh_treino ? "Treinar" : "Fabricar", tema_fab ) ) {
                 pedido = pedido_fabricacao{ tipo_pedido::fabricar, &r };
             }
             ImGui::EndDisabled();
-            if( ImGui::Button( "Abrir esta receita na fabricação clássica", largura ) ) {
+            if( ui_estilo::botao_secundario( "Abrir esta receita na fabricação clássica" ) ) {
                 pedido = pedido_fabricacao{ tipo_pedido::classico_na_receita, &r };
             }
         }
@@ -512,12 +575,29 @@ bool pode_comecar( avatar &u, const recipe &r )
 
 } // namespace
 
+namespace
+{
+void abrir_tela( const std::optional<itype_id> &componente );
+} // namespace
+
 void fabricacao_ui::abrir()
+{
+    abrir_tela( std::nullopt );
+}
+
+void fabricacao_ui::abrir_usando( const itype_id &componente )
+{
+    abrir_tela( componente );
+}
+
+namespace
+{
+void abrir_tela( const std::optional<itype_id> &componente )
 {
     avatar &u = get_avatar();
     std::optional<pedido_fabricacao> pedido;
     {
-        fabricacao_janela janela( u );
+        fabricacao_janela janela( u, componente );
         while( true ) {
             ui_manager::redraw();
             if( janela.pedido ) {
@@ -568,3 +648,4 @@ void fabricacao_ui::abrir()
             break;
     }
 }
+} // namespace
