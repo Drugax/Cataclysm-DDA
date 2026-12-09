@@ -90,6 +90,7 @@
 #include "timed_event.h"
 #include "translation.h"
 #include "translations.h"
+#include "ui_fabricacao.h"
 #include "ui_inventario.h"
 #include "ui_manager.h"
 #include "uilist.h"
@@ -2761,7 +2762,9 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
             break;
 
         case ACTION_CRAFT:
-            player_character.craft();
+            // Nova interface: tela de fabricação (ui_fabricacao.cpp).
+            // A fabricação clássica continua acessível por um botão dentro dela.
+            fabricacao_ui::abrir();
             break;
 
         case ACTION_RECRAFT:
