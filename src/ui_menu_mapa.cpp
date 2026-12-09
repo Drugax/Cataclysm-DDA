@@ -14,6 +14,7 @@
 #include "creature_tracker.h"
 #include "input_context.h"
 #include "item.h"
+#include "iexamine.h"
 #include "item_location.h"
 #include "map.h"
 #include "monster.h"
@@ -105,7 +106,7 @@ class menu_janela : public cataimgui::window
         cataimgui::bounds get_bounds() override {
             // Perto do mouse, sem sair da tela. -1 na largura e altura: ajusta ao conteúdo.
             const ImVec2 tela = ImGui::GetMainViewport()->Size;
-            const float x = std::min( posicao.x + 12.0f, tela.x - 360.0f );
+            const float x = std::min( posicao.x + 12.0f, tela.x - 460.0f );
             const float y = std::min( posicao.y, tela.y - 320.0f );
             return { std::max( x, 0.0f ), std::max( y, 0.0f ), -1.0f, -1.0f };
         }
@@ -114,11 +115,15 @@ class menu_janela : public cataimgui::window
             retangulos.clear();
             janela_min = ImGui::GetWindowPos();
             janela_max = ImVec2( janela_min.x + ImGui::GetWindowSize().x, janela_min.y + ImGui::GetWindowSize().y );
+            float largura = 300.0f;
+            for( const opcao &o : opcoes ) {
+                largura = std::max( largura, ImGui::CalcTextSize( o.rotulo.c_str() ).x + 48.0f );
+            }
             for( size_t i = 0; i < opcoes.size(); ++i ) {
                 ImGui::PushID( static_cast<int>( i ) );
                 const std::string rotulo = string_format( "%d  %s", static_cast<int>( i ) + 1, opcoes[i].rotulo );
                 if( ImGui::Selectable( rotulo.c_str(), false, ImGuiSelectableFlags_None,
-                                       ImVec2( 300.0f, ImGui::GetTextLineHeight() + 10.0f ) ) ) {
+                                       ImVec2( largura, ImGui::GetTextLineHeight() + 10.0f ) ) ) {
                     resultado = opcoes[i].qual;
                     escolhido = true;
                 }
@@ -201,7 +206,23 @@ menu_mapa_ui::escolha menu_mapa_ui::escolher( const tripoint_bub_ms &alvo )
             if( here.close_door( alvo, dentro, true ) ) {
                 opcoes.push_back( { escolha::fechar_porta, "Fechar" } );
             }
-            opcoes.push_back( { escolha::examinar, "Examinar" } );
+            // Bancada ou local de artesanato: "Fabricar" direto, sem passar por "Examinar".
+            const furn_id id_movel = here.furn( alvo );
+            const furn_t &movel = id_movel.obj();
+            const bool eh_bancada = here.has_furn( alvo ) &&
+                                    ( movel.workbench || movel.has_examine( iexamine::workbench ) );
+            if( eh_bancada ) {
+                opcoes.push_back( { escolha::fabricar, "Fabricar aqui…" } );
+            }
+            // Se o móvel tem ações próprias, diz que elas estão dentro de "Examinar".
+            if( here.has_furn( alvo ) && movel.can_examine( alvo ) ) {
+                opcoes.push_back( { escolha::examinar, eh_bancada ?
+                                    "Mais opções da bancada (recriar, trabalhar numa peça…)" :
+                                    "Examinar e usar " + movel.name() + "…"
+                                  } );
+            } else {
+                opcoes.push_back( { escolha::examinar, "Examinar" } );
+            }
             if( !here.i_at( alvo ).empty() ) {
                 opcoes.push_back( { escolha::pegar, string_format( "Pegar itens (%d)",
                                     static_cast<int>( here.i_at( alvo ).size() ) ) } );

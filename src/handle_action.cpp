@@ -3312,6 +3312,9 @@ bool game::handle_action()
                     case escolha::inventario:
                         inventario_ui::abrir();
                         return false;
+                    case escolha::fabricar:
+                        fabricacao_ui::abrir_na_bancada( *mouse_target );
+                        return false;
                     case escolha::cavar:
                         construcao_ui::cavar( *mouse_target );
                         return false;

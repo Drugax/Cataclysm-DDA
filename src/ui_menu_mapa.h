@@ -28,6 +28,7 @@ enum class escolha {
     interagir,
     olhar,
     inventario,
+    fabricar,    // fabricar na bancada ou local de artesanato ao lado
     cavar,       // cavar um buraco na casa ao lado (se der)
     construir    // abrir a tela de construção mirando a casa ao lado
 };
