@@ -3,6 +3,7 @@
 #define CATA_SRC_UI_ESTILO_H
 
 #include <imgui/imgui.h>
+#include <string>
 
 /**
  * Estilo visual compartilhado da "Nova interface do CDDA".
@@ -65,6 +66,13 @@ void suave( const char *texto );
 // `destaque` desenha a borda na cor clara do tema (ex.: bolsa que aceita o item arrastado).
 void comecar_cartao( const char *id, bool destaque, const tema &t );
 void terminar_cartao();
+
+// Desenha o sprite de um tipo de item do tileset do jogo (UltiCa etc.), centralizado
+// em `centro`, mantendo a proporção. Devolve false se não houver tileset ou sprite.
+bool sprite_do_tipo( const std::string &id, const std::string &variante, const ImVec2 &centro,
+                     float lado );
+// Um "?" num quadrado arredondado: desenho ainda desconhecido.
+void interrogacao( const ImVec2 &centro, float lado );
 
 // Botões de largura total: principal (cor do tema) e secundário (só contorno).
 bool botao_principal( const char *rotulo, const tema &t );

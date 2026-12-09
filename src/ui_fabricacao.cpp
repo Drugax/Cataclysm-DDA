@@ -33,6 +33,7 @@
 #include "translation.h"
 #include "ui_estilo.h"
 #include "ui_manager.h"
+#include "uistate.h"
 
 namespace
 {
@@ -44,6 +45,9 @@ const ImVec4 &cor_tem = ui_estilo::cor_tem;
 const ImVec4 &cor_falta = ui_estilo::cor_falta;
 
 enum class situacao { pode, pouco, longe };
+
+// Tamanho do ícone (sprite ou "?") na lista de receitas.
+constexpr float lado_icone = 24.0f;
 
 struct info_receita {
     const recipe *rec = nullptr;
@@ -105,6 +109,28 @@ void montar_linhas( const std::vector<std::vector<T>> &grupos, const inventory &
         if( !grupo.empty() ) {
             saida.push_back( linha );
         }
+    }
+}
+
+// O jogador já fabricou este item? (O desenho só aparece depois da primeira vez.)
+// As receitas usadas recentemente também contam, para saves anteriores a este registro.
+bool ja_fabricou( const recipe &r )
+{
+    if( uistate.itens_fabricados.count( r.result() ) > 0 ) {
+        return true;
+    }
+    return std::find( uistate.recent_recipes.begin(), uistate.recent_recipes.end(),
+                      r.ident() ) != uistate.recent_recipes.end();
+}
+
+// Ícone da receita: o sprite do resultado, ou "?" se ainda não fabricou.
+void icone_receita( const recipe &r, const ImVec2 &centro, float lado )
+{
+    if( r.is_practice() ) {
+        return;
+    }
+    if( !ja_fabricou( r ) || !ui_estilo::sprite_do_tipo( r.result().str(), "", centro, lado ) ) {
+        ui_estilo::interrogacao( centro, lado * 0.85f );
     }
 }
 
@@ -418,7 +444,10 @@ class fabricacao_janela : public cataimgui::window
             const float largura_situacao = ImGui::CalcTextSize( "pode treinar" ).x + 22.0f;
             ImGui::PushStyleVar( ImGuiStyleVar_ItemSpacing, ImVec2( 10.0f, 4.0f ) );
             ImGui::PushStyleVar( ImGuiStyleVar_SelectableTextAlign, ImVec2( 0.0f, 0.5f ) );
-            const float altura_linha = ImGui::GetTextLineHeight() + 12.0f;
+            const float altura_linha = std::max( ImGui::GetTextLineHeight() + 12.0f, lado_icone + 8.0f );
+            // Quantos espaços cabem na largura do ícone + folga.
+            const float espaco = std::max( 1.0f, ImGui::CalcTextSize( " " ).x );
+            const std::string recuo_icone( static_cast<size_t>( ( lado_icone + 16.0f ) / espaco ) + 1, ' ' );
             ImGuiListClipper clipper;
             clipper.Begin( static_cast<int>( visiveis.size() ) );
             while( clipper.Step() ) {
@@ -426,13 +455,19 @@ class fabricacao_janela : public cataimgui::window
                     const info_receita &info = receitas[visiveis[static_cast<size_t>( linha )]];
                     ImGui::PushID( linha );
                     const bool sel = info.rec == selecionada;
-                    const std::string rotulo = "  " + info.nome;
+                    // Espaços abrem lugar para o ícone (sprite ou "?") à esquerda do nome.
+                    const std::string rotulo = ( info.treino ? "  " : recuo_icone ) + info.nome;
                     if( ImGui::Selectable( rotulo.c_str(), sel, ImGuiSelectableFlags_AllowDoubleClick,
                                            ImVec2( 0.0f, altura_linha ) ) ) {
                         selecionada = info.rec;
                         if( ImGui::IsMouseDoubleClicked( ImGuiMouseButton_Left ) && info.sit == situacao::pode ) {
                             pedido = pedido_fabricacao{ tipo_pedido::fabricar, info.rec };
                         }
+                    }
+                    {
+                        const ImVec2 a = ImGui::GetItemRectMin();
+                        const ImVec2 b = ImGui::GetItemRectMax();
+                        icone_receita( *info.rec, ImVec2( a.x + 6.0f + lado_icone * 0.5f, ( a.y + b.y ) * 0.5f ), lado_icone );
                     }
                     ImGui::SameLine( ImGui::GetWindowWidth() - largura_situacao -
                                      ImGui::GetStyle().WindowPadding.x - ImGui::GetStyle().ScrollbarSize );
@@ -496,9 +531,22 @@ class fabricacao_janela : public cataimgui::window
             const situacao sit = it != receitas.end() ? it->sit : situacao::longe;
 
             const bool eh_treino = it != receitas.end() && it->treino;
+            if( !eh_treino ) {
+                const ImVec2 c = ImGui::GetCursorScreenPos();
+                icone_receita( r, ImVec2( c.x + 20.0f, c.y + 18.0f ), 40.0f );
+                ImGui::Indent( 52.0f );
+            }
             ImGui::PushStyleColor( ImGuiCol_Text, tema_fab.texto_claro );
+            ImGui::SetWindowFontScale( 1.3f );
             ImGui::TextWrapped( "%s", remove_color_tags( r.result_name() ).c_str() );
+            ImGui::SetWindowFontScale( 1.0f );
             ImGui::PopStyleColor();
+            if( !eh_treino ) {
+                if( !ja_fabricou( r ) ) {
+                    ui_estilo::suave( "Você ainda não fabricou isto: o desenho aparece depois da primeira vez." );
+                }
+                ImGui::Unindent( 52.0f );
+            }
             if( it != receitas.end() ) {
                 pilula_situacao( *it );
             }

@@ -3,6 +3,7 @@
 #include <imgui/imgui.h>
 #include <imgui/imgui_internal.h>
 #include <algorithm>
+#include <cstdint>
 #include <list>
 #include <optional>
 #include <string>
@@ -329,6 +330,24 @@ class inventario_janela : public cataimgui::window
             dl->AddRect( canto, fim, ImGui::GetColorU32( escura ), 3.0f, 0, 1.5f );
         }
 
+        // Tamanho do ícone (sprite) nas listas.
+        static constexpr float lado_icone = 22.0f;
+
+        // Desenha o sprite do item no tileset do jogo (UltiCa etc.), centralizado em
+        // `centro`. Devolve false se não houver tileset ou sprite (modo texto, por exemplo).
+        static bool sprite( const item &it, const ImVec2 &centro, float lado ) {
+            const std::string variante = it.has_itype_variant() ? it.itype_variant().id : std::string();
+            return ui_estilo::sprite_do_tipo( it.typeId().str(), variante, centro, lado );
+        }
+
+        // Ícone do item: o sprite do tileset ou, se não houver, o quadradinho da categoria.
+        static void icone( const item &it, const ImVec2 &centro, float lado = lado_icone ) {
+            if( !sprite( it, centro, lado ) ) {
+                const float q = std::min( 14.0f, lado );
+                quadradinho( ImVec2( centro.x - q * 0.5f, centro.y - q * 0.5f ), cor_categoria( it ), q );
+            }
+        }
+
         // Nome sem quantidade e o "resto" (quantidade, cargas, estado), separados
         // para mostrar a quantidade alinhada à direita, como no desenho.
         static std::pair<std::string, std::string> nome_e_extra( const item &it ) {
@@ -488,12 +507,12 @@ class inventario_janela : public cataimgui::window
             ui_estilo::suave( "Item selecionado" );
             ImGui::Spacing();
             const ImVec2 c = ImGui::GetCursorScreenPos();
-            quadradinho( ImVec2( c.x, c.y + 2.0f ), cor_categoria( it ), 24.0f );
-            ImGui::Indent( 34.0f );
+            icone( it, ImVec2( c.x + 16.0f, c.y + 14.0f ), 32.0f );
+            ImGui::Indent( 42.0f );
             ImGui::SetWindowFontScale( 1.45f );
             ImGui::TextWrapped( "%s", nome.c_str() );
             ImGui::SetWindowFontScale( 1.0f );
-            ImGui::Unindent( 34.0f );
+            ImGui::Unindent( 42.0f );
             if( !extra.empty() ) {
                 ui_estilo::suave( extra.c_str() );
             }
@@ -592,11 +611,11 @@ class inventario_janela : public cataimgui::window
             // O nome é desenhado à parte, depois da quantidade, para poder ser
             // cortado com "…" quando não couber.
             ImGui::Selectable( "##linha", sel, ImGuiSelectableFlags_AllowDoubleClick,
-                               ImVec2( 0.0f, ImGui::GetTextLineHeight() ) );
+                               ImVec2( 0.0f, std::max( ImGui::GetTextLineHeight(), lado_icone ) ) );
             interagir( loc, carregado, true );
             const ImVec2 a = ImGui::GetItemRectMin();
             const ImVec2 b = ImGui::GetItemRectMax();
-            quadradinho( ImVec2( a.x + 2.0f, a.y + ( b.y - a.y - 14.0f ) * 0.5f ), cor_categoria( it ) );
+            icone( it, ImVec2( a.x + 2.0f + lado_icone * 0.5f, ( a.y + b.y ) * 0.5f ) );
             // Mesma altura do texto do nome (centralizado na linha).
             const float y_texto = a.y + ( b.y - a.y - ImGui::GetTextLineHeight() ) * 0.5f;
             float direita = b.x - 4.0f;
@@ -614,7 +633,7 @@ class inventario_janela : public cataimgui::window
                 direita = pilula_a_direita( direita, y_texto, "danificado", ui_estilo::cor_falta_fundo,
                                             ui_estilo::cor_falta ) - 6.0f;
             }
-            const float x_nome = a.x + 22.0f;
+            const float x_nome = a.x + lado_icone + 10.0f;
             const float limite = std::max( x_nome + 20.0f, direita - 6.0f );
             ImGui::RenderTextEllipsis( ImGui::GetWindowDrawList(), ImVec2( x_nome, y_texto ),
                                        ImVec2( limite, y_texto + ImGui::GetTextLineHeight() ), limite, limite,
@@ -704,13 +723,20 @@ class inventario_janela : public cataimgui::window
                 ImGui::SetNextItemOpen( true );
             }
 
-            const std::string rotulo = "      " + nome_e_extra( it ).first;
-            const bool aberto = ImGui::TreeNodeEx( "##item", flags, "%s", rotulo.c_str() );
+            // Espaços no começo do rótulo abrem lugar para o ícone; FramePadding deixa
+            // a linha alta o bastante para o sprite.
+            const float espaco = std::max( 1.0f, ImGui::CalcTextSize( " " ).x );
+            const std::string rotulo = std::string( static_cast<size_t>( ( lado_icone + 10.0f ) / espaco ) + 1,
+                                                    ' ' ) + nome_e_extra( it ).first;
+            ImGui::PushStyleVar( ImGuiStyleVar_FramePadding, ImVec2( 4.0f, ( lado_icone - ImGui::GetTextLineHeight() ) * 0.5f + 1.0f ) );
+            const bool aberto = ImGui::TreeNodeEx( "##item", flags | ImGuiTreeNodeFlags_FramePadding, "%s", rotulo.c_str() );
+            ImGui::PopStyleVar();
             interagir( loc, carregado, false );
             const ImVec2 a = ImGui::GetItemRectMin();
             const ImVec2 b = ImGui::GetItemRectMax();
-            quadradinho( ImVec2( a.x + ImGui::GetTreeNodeToLabelSpacing() + 2.0f, a.y + ( b.y - a.y - 14.0f ) * 0.5f ),
-                         cor_categoria( it ) );
+            // Onde o ImGui começa o texto do nó (seta + 2 × FramePadding.x de 4).
+            const float x_texto = a.x + ImGui::GetFontSize() + 8.0f;
+            icone( it, ImVec2( x_texto + 2.0f + lado_icone * 0.5f, ( a.y + b.y ) * 0.5f ) );
             if( onde != nullptr ) {
                 ImGui::SameLine( 0.0f, 8.0f );
                 ui_estilo::suave( onde );
@@ -768,8 +794,8 @@ class inventario_janela : public cataimgui::window
                 ImGui::SetDragDropPayload( payload_item, &nada, sizeof( nada ) );
                 trazer_para_frente();
                 const ImVec2 c = ImGui::GetCursorScreenPos();
-                quadradinho( ImVec2( c.x, c.y + ( ImGui::GetTextLineHeight() - 14.0f ) * 0.5f ), cor_categoria( *loc ) );
-                ImGui::Dummy( ImVec2( 18.0f, ImGui::GetTextLineHeight() ) );
+                icone( *loc, ImVec2( c.x + lado_icone * 0.5f, c.y + lado_icone * 0.5f ) );
+                ImGui::Dummy( ImVec2( lado_icone, lado_icone ) );
                 ImGui::SameLine( 0.0f, 6.0f );
                 ImGui::TextUnformatted( nome_e_extra( *loc ).first.c_str() );
                 ImGui::EndDragDropSource();

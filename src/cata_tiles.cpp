@@ -2305,6 +2305,26 @@ cata_tiles::find_tile_looks_like_by_string_id( std::string_view id, TILE_CATEGOR
     return find_tile_looks_like( obj.looks_like, category, "", looks_like_jumps_limit - 1 );
 }
 
+const texture *cata_tiles::sprite_de_item( const std::string &id, const std::string &variant ) const
+{
+    if( !tileset_ptr ) {
+        return nullptr;
+    }
+    std::optional<tile_lookup_res> res = find_tile_looks_like( id, TILE_CATEGORY::ITEM, variant );
+    if( !res ) {
+        return nullptr;
+    }
+    const tile_type &tipo = res->tile();
+    if( tipo.fg.empty() ) {
+        return nullptr;
+    }
+    const std::vector<int> &sprites = tipo.fg.begin()->obj;
+    if( sprites.empty() || sprites.front() < 0 ) {
+        return nullptr;
+    }
+    return tileset_ptr->get_tile( static_cast<size_t>( sprites.front() ) );
+}
+
 std::optional<tile_lookup_res>
 cata_tiles::find_tile_looks_like( const std::string &id, TILE_CATEGORY category,
                                   const std::string &variant,

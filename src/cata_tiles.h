@@ -144,6 +144,14 @@ class texture
         /// Interface to @ref SDL_RenderCopyEx, using this as the texture, and
         /// null as source rectangle (render the whole texture). Other parameters
         /// are simply passed through.
+        /// Nova interface: textura SDL e retângulo do sprite, para desenhar o
+        /// sprite dentro de janelas ImGui (que usam o mesmo renderizador).
+        SDL_Texture *sdl_texture() const {
+            return sdl_texture_ptr.get();
+        }
+        const SDL_Rect &source_rect() const {
+            return srcrect;
+        }
         int render_copy_ex( const SDL_Renderer_Ptr &renderer, const SDL_Rect *const dstrect,
                             const double angle,
                             const SDL_Point *const center, const SDL_RendererFlip flip ) const {
@@ -448,6 +456,10 @@ class cata_tiles
         bool is_valid() {
             return tileset_ptr != nullptr;
         }
+
+        /** Nova interface: primeiro sprite de um item no tileset atual (seguindo
+         *  "looks_like"), ou nullptr se o tileset não tiver um. */
+        const texture *sprite_de_item( const std::string &id, const std::string &variant ) const;
 
         /** Draw to screen */
         void draw( const point &dest, const tripoint_bub_ms &center, int width, int height,

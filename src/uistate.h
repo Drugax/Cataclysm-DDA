@@ -194,6 +194,9 @@ class uistatedata
         std::set<recipe_id> expanded_recipes;
         cata::flat_set<recipe_id> read_recipes;
         std::vector<recipe_id> recent_recipes;
+        // Nova interface: itens que o jogador já fabricou ao menos uma vez
+        // (a tela de fabricação mostra "?" no desenho dos outros).
+        std::set<itype_id> itens_fabricados;
 
         bionic_ui_sort_mode bionic_sort_mode = bionic_ui_sort_mode::POWER;
 

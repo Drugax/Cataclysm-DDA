@@ -1,6 +1,16 @@
 #include "ui_estilo.h"
 
 #include <algorithm>
+#include <cstdint>
+#include <map>
+#include <tuple>
+#include <vector>
+
+#if defined(TILES)
+#include "cached_options.h"
+#include "cata_tiles.h"
+#include "sdltiles.h"
+#endif
 
 namespace
 {
@@ -162,6 +172,129 @@ void terminar_cartao()
 {
     ImGui::EndChild();
     ImGui::Dummy( ImVec2( 0.0f, 2.0f ) );
+}
+
+#if defined(TILES)
+namespace
+{
+// Os sprites do tileset têm margens transparentes (o item ocupa só o meio do
+// quadro). Descobre, uma vez por sprite, a caixa onde há pixels visíveis, para
+// o desenho preencher o ícone. Se algo falhar, usa o quadro inteiro.
+SDL_Rect parte_visivel( SDL_Texture *origem, const SDL_Rect &r )
+{
+    using chave = std::tuple<std::uintptr_t, int, int, int, int>;
+    static std::map<chave, SDL_Rect> cache;
+    const chave k( reinterpret_cast<std::uintptr_t>( origem ), r.x, r.y, r.w, r.h );
+    const auto achado = cache.find( k );
+    if( achado != cache.end() ) {
+        return achado->second;
+    }
+    SDL_Rect resultado = r;
+    SDL_Renderer *rd = get_sdl_renderer().get();
+    SDL_Texture *alvo = rd == nullptr ? nullptr : SDL_CreateTexture( rd, SDL_PIXELFORMAT_ARGB8888,
+                        SDL_TEXTUREACCESS_TARGET, r.w, r.h );
+    if( alvo != nullptr ) {
+        SDL_Texture *antigo = SDL_GetRenderTarget( rd );
+        SDL_BlendMode modo = SDL_BLENDMODE_BLEND;
+        SDL_GetTextureBlendMode( origem, &modo );
+        Uint8 cr = 255;
+        Uint8 cg = 255;
+        Uint8 cb = 255;
+        Uint8 ca = 255;
+        SDL_GetRenderDrawColor( rd, &cr, &cg, &cb, &ca );
+        std::vector<Uint32> px( static_cast<size_t>( r.w ) * r.h, 0 );
+        bool ok = SDL_SetRenderTarget( rd, alvo ) == 0;
+        if( ok ) {
+            SDL_SetRenderDrawColor( rd, 0, 0, 0, 0 );
+            SDL_RenderClear( rd );
+            SDL_SetTextureBlendMode( origem, SDL_BLENDMODE_NONE );
+            ok = SDL_RenderCopy( rd, origem, &r, nullptr ) == 0 &&
+                 SDL_RenderReadPixels( rd, nullptr, SDL_PIXELFORMAT_ARGB8888, px.data(), r.w * 4 ) == 0;
+            SDL_SetTextureBlendMode( origem, modo );
+        }
+        SDL_SetRenderTarget( rd, antigo );
+        SDL_SetRenderDrawColor( rd, cr, cg, cb, ca );
+        SDL_DestroyTexture( alvo );
+        if( ok ) {
+            int x0 = r.w;
+            int y0 = r.h;
+            int x1 = -1;
+            int y1 = -1;
+            for( int y = 0; y < r.h; ++y ) {
+                for( int x = 0; x < r.w; ++x ) {
+                    if( ( px[static_cast<size_t>( y ) * r.w + x] >> 24 ) > 16 ) {
+                        x0 = std::min( x0, x );
+                        y0 = std::min( y0, y );
+                        x1 = std::max( x1, x );
+                        y1 = std::max( y1, y );
+                    }
+                }
+            }
+            if( x1 >= x0 && y1 >= y0 ) {
+                resultado = SDL_Rect{ r.x + x0, r.y + y0, x1 - x0 + 1, y1 - y0 + 1 };
+            }
+        }
+    }
+    cache.emplace( k, resultado );
+    return resultado;
+}
+} // namespace
+#endif
+
+bool sprite_do_tipo( const std::string &id, const std::string &variante, const ImVec2 &centro,
+                     float lado )
+{
+#if defined(TILES)
+    if( !use_tiles || !tilecontext ) {
+        return false;
+    }
+    const texture *t = tilecontext->sprite_de_item( id, variante );
+    if( t == nullptr || t->sdl_texture() == nullptr ) {
+        return false;
+    }
+    int largura = 0;
+    int altura = 0;
+    if( SDL_QueryTexture( t->sdl_texture(), nullptr, nullptr, &largura, &altura ) != 0 || largura <= 0 ||
+        altura <= 0 ) {
+        return false;
+    }
+    if( t->source_rect().w <= 0 || t->source_rect().h <= 0 ) {
+        return false;
+    }
+    const SDL_Rect r = parte_visivel( t->sdl_texture(), t->source_rect() );
+    const float lw = static_cast<float>( largura );
+    const float lh = static_cast<float>( altura );
+    const ImVec2 uv0( static_cast<float>( r.x ) / lw, static_cast<float>( r.y ) / lh );
+    const ImVec2 uv1( static_cast<float>( r.x + r.w ) / lw, static_cast<float>( r.y + r.h ) / lh );
+    const float escala = lado / static_cast<float>( std::max( r.w, r.h ) );
+    const float w = static_cast<float>( r.w ) * escala;
+    const float h = static_cast<float>( r.h ) * escala;
+    const ImVec2 a( centro.x - w * 0.5f, centro.y - h * 0.5f );
+    ImGui::GetWindowDrawList()->AddImage( static_cast<ImTextureID>( reinterpret_cast<std::uintptr_t>
+                                          ( t->sdl_texture() ) ), a, ImVec2( a.x + w, a.y + h ), uv0, uv1 );
+    return true;
+#else
+    ( void )id;
+    ( void )variante;
+    ( void )centro;
+    ( void )lado;
+    return false;
+#endif
+}
+
+void interrogacao( const ImVec2 &centro, float lado )
+{
+    ImDrawList *dl = ImGui::GetWindowDrawList();
+    const ImVec2 a( centro.x - lado * 0.5f, centro.y - lado * 0.5f );
+    const ImVec2 b( centro.x + lado * 0.5f, centro.y + lado * 0.5f );
+    dl->AddRectFilled( a, b, ImGui::GetColorU32( cor_cartao_claro ), lado * 0.25f );
+    dl->AddRect( a, b, ImGui::GetColorU32( cor_borda ), lado * 0.25f, 0, 1.0f );
+    const float escala = std::max( 1.0f, lado / 22.0f );
+    ImFont *fonte = ImGui::GetFont();
+    const float tamanho = ImGui::GetFontSize() * escala;
+    const ImVec2 t = fonte->CalcTextSizeA( tamanho, FLT_MAX, 0.0f, "?" );
+    dl->AddText( fonte, tamanho, ImVec2( centro.x - t.x * 0.5f, centro.y - t.y * 0.5f ),
+                 ImGui::GetColorU32( cor_suave ), "?" );
 }
 
 bool botao_principal( const char *rotulo, const tema &t )

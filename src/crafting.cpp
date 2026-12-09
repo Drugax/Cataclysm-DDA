@@ -74,6 +74,7 @@
 #include "translations.h"
 #include "type_id.h"
 #include "uilist.h"
+#include "uistate.h"
 #include "units.h"
 #include "value_ptr.h"
 #include "veh_type.h"
@@ -1532,6 +1533,10 @@ void Character::complete_craft( item &craft, const std::optional<tripoint_bub_ms
         // only wield crafted items if there's only one
         bool allow_wield = newits.size() == 1;
         spawn_items( *this, newits, loc, relative_rot, should_heat, allow_wield );
+        if( is_avatar() && !newits.empty() ) {
+            // Nova interface: a partir de agora o desenho deste item aparece na fabricação.
+            uistate.itens_fabricados.insert( making.result() );
+        }
     }
 
     // messages, learning of recipe
