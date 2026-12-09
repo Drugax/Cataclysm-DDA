@@ -30,6 +30,7 @@
 #include "ui_manager.h"
 #include "units.h"
 #include "units_utility.h"
+#include "uistate.h"
 
 namespace
 {
@@ -525,7 +526,14 @@ class inventario_janela : public cataimgui::window
         }
 };
 
-// Executa a ação escolhida. Retorna true se a tela deve abrir de novo depois.
+// Pede ao jogo para abrir a tela de novo assim que a ação em andamento
+// terminar (mesmo mecanismo que o inventário avançado usa).
+void reabrir_depois()
+{
+    uistate.open_menu = inventario_ui::abrir;
+}
+
+// Executa a ação escolhida. Retorna true se a tela deve abrir de novo já.
 bool executar( avatar &u, const pedido_acao &p )
 {
     switch( p.tipo ) {
@@ -533,20 +541,28 @@ bool executar( avatar &u, const pedido_acao &p )
             if( p.alvo ) {
                 g->inventory_item_menu( p.alvo );
             }
-            // Se o menu iniciou alguma atividade (vestir, ler...), deixa o jogo rodar.
-            return !u.activity;
+            if( u.activity ) {
+                // O menu iniciou algo que leva tempo (vestir, ler...): o jogo
+                // roda a ação e a tela volta sozinha quando ela terminar.
+                reabrir_depois();
+                return false;
+            }
+            return true;
         case tipo_acao::guardar: {
             drop_locations itens;
             itens.emplace_back( p.alvo, p.alvo->count() );
             u.assign_activity( insert_item_activity_actor( p.destino, itens ) );
+            reabrir_depois();
             return false;
         }
         case tipo_acao::pegar:
             u.assign_activity( pickup_activity_actor( { p.alvo }, { p.alvo->count() },
                                u.pos_bub(), false ) );
+            reabrir_depois();
             return false;
         case tipo_acao::largar:
             u.drop( p.alvo, u.pos_bub() );
+            reabrir_depois();
             return false;
         case tipo_acao::inventario_classico:
             game_menus::inv::common();

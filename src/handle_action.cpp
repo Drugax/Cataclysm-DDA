@@ -30,6 +30,7 @@
 #include "color.h"
 #include "construction.h"
 #include "creature_tracker.h"
+#include "npc.h"
 #include "cursesdef.h"
 #include "damage.h"
 #include "debug.h"
@@ -91,6 +92,7 @@
 #include "translation.h"
 #include "translations.h"
 #include "ui_fabricacao.h"
+#include "ui_menu_mapa.h"
 #include "ui_inventario.h"
 #include "ui_manager.h"
 #include "uilist.h"
@@ -584,11 +586,12 @@ static void pldrive( point_rel_ms d )
     pldrive( tripoint_rel_ms( d, 0 ) );
 }
 
+static void open_at( const tripoint_bub_ms &openp );
+
 static void open()
 {
     map &here = get_map();
 
-    avatar &player_character = get_avatar();
     const std::optional<tripoint_bub_ms> openp_ = choose_adjacent_highlight( here, _( "Open where?" ),
             pgettext( "no door, gate, curtain, etc.", "There is nothing that can be opened nearby." ),
             ACTION_OPEN, false );
@@ -596,7 +599,14 @@ static void open()
     if( !openp_ ) {
         return;
     }
-    const tripoint_bub_ms openp = *openp_;
+    open_at( *openp_ );
+}
+
+// Nova interface: abrir num quadrado já escolhido (menu do botão direito no mapa).
+static void open_at( const tripoint_bub_ms &openp )
+{
+    map &here = get_map();
+    avatar &player_character = get_avatar();
 
     player_character.mod_moves( -to_moves<int>( 1_seconds ) );
 
@@ -2493,7 +2503,11 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
             break;
 
         case ACTION_OPEN:
-            open();
+            if( mouse_target ) {
+                open_at( *mouse_target );
+            } else {
+                open();
+            }
             break;
 
         case ACTION_CLOSE:
@@ -3236,8 +3250,67 @@ bool game::handle_action()
                     return false;
                 }
             } else if( act == ACTION_SEC_SELECT ) {
-                if( !try_get_right_click_action( act, *mouse_target ) ) {
+                // Nova interface: em vez de uma ação fixa, um menu com as ações
+                // possíveis no quadrado clicado (ui_menu_mapa.cpp).
+                const bool havia_rota = !destination_preview.empty();
+                player_character.clear_destination();
+                destination_preview.clear();
+                if( havia_rota ) {
+                    // Como antes: o clique direito cancela uma rota recém-marcada.
                     return false;
+                }
+                using menu_mapa_ui::escolha;
+                switch( menu_mapa_ui::escolher( *mouse_target ) ) {
+                    case escolha::nada:
+                        return false;
+                    case escolha::andar: {
+                        const std::optional<std::vector<tripoint_bub_ms>> rota =
+                        safe_route_to( player_character, *mouse_target, 0, []( const std::string & msg ) {
+                            add_msg( msg );
+                        } );
+                        if( !rota ) {
+                            return false;
+                        }
+                        player_character.set_destination( *rota );
+                        act = player_character.get_next_auto_move_direction();
+                        if( act == ACTION_NULL ) {
+                            player_character.clear_destination();
+                            return false;
+                        }
+                        break;
+                    }
+                    case escolha::atacar:
+                        act = get_movement_action_from_delta( *mouse_target - player_character.pos_bub(),
+                                                              iso_rotate::yes );
+                        break;
+                    case escolha::atirar:
+                        act = ACTION_FIRE;
+                        break;
+                    case escolha::examinar:
+                        act = ACTION_EXAMINE;
+                        break;
+                    case escolha::abrir_porta:
+                        act = ACTION_OPEN;
+                        break;
+                    case escolha::fechar_porta:
+                        act = ACTION_CLOSE;
+                        break;
+                    case escolha::pegar:
+                        act = ACTION_PICKUP;
+                        break;
+                    case escolha::interagir:
+                        if( npc *const pessoa = get_creature_tracker().creature_at<npc>( *mouse_target ) ) {
+                            npc_menu( *pessoa );
+                        }
+                        return false;
+                    case escolha::olhar: {
+                        tripoint_bub_ms centro = player_character.pos_bub();
+                        look_around( true, centro, *mouse_target, false, false, false );
+                        return false;
+                    }
+                    case escolha::inventario:
+                        inventario_ui::abrir();
+                        return false;
                 }
             }
         } else if( act != ACTION_TIMEOUT ) {

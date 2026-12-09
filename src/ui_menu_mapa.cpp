@@ -1,0 +1,245 @@
+#include "ui_menu_mapa.h"
+
+#include <imgui/imgui.h>
+#include <algorithm>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "avatar.h"
+#include "cata_imgui.h"
+#include "character.h"
+#include "coordinates.h"
+#include "creature_tracker.h"
+#include "input_context.h"
+#include "item.h"
+#include "item_location.h"
+#include "map.h"
+#include "monster.h"
+#include "npc.h"
+#include "output.h"
+#include "point.h"
+#include "string_formatter.h"
+#include "ui_manager.h"
+
+namespace
+{
+
+using menu_mapa_ui::escolha;
+
+// Cor do menu do mapa: cinza neutro, como a tela do jogo.
+const ImVec4 cor_fundo_titulo( 0.12f, 0.13f, 0.15f, 1.0f );
+const ImVec4 cor_borda( 0.40f, 0.43f, 0.47f, 1.0f );
+const ImVec4 cor_hover( 0.23f, 0.13f, 0.09f, 1.0f );
+const ImVec4 cor_texto_suave( 0.64f, 0.66f, 0.68f, 1.0f );
+
+struct opcao {
+    escolha qual;
+    std::string rotulo;
+};
+
+class menu_janela : public cataimgui::window
+{
+    public:
+        menu_janela( const std::string &titulo, std::vector<opcao> lista, const ImVec2 &onde ) :
+            cataimgui::window( titulo, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_AlwaysAutoResize |
+                               ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove ),
+            opcoes( std::move( lista ) ), posicao( onde ) {
+            ctxt = input_context( "default", keyboard_mode::keychar );
+            ctxt.register_action( "QUIT" );
+            ctxt.register_action( "COORDINATE" );
+            ctxt.register_action( "MOUSE_MOVE" );
+            ctxt.register_action( "SELECT" );
+            ctxt.register_action( "SEC_SELECT" );
+            ctxt.register_action( "ANY_INPUT" );
+            ctxt.set_timeout( 50 );
+        }
+
+        input_context ctxt;
+        bool escolhido = false;
+        bool cancelado = false;
+        escolha resultado = escolha::nada;
+
+        // Clique do mouse, visto pelo jogo ("SELECT"): escolhe a opção sob o mouse,
+        // ou fecha o menu se o clique foi fora dele. Não depende do ImGui saber
+        // se a janela está sob o mouse, o que falhava no primeiro clique.
+        void clique( const ImVec2 &m ) {
+            const auto dentro_de = []( const ImVec2 & p, const ImVec2 & a, const ImVec2 & b ) {
+                return p.x >= a.x && p.x <= b.x && p.y >= a.y && p.y <= b.y;
+            };
+            for( size_t i = 0; i < retangulos.size(); ++i ) {
+                if( dentro_de( m, retangulos[i].first, retangulos[i].second ) ) {
+                    if( i < opcoes.size() ) {
+                        resultado = opcoes[i].qual;
+                        escolhido = true;
+                    } else {
+                        cancelado = true;
+                    }
+                    return;
+                }
+            }
+            if( !dentro_de( m, janela_min, janela_max ) ) {
+                cancelado = true;
+            }
+        }
+
+        // Teclas 1 a 9 escolhem a opção pelo número.
+        void tecla( int ch ) {
+            const int indice = ch - '1';
+            if( indice >= 0 && indice < static_cast<int>( opcoes.size() ) ) {
+                resultado = opcoes[static_cast<size_t>( indice )].qual;
+                escolhido = true;
+            }
+        }
+
+        void draw() override {
+            ImGui::PushStyleColor( ImGuiCol_TitleBg, cor_fundo_titulo );
+            ImGui::PushStyleColor( ImGuiCol_TitleBgActive, cor_fundo_titulo );
+            ImGui::PushStyleColor( ImGuiCol_Border, cor_borda );
+            ImGui::PushStyleColor( ImGuiCol_HeaderHovered, cor_hover );
+            cataimgui::window::draw();
+            ImGui::PopStyleColor( 4 );
+        }
+
+    protected:
+        cataimgui::bounds get_bounds() override {
+            // Perto do mouse, sem sair da tela. -1 na largura e altura: ajusta ao conteúdo.
+            const ImVec2 tela = ImGui::GetMainViewport()->Size;
+            const float x = std::min( posicao.x + 12.0f, tela.x - 360.0f );
+            const float y = std::min( posicao.y, tela.y - 320.0f );
+            return { std::max( x, 0.0f ), std::max( y, 0.0f ), -1.0f, -1.0f };
+        }
+
+        void draw_controls() override {
+            retangulos.clear();
+            janela_min = ImGui::GetWindowPos();
+            janela_max = ImVec2( janela_min.x + ImGui::GetWindowSize().x, janela_min.y + ImGui::GetWindowSize().y );
+            for( size_t i = 0; i < opcoes.size(); ++i ) {
+                ImGui::PushID( static_cast<int>( i ) );
+                const std::string rotulo = string_format( "%d  %s", static_cast<int>( i ) + 1, opcoes[i].rotulo );
+                if( ImGui::Selectable( rotulo.c_str(), false, ImGuiSelectableFlags_None,
+                                       ImVec2( 300.0f, 0.0f ) ) ) {
+                    resultado = opcoes[i].qual;
+                    escolhido = true;
+                }
+                retangulos.emplace_back( ImGui::GetItemRectMin(), ImGui::GetItemRectMax() );
+                ImGui::PopID();
+            }
+            ImGui::Separator();
+            ImGui::PushStyleColor( ImGuiCol_Text, cor_texto_suave );
+            if( ImGui::Selectable( "Esc  Cancelar" ) ) {
+                cancelado = true;
+            }
+            retangulos.emplace_back( ImGui::GetItemRectMin(), ImGui::GetItemRectMax() );
+            ImGui::PopStyleColor();
+        }
+
+    private:
+        std::vector<opcao> opcoes;
+        ImVec2 posicao;
+        // Retângulo de cada opção na tela (o último é "Cancelar") e da janela.
+        std::vector<std::pair<ImVec2, ImVec2>> retangulos;
+        ImVec2 janela_min;
+        ImVec2 janela_max;
+};
+
+} // namespace
+
+menu_mapa_ui::escolha menu_mapa_ui::escolher( const tripoint_bub_ms &alvo )
+{
+    avatar &u = get_avatar();
+    map &here = get_map();
+    creature_tracker &criaturas = get_creature_tracker();
+
+    const tripoint_bub_ms eu = u.pos_bub();
+    const int distancia = square_dist( alvo.xy(), eu.xy() );
+    const bool eh_aqui = distancia == 0 && alvo.z() == eu.z();
+    const bool ao_lado = distancia <= 1 && alvo.z() == eu.z();
+    const bool dentro = !here.is_outside( eu );
+
+    std::vector<opcao> opcoes;
+    std::string titulo;
+
+    npc *pessoa = criaturas.creature_at<npc>( alvo );
+    monster *bicho = criaturas.creature_at<monster>( alvo );
+    if( pessoa != nullptr && !u.sees( here, *pessoa ) ) {
+        pessoa = nullptr;
+    }
+    if( bicho != nullptr && !u.sees( here, *bicho ) ) {
+        bicho = nullptr;
+    }
+
+    if( eh_aqui ) {
+        titulo = "Você";
+        opcoes.push_back( { escolha::inventario, "Abrir o inventário" } );
+        if( !here.i_at( alvo ).empty() ) {
+            opcoes.push_back( { escolha::pegar, "Pegar itens do chão" } );
+        }
+        opcoes.push_back( { escolha::examinar, "Examinar este lugar" } );
+    } else if( pessoa != nullptr ) {
+        titulo = pessoa->get_name();
+        if( ao_lado ) {
+            opcoes.push_back( { escolha::interagir, "Conversar, trocar, pedir…" } );
+        } else {
+            opcoes.push_back( { escolha::andar, "Andar até " + pessoa->get_name() } );
+        }
+    } else if( bicho != nullptr ) {
+        titulo = remove_color_tags( bicho->name() );
+        if( ao_lado ) {
+            opcoes.push_back( { escolha::atacar, "Atacar corpo a corpo" } );
+        }
+        const item_location arma = u.get_wielded_item();
+        if( arma && arma->is_gun() ) {
+            opcoes.push_back( { escolha::atirar, "Atirar" } );
+        }
+    } else {
+        titulo = remove_color_tags( here.name( alvo ) );
+        if( ao_lado ) {
+            if( here.open_door( u, alvo, dentro, true ) ) {
+                opcoes.push_back( { escolha::abrir_porta, "Abrir" } );
+            }
+            if( here.close_door( alvo, dentro, true ) ) {
+                opcoes.push_back( { escolha::fechar_porta, "Fechar" } );
+            }
+            opcoes.push_back( { escolha::examinar, "Examinar" } );
+            if( !here.i_at( alvo ).empty() ) {
+                opcoes.push_back( { escolha::pegar, string_format( "Pegar itens (%d)",
+                                    static_cast<int>( here.i_at( alvo ).size() ) ) } );
+            }
+        } else {
+            opcoes.push_back( { escolha::andar, "Andar até aqui" } );
+        }
+    }
+    opcoes.push_back( { escolha::olhar, "Olhar com detalhes" } );
+
+    escolha resultado = escolha::nada;
+    {
+        menu_janela janela( titulo + "###menu_mapa", opcoes, ImGui::GetIO().MousePos );
+        while( true ) {
+            ui_manager::redraw();
+            if( janela.escolhido || janela.cancelado ) {
+                break;
+            }
+            const std::string acao = janela.ctxt.handle_input();
+            if( janela.escolhido || janela.cancelado || !janela.get_is_open() ) {
+                break;
+            }
+            if( acao == "QUIT" ) {
+                break;
+            }
+            if( acao == "SELECT" || acao == "SEC_SELECT" ) {
+                janela.clique( ImGui::GetIO().MousePos );
+                if( janela.escolhido || janela.cancelado ) {
+                    break;
+                }
+            }
+            if( acao == "ANY_INPUT" ) {
+                janela.tecla( janela.ctxt.get_raw_input().get_first_input() );
+            }
+        }
+        if( janela.escolhido ) {
+            resultado = janela.resultado;
+        }
+    }
+    return resultado;
+}
