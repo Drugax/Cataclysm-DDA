@@ -90,6 +90,7 @@
 #include "timed_event.h"
 #include "translation.h"
 #include "translations.h"
+#include "ui_inventario.h"
 #include "ui_manager.h"
 #include "uilist.h"
 #include "uistate.h"
@@ -2579,7 +2580,9 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
             break;
 
         case ACTION_INVENTORY:
-            game_menus::inv::common();
+            // Nova interface: tela de inventário em duas colunas (ui_inventario.cpp).
+            // O inventário clássico continua acessível por um botão dentro dela.
+            inventario_ui::abrir();
             break;
 
         case ACTION_COMPARE:
