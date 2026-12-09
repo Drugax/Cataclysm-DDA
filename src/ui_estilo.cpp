@@ -1,6 +1,7 @@
 #include "ui_estilo.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <map>
 #include <tuple>
@@ -289,12 +290,15 @@ void interrogacao( const ImVec2 &centro, float lado )
     const ImVec2 b( centro.x + lado * 0.5f, centro.y + lado * 0.5f );
     dl->AddRectFilled( a, b, ImGui::GetColorU32( cor_cartao_claro ), lado * 0.25f );
     dl->AddRect( a, b, ImGui::GetColorU32( cor_borda ), lado * 0.25f, 0, 1.0f );
-    const float escala = std::max( 1.0f, lado / 22.0f );
+    // O "?" ocupa uns três quartos do quadrado, em cinza claro, desenhado duas
+    // vezes com 1 pixel de diferença para ficar mais grosso.
     ImFont *fonte = ImGui::GetFont();
-    const float tamanho = ImGui::GetFontSize() * escala;
+    const float tamanho = std::max( ImGui::GetFontSize(), lado * 0.8f );
     const ImVec2 t = fonte->CalcTextSizeA( tamanho, FLT_MAX, 0.0f, "?" );
-    dl->AddText( fonte, tamanho, ImVec2( centro.x - t.x * 0.5f, centro.y - t.y * 0.5f ),
-                 ImGui::GetColorU32( cor_suave ), "?" );
+    const ImVec2 p( std::round( centro.x - t.x * 0.5f ), std::round( centro.y - t.y * 0.5f ) );
+    const ImU32 cor = ImGui::GetColorU32( ImVec4( 0.80f, 0.82f, 0.86f, 1.0f ) );
+    dl->AddText( fonte, tamanho, p, cor, "?" );
+    dl->AddText( fonte, tamanho, ImVec2( p.x + 1.0f, p.y ), cor, "?" );
 }
 
 bool botao_principal( const char *rotulo, const tema &t )
