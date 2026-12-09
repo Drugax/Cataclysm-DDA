@@ -2,6 +2,7 @@
 
 #include <imgui/imgui.h>
 #include <imgui/imgui_internal.h>
+#include <algorithm>
 #include <list>
 #include <optional>
 #include <string>
@@ -31,16 +32,16 @@
 #include "units.h"
 #include "units_utility.h"
 #include "uistate.h"
+#include "ui_estilo.h"
+#include "ui_fabricacao.h"
+#include "item_category.h"
 
 namespace
 {
 
-// Cor do modo inventário: azul-turquesa (a fabricação usará laranja).
-const ImVec4 cor_fundo_titulo( 0.06f, 0.18f, 0.20f, 1.0f );
-const ImVec4 cor_principal( 0.09f, 0.44f, 0.49f, 1.0f );
-const ImVec4 cor_principal_clara( 0.17f, 0.70f, 0.76f, 1.0f );
-const ImVec4 cor_hover( 0.12f, 0.55f, 0.60f, 1.0f );
-const ImVec4 cor_texto_suave( 0.64f, 0.66f, 0.68f, 1.0f );
+// Cor do modo inventário: turquesa (a fabricação usa laranja). Ver ui_estilo.
+const ui_estilo::tema &tema_inv = ui_estilo::turquesa;
+const ImVec4 &cor_texto_suave = ui_estilo::cor_suave;
 
 const char *const payload_item = "CDDA_NOVO_INV_ITEM";
 
@@ -49,6 +50,7 @@ enum class tipo_acao {
     guardar,        // coloca o item dentro de uma bolsa
     pegar,          // pega um item do chão ou de um móvel
     largar,         // larga um item carregado no chão
+    receitas,       // abre a fabricação mostrando as receitas que usam o item
     inventario_classico
 };
 
@@ -70,6 +72,12 @@ std::string nome_direcao( const point_rel_ms &d )
         { "sudoeste", "sul", "sudeste" }
     };
     return nomes[d.y() + 1][d.x() + 1];
+}
+
+// Borda direita útil da janela (ou cartão) atual, em coordenadas da janela.
+float borda_direita()
+{
+    return ImGui::GetWindowWidth() - ImGui::GetStyle().WindowPadding.x;
 }
 
 // Nome do item sem as marcações de cor do jogo (<color_...>), para textos simples.
@@ -102,16 +110,7 @@ class inventario_janela : public cataimgui::window
         std::optional<pedido_acao> pedido;
 
         void draw() override {
-            ImGui::PushStyleColor( ImGuiCol_TitleBg, cor_fundo_titulo );
-            ImGui::PushStyleColor( ImGuiCol_TitleBgActive, cor_fundo_titulo );
-            ImGui::PushStyleColor( ImGuiCol_Border, cor_principal );
-            ImGui::PushStyleColor( ImGuiCol_Header, cor_principal );
-            ImGui::PushStyleColor( ImGuiCol_HeaderHovered, cor_hover );
-            ImGui::PushStyleColor( ImGuiCol_HeaderActive, cor_principal_clara );
-            ImGui::PushStyleColor( ImGuiCol_Button, cor_principal );
-            ImGui::PushStyleColor( ImGuiCol_ButtonHovered, cor_hover );
-            ImGui::PushStyleColor( ImGuiCol_PlotHistogram, cor_principal_clara );
-            ImGui::PushStyleColor( ImGuiCol_DragDropTarget, cor_principal_clara );
+            const ui_estilo::escopo estilo( tema_inv );
             // A janela base se traz para a frente a cada quadro, o que esconderia
             // os menus suspensos (botão direito, "Guardar em…") e a prévia de
             // arrastar. Enquanto um deles estiver aberto, ela fica onde está.
@@ -119,7 +118,6 @@ class inventario_janela : public cataimgui::window
                                                 ImGuiPopupFlags_AnyPopupLevel ) ||
                             ImGui::GetDragDropPayload() != nullptr;
             cataimgui::window::draw();
-            ImGui::PopStyleColor( 10 );
         }
 
     protected:
@@ -130,14 +128,14 @@ class inventario_janela : public cataimgui::window
 
         void draw_controls() override {
             desenhar_topo();
-            ImGui::Separator();
-            if( ImGui::BeginTable( "colunas", 3,
-                                   ImGuiTableFlags_Resizable | ImGuiTableFlags_BordersInnerV ) ) {
+            ImGui::Spacing();
+            ImGui::PushStyleVar( ImGuiStyleVar_CellPadding, ImVec2( 10.0f, 0.0f ) );
+            if( ImGui::BeginTable( "colunas", 3, ImGuiTableFlags_Resizable ) ) {
                 ImGui::TableSetupColumn( "Com você", ImGuiTableColumnFlags_WidthStretch, 0.42f );
                 ImGui::TableSetupColumn( "Ao redor", ImGuiTableColumnFlags_WidthStretch, 0.33f );
                 ImGui::TableSetupColumn( "Selecionado", ImGuiTableColumnFlags_WidthStretch, 0.25f );
                 ImGui::TableNextRow();
-                const float altura = ImGui::GetContentRegionAvail().y - ImGui::GetTextLineHeightWithSpacing() * 3.0f;
+                const float altura = ImGui::GetContentRegionAvail().y - ImGui::GetTextLineHeightWithSpacing() * 3.2f;
 
                 ImGui::TableSetColumnIndex( 0 );
                 titulo_coluna( "Com você", "arraste itens para dentro das bolsas" );
@@ -154,12 +152,18 @@ class inventario_janela : public cataimgui::window
                 ImGui::EndChild();
 
                 ImGui::TableSetColumnIndex( 2 );
-                if( ImGui::BeginChild( "detalhes", ImVec2( 0, altura ) ) ) {
+                ImGui::PushStyleColor( ImGuiCol_ChildBg, ui_estilo::cor_cartao );
+                ImGui::PushStyleVar( ImGuiStyleVar_WindowPadding, ImVec2( 18.0f, 16.0f ) );
+                if( ImGui::BeginChild( "detalhes", ImVec2( 0, altura + ImGui::GetTextLineHeightWithSpacing() * 1.4f ),
+                                       ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding ) ) {
                     desenhar_detalhes();
                 }
                 ImGui::EndChild();
+                ImGui::PopStyleVar();
+                ImGui::PopStyleColor();
                 ImGui::EndTable();
             }
+            ImGui::PopStyleVar();
             desenhar_menus_suspensos();
             ImGui::PushStyleColor( ImGuiCol_Text, cor_texto_suave );
             ImGui::TextWrapped( "Arraste para guardar  ·  clique duplo: pegar ou ver ações  ·  "
@@ -221,51 +225,196 @@ class inventario_janela : public cataimgui::window
         }
 
         void titulo_coluna( const char *titulo, const char *dica ) {
+            ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_texto );
             ImGui::TextUnformatted( titulo );
+            ImGui::PopStyleColor();
             ImGui::SameLine();
-            ImGui::PushStyleColor( ImGuiCol_Text, cor_texto_suave );
+            ImGui::PushStyleColor( ImGuiCol_Text, tema_inv.destaque_claro );
             ImGui::TextUnformatted( dica );
             ImGui::PopStyleColor();
             ImGui::Spacing();
+        }
+
+        // Rótulo pequeno + valor + barra fina (peso e volume no topo).
+        static void medidor( const char *rotulo, const std::string &valor, float fracao ) {
+            ImGui::BeginGroup();
+            ui_estilo::suave( rotulo );
+            ImGui::SameLine( 70.0f );
+            ImGui::TextUnformatted( valor.c_str() );
+            ui_estilo::barra( fracao, 220.0f, fracao > 0.85f ? ui_estilo::laranja.destaque_claro :
+                              ui_estilo::cor_texto );
+            ImGui::EndGroup();
         }
 
         void desenhar_topo() {
             const float peso = convert_weight( u.weight_carried() );
             const float peso_max = convert_weight( u.weight_capacity() );
             const float frac_peso = peso_max > 0 ? peso / peso_max : 0.0f;
-            const std::string txt_peso = string_format( "Peso: %.1f de %.1f %s", peso, peso_max,
+            const std::string txt_peso = string_format( "%.1f de %.1f %s", peso, peso_max,
                                          weight_units() );
-            ImGui::ProgressBar( frac_peso, ImVec2( 260, 0 ), txt_peso.c_str() );
-            ImGui::SameLine();
+            medidor( "Peso", txt_peso, frac_peso );
+            ImGui::SameLine( 0.0f, 32.0f );
             const units::volume vol = u.volume_carried();
             const units::volume vol_max = u.volume_capacity();
             const float frac_vol = vol_max > 0_ml ? static_cast<float>( units::to_milliliter( vol ) ) /
                                    static_cast<float>( units::to_milliliter( vol_max ) ) : 0.0f;
-            const std::string txt_vol = string_format( "Volume: %s de %s %s", format_volume( vol ),
+            const std::string txt_vol = string_format( "%s de %s %s", format_volume( vol ),
                                         format_volume( vol_max ), volume_units_abbr() );
-            ImGui::ProgressBar( frac_vol, ImVec2( 260, 0 ), txt_vol.c_str() );
-            ImGui::SameLine();
+            medidor( "Volume", txt_vol, frac_vol );
+            ImGui::SameLine( 0.0f, 32.0f );
+            ImGui::BeginGroup();
+            draw_filter( ctxt, filtrando );
+            ImGui::PushStyleColor( ImGuiCol_Button, ImVec4( 0, 0, 0, 0 ) );
+            ImGui::PushStyleColor( ImGuiCol_Border, ui_estilo::cor_borda );
+            ImGui::PushStyleVar( ImGuiStyleVar_FrameBorderSize, 1.0f );
             if( ImGui::Button( "Inventário clássico" ) ) {
                 pedido = pedido_acao{ tipo_acao::inventario_classico, item_location(), item_location() };
             }
-            draw_filter( ctxt, filtrando );
+            ImGui::PopStyleVar();
+            ImGui::PopStyleColor( 2 );
+            ImGui::EndGroup();
+        }
+
+        // Bolsa = item com espaço para guardar coisas; ganha um cartão próprio.
+        static bool eh_bolsa( const item &it ) {
+            return it.is_container() && it.get_total_capacity() > 0_ml;
+        }
+
+        // ---------- quadradinho colorido por categoria (depois vira o sprite) ----------
+
+        static ImVec4 cor_hex( unsigned int hex ) {
+            return ImVec4( static_cast<float>( ( hex >> 16 ) & 255 ) / 255.0f,
+                           static_cast<float>( ( hex >> 8 ) & 255 ) / 255.0f,
+                           static_cast<float>( hex & 255 ) / 255.0f, 1.0f );
+        }
+
+        static ImVec4 cor_categoria( const item &it ) {
+            // Bebidas (líquidos, inclusive dentro de garrafas) em azul.
+            if( it.made_of( phase_id::LIQUID ) ) {
+                return cor_hex( 0x4fb3c3 );
+            }
+            for( const item *dentro : it.all_items_top( pocket_type::CONTAINER ) ) {
+                if( dentro->made_of( phase_id::LIQUID ) ) {
+                    return cor_hex( 0x4fb3c3 );
+                }
+            }
+            const std::string c = it.get_category_of_contents().get_id().str();
+            if( c == "food" ) {
+                return cor_hex( 0xe2561b );
+            } else if( c == "drugs" ) {
+                return cor_hex( 0xe86a6a );
+            } else if( c == "books" || c == "manuals" || c == "ma_manuals" || c == "maps" ) {
+                return cor_hex( 0xa58cf0 );
+            } else if( c == "tools" || c == "tool_magazine" ) {
+                return cor_hex( 0xc9b26a );
+            } else if( c == "weapons" ) {
+                return cor_hex( 0xd9d4cc );
+            } else if( c == "guns" || c == "magazines" || c == "ammo" ) {
+                return cor_hex( 0xb08a5a );
+            } else if( c == "currency" ) {
+                return cor_hex( 0xe8c34a );
+            } else if( c == "chems" || c == "fuel" || c == "seeds" ) {
+                return cor_hex( 0x7fbf4a );
+            } else if( c == "clothing" || c == "armor" ) {
+                return cor_hex( 0x7d8794 );
+            }
+            return cor_hex( 0x8d939a );
+        }
+
+        static void quadradinho( const ImVec2 &canto, const ImVec4 &cor, float lado = 14.0f ) {
+            ImDrawList *dl = ImGui::GetWindowDrawList();
+            const ImVec2 fim( canto.x + lado, canto.y + lado );
+            const ImVec4 escura( cor.x * 0.55f, cor.y * 0.55f, cor.z * 0.55f, 1.0f );
+            dl->AddRectFilled( canto, fim, ImGui::GetColorU32( cor ), 3.0f );
+            dl->AddRect( canto, fim, ImGui::GetColorU32( escura ), 3.0f, 0, 1.5f );
+        }
+
+        // Nome sem quantidade e o "resto" (quantidade, cargas, estado), separados
+        // para mostrar a quantidade alinhada à direita, como no desenho.
+        static std::pair<std::string, std::string> nome_e_extra( const item &it ) {
+            const std::string nome = remove_color_tags( it.tname( it.count(), false ) );
+            const std::string base = remove_color_tags( it.tname( it.count(), true ) );
+            const std::string completo = remove_color_tags( it.display_name( it.count() ) );
+            std::string extra;
+            if( completo.size() > base.size() && completo.compare( 0, base.size(), base ) == 0 ) {
+                extra = completo.substr( base.size() );
+                while( !extra.empty() && extra.front() == ' ' ) {
+                    extra.erase( extra.begin() );
+                }
+            }
+            // "(5)" vira "×5".
+            if( extra.size() > 2 && extra.front() == '(' && extra.back() == ')' &&
+                extra.find_first_not_of( "0123456789", 1 ) == extra.size() - 1 ) {
+                extra = "×" + extra.substr( 1, extra.size() - 2 );
+            }
+            return { nome, extra };
+        }
+
+        // Pílula desenhada a partir da direita; devolve onde ela começa.
+        static float pilula_a_direita( float direita, float y, const char *texto, const ImVec4 &fundo,
+                                       const ImVec4 &cor ) {
+            const ImVec2 tam = ImGui::CalcTextSize( texto );
+            const float largura = tam.x + 14.0f;
+            const float altura = tam.y + 2.0f;
+            const ImVec2 a( direita - largura, y + ( ImGui::GetTextLineHeight() - altura ) * 0.5f );
+            ImDrawList *dl = ImGui::GetWindowDrawList();
+            dl->AddRectFilled( a, ImVec2( a.x + largura, a.y + altura ), ImGui::GetColorU32( fundo ), altura * 0.5f );
+            dl->AddText( ImVec2( a.x + 7.0f, a.y + 1.0f ), ImGui::GetColorU32( cor ), texto );
+            return a.x;
+        }
+
+        // ---------- cartões ----------
+
+        // Um cartão com um item de topo (bolsa) e tudo o que está dentro dele.
+        void cartao_de_bolsa( item_location &loc, const char *onde ) {
+            if( !corresponde_ao_filtro( *loc ) ) {
+                return;
+            }
+            const bool aceita = arrastando && pode_guardar( arrastando, loc );
+            ImGui::PushID( loc.get_item() );
+            ui_estilo::comecar_cartao( "cartao", aceita, tema_inv );
+            desenhar_item( loc, true, onde );
+            if( aceita ) {
+                const units::volume livre = loc->get_remaining_capacity();
+                const std::string aviso = string_format( "Solte aqui: cabe (sobram %s %s)",
+                                          format_volume( livre ), volume_units_abbr() );
+                ImGui::PushStyleColor( ImGuiCol_ChildBg, tema_inv.fundo_suave );
+                ImGui::PushStyleVar( ImGuiStyleVar_WindowPadding, ImVec2( 10.0f, 6.0f ) );
+                ImGui::BeginChild( "aviso", ImVec2( 0.0f, 0.0f ),
+                                   ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysUseWindowPadding );
+                ImGui::PushStyleColor( ImGuiCol_Text, tema_inv.texto_claro );
+                ImGui::TextUnformatted( aviso.c_str() );
+                ImGui::PopStyleColor();
+                ImGui::EndChild();
+                ImGui::PopStyleVar();
+                ImGui::PopStyleColor();
+            }
+            ui_estilo::terminar_cartao();
+            ImGui::PopID();
         }
 
         void desenhar_com_voce() {
-            item_location arma = u.get_wielded_item();
-            if( arma ) {
-                ImGui::PushStyleColor( ImGuiCol_Text, cor_texto_suave );
-                ImGui::TextUnformatted( "Na mão" );
-                ImGui::PopStyleColor();
-                desenhar_item( arma, true );
-                ImGui::Spacing();
-            }
-            ImGui::PushStyleColor( ImGuiCol_Text, cor_texto_suave );
-            ImGui::TextUnformatted( "Vestindo e carregando" );
-            ImGui::PopStyleColor();
             mostrados = 0;
+            item_location arma = u.get_wielded_item();
+            if( arma && corresponde_ao_filtro( *arma ) ) {
+                ui_estilo::comecar_cartao( "na_mao", false, tema_inv );
+                ui_estilo::suave( "Na mão" );
+                desenhar_item( arma, true );
+                ui_estilo::terminar_cartao();
+            }
+            std::vector<item_location> soltos;
             for( item_location &loc : u.top_items_loc() ) {
-                desenhar_item( loc, true );
+                if( eh_bolsa( *loc ) ) {
+                    cartao_de_bolsa( loc, "vestindo" );
+                } else if( corresponde_ao_filtro( *loc ) ) {
+                    soltos.push_back( loc );
+                }
+            }
+            if( !soltos.empty() ) {
+                ui_estilo::comecar_cartao( "vestindo", false, tema_inv );
+                ui_estilo::suave( "Vestindo" );
+                grade( soltos, true );
+                ui_estilo::terminar_cartao();
             }
             if( !get_filter().empty() && mostrados == 0 ) {
                 ImGui::PushStyleColor( ImGuiCol_Text, cor_texto_suave );
@@ -285,14 +434,19 @@ class inventario_janela : public cataimgui::window
                         continue;
                     }
                     algo = true;
-                    std::string titulo = here.has_furn( p ) ? here.furnname( p ) : std::string( "Chão" );
-                    titulo += " (" + nome_direcao( point_rel_ms( dx, dy ) ) + ")";
+                    const std::string titulo = here.has_furn( p ) ? here.furnname( p ) : std::string( "Chão" );
+                    const std::string direcao = nome_direcao( point_rel_ms( dx, dy ) );
                     ImGui::PushID( dy * 3 + dx );
-                    if( ImGui::CollapsingHeader( titulo.c_str(), ImGuiTreeNodeFlags_DefaultOpen ) ) {
-                        for( item &it : here.i_at( p ) ) {
-                            desenhar_item( item_location( map_cursor( p ), &it ), false );
-                        }
+                    ui_estilo::comecar_cartao( "lugar", false, tema_inv );
+                    ImGui::TextUnformatted( titulo.c_str() );
+                    ImGui::SameLine( borda_direita() - ImGui::CalcTextSize( direcao.c_str() ).x );
+                    ui_estilo::suave( direcao.c_str() );
+                    std::vector<item_location> itens;
+                    for( item &it : here.i_at( p ) ) {
+                        itens.emplace_back( map_cursor( p ), &it );
                     }
+                    grade( itens, false, 1 );
+                    ui_estilo::terminar_cartao();
                     ImGui::PopID();
                 }
             }
@@ -303,6 +457,25 @@ class inventario_janela : public cataimgui::window
             }
         }
 
+        // ---------- painel do item selecionado ----------
+
+        // A bolsa com mais espaço livre onde o item cabe (para "Guardar em …").
+        item_location melhor_bolsa( const item_location &oque ) {
+            item_location melhor;
+            units::volume maior = 0_ml;
+            for( item_location &bolsa : bolsas_carregadas() ) {
+                if( !pode_guardar( oque, bolsa ) ) {
+                    continue;
+                }
+                const units::volume livre = bolsa->get_remaining_capacity();
+                if( !melhor || livre > maior ) {
+                    melhor = bolsa;
+                    maior = livre;
+                }
+            }
+            return melhor;
+        }
+
         void desenhar_detalhes() {
             if( !selecionado ) {
                 ImGui::PushStyleColor( ImGuiCol_Text, cor_texto_suave );
@@ -311,47 +484,200 @@ class inventario_janela : public cataimgui::window
                 return;
             }
             const item &it = *selecionado;
-            nc_color cor = it.color_in_inventory( &u );
-            cataimgui::draw_colored_text( it.display_name( it.count() ), cor );
-            ImGui::PushStyleColor( ImGuiCol_Text, cor_texto_suave );
-            ImGui::Text( "%.2f %s  ·  %s %s", convert_weight( it.weight() ), weight_units(),
-                         format_volume( it.volume() ).c_str(), volume_units_abbr() );
-            ImGui::TextUnformatted( onde_esta( selecionado ).c_str() );
+            const auto [nome, extra] = nome_e_extra( it );
+            ui_estilo::suave( "Item selecionado" );
+            ImGui::Spacing();
+            const ImVec2 c = ImGui::GetCursorScreenPos();
+            quadradinho( ImVec2( c.x, c.y + 2.0f ), cor_categoria( it ), 24.0f );
+            ImGui::Indent( 34.0f );
+            ImGui::SetWindowFontScale( 1.45f );
+            ImGui::TextWrapped( "%s", nome.c_str() );
+            ImGui::SetWindowFontScale( 1.0f );
+            ImGui::Unindent( 34.0f );
+            if( !extra.empty() ) {
+                ui_estilo::suave( extra.c_str() );
+            }
+            ImGui::Spacing();
+            ImGui::PushStyleColor( ImGuiCol_Text, tema_inv.texto_claro );
+            ImGui::Text( "%.2f %s", convert_weight( it.weight() ), weight_units() );
+            ImGui::SameLine( 0.0f, 14.0f );
+            ImGui::Text( "%s %s", format_volume( it.volume() ).c_str(), volume_units_abbr() );
+            ImGui::PopStyleColor();
+            ImGui::SameLine( 0.0f, 14.0f );
+            ui_estilo::suave( onde_esta( selecionado ).c_str() );
+            if( it.goes_bad() || it.damage_level() > 0 ) {
+                ImGui::Dummy( ImVec2( 0.0f, 0.0f ) );
+                pilulas_de_estado( it );
+            }
+            ImGui::Spacing();
+            ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
+            ImGui::TextWrapped( "%s", it.type->description.translated().c_str() );
             ImGui::PopStyleColor();
             ImGui::Spacing();
-            ImGui::TextWrapped( "%s", it.type->description.translated().c_str() );
             ImGui::Spacing();
 
             // carrier() funciona também para itens dentro de bolsas (where() diria "container").
             const bool carregado = selecionado.carrier() != nullptr;
-            const ImVec2 largura( -FLT_MIN, 0 );
-            if( !carregado && ImGui::Button( "Pegar", largura ) ) {
-                pedido = pedido_acao{ tipo_acao::pegar, selecionado, item_location() };
+            if( carregado ) {
+                if( ui_estilo::botao_principal( "Ações do item…", tema_inv ) ) {
+                    pedido = pedido_acao{ tipo_acao::menu_do_item, selecionado, item_location() };
+                }
+            } else {
+                const item_location melhor = melhor_bolsa( selecionado );
+                if( melhor ) {
+                    const std::string rotulo = "Guardar em " + remove_color_tags( melhor->tname( 1, false ) );
+                    if( ui_estilo::botao_principal( rotulo.c_str(), tema_inv ) ) {
+                        pedido = pedido_acao{ tipo_acao::guardar, selecionado, melhor };
+                    }
+                } else if( ui_estilo::botao_principal( "Pegar", tema_inv ) ) {
+                    pedido = pedido_acao{ tipo_acao::pegar, selecionado, item_location() };
+                }
             }
-            if( ImGui::Button( "Ações do item…", largura ) ) {
-                pedido = pedido_acao{ tipo_acao::menu_do_item, selecionado, item_location() };
-            }
-            if( ImGui::Button( "Guardar em…", largura ) ) {
+            if( ui_estilo::botao_secundario( "Guardar em…" ) ) {
                 guardar_alvo = selecionado;
                 guardar_quadro = ImGui::GetFrameCount();
             }
-            if( carregado && ImGui::Button( "Largar no chão", largura ) ) {
+            const std::string receitas = "Ver receitas que usam " + remove_color_tags( it.tname( 1, false ) );
+            if( ui_estilo::botao_secundario( receitas.c_str() ) ) {
+                pedido = pedido_acao{ tipo_acao::receitas, selecionado, item_location() };
+            }
+            if( !carregado && ui_estilo::botao_secundario( "Examinar e outras ações…" ) ) {
+                pedido = pedido_acao{ tipo_acao::menu_do_item, selecionado, item_location() };
+            }
+            if( carregado && ui_estilo::botao_secundario( "Largar no chão" ) ) {
                 pedido = pedido_acao{ tipo_acao::largar, selecionado, item_location() };
             }
         }
 
-        // ---------- um item (e o que tem dentro dele) ----------
+        // ---------- itens ----------
 
-        void desenhar_item( item_location loc, bool carregado ) {
+        // Pílulas de "perecível" e "danificado" na linha atual, quando se aplicam.
+        static void pilulas_de_estado( const item &it ) {
+            if( it.goes_bad() ) {
+                ImGui::SameLine( 0.0f, 6.0f );
+                ui_estilo::pilula( it.rotten() ? "estragado" : "perecível", ui_estilo::cor_falta_fundo,
+                                   ui_estilo::cor_falta );
+            }
+            if( it.damage_level() > 0 ) {
+                ImGui::SameLine( 0.0f, 6.0f );
+                ui_estilo::pilula( "danificado", ui_estilo::cor_falta_fundo, ui_estilo::cor_falta );
+            }
+        }
+
+        // Clique, clique duplo, arrastar e botão direito sobre o último item desenhado.
+        void interagir( const item_location &loc, bool carregado, bool folha ) {
+            if( ImGui::IsItemClicked( ImGuiMouseButton_Left ) && !ImGui::IsItemToggledOpen() ) {
+                selecionado = loc;
+            }
+            if( folha && ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked( ImGuiMouseButton_Left ) ) {
+                pedido = pedido_acao{ carregado ? tipo_acao::menu_do_item : tipo_acao::pegar, loc, item_location() };
+            }
+            arrastar_e_soltar( loc );
+            if( ImGui::IsItemHovered() && ImGui::IsMouseReleased( ImGuiMouseButton_Right ) ) {
+                selecionado = loc;
+                menu_alvo = loc;
+                menu_carregado = carregado;
+                menu_quadro = ImGui::GetFrameCount();
+            }
+        }
+
+        // Uma linha de item simples: quadradinho, nome, pílulas e quantidade à direita.
+        void linha_item( const item_location &loc, bool carregado ) {
+            const item &it = *loc;
+            ++mostrados;
+            const auto [nome, extra] = nome_e_extra( it );
+            ImGui::PushID( loc.get_item() );
+            const bool sel = selecionado && selecionado.get_item() == loc.get_item();
+            const std::string rotulo = "      " + nome;
+            ImGui::Selectable( rotulo.c_str(), sel, ImGuiSelectableFlags_AllowDoubleClick );
+            interagir( loc, carregado, true );
+            const ImVec2 a = ImGui::GetItemRectMin();
+            const ImVec2 b = ImGui::GetItemRectMax();
+            quadradinho( ImVec2( a.x + 2.0f, a.y + ( b.y - a.y - 14.0f ) * 0.5f ), cor_categoria( it ) );
+            // Mesma altura do texto do nome (centralizado na linha).
+            const float y_texto = a.y + ( b.y - a.y - ImGui::GetTextLineHeight() ) * 0.5f;
+            float direita = b.x - 4.0f;
+            if( !extra.empty() ) {
+                const float w = ImGui::CalcTextSize( extra.c_str() ).x;
+                ImGui::GetWindowDrawList()->AddText( ImVec2( direita - w, y_texto ),
+                                                     ImGui::GetColorU32( ui_estilo::cor_suave ), extra.c_str() );
+                direita -= w + 8.0f;
+            }
+            if( it.goes_bad() ) {
+                direita = pilula_a_direita( direita, y_texto, it.rotten() ? "estragado" : "perecível",
+                                            ui_estilo::cor_falta_fundo, ui_estilo::cor_falta ) - 6.0f;
+            }
+            if( it.damage_level() > 0 ) {
+                pilula_a_direita( direita, y_texto, "danificado", ui_estilo::cor_falta_fundo, ui_estilo::cor_falta );
+            }
+            ImGui::PopID();
+        }
+
+        // Itens em grade de 2 colunas (ou 1 quando falta largura); bolsas dentro
+        // de bolsas ficam abaixo da grade, cada uma com a sua lista.
+        void grade( const std::vector<item_location> &itens, bool carregado, int colunas = 0 ) {
+            std::vector<item_location> folhas;
+            std::vector<item_location> bolsas;
+            for( const item_location &loc : itens ) {
+                if( !loc || !corresponde_ao_filtro( *loc ) ) {
+                    continue;
+                }
+                const bool tem_dentro = !loc->all_items_top( pocket_type::CONTAINER ).empty();
+                ( tem_dentro ? bolsas : folhas ).push_back( loc );
+            }
+            if( colunas == 0 ) {
+                colunas = ImGui::GetContentRegionAvail().x > 440.0f ? 2 : 1;
+            }
+            // A grade tem o próprio espaçamento (a tabela das colunas usa zero na vertical).
+            ImGui::PushStyleVar( ImGuiStyleVar_CellPadding, ImVec2( 6.0f, 4.0f ) );
+            if( !folhas.empty() && ImGui::BeginTable( "grade", colunas, ImGuiTableFlags_SizingStretchSame ) ) {
+                for( const item_location &loc : folhas ) {
+                    ImGui::TableNextColumn();
+                    linha_item( loc, carregado );
+                }
+                ImGui::EndTable();
+            }
+            ImGui::PopStyleVar();
+            for( const item_location &loc : bolsas ) {
+                desenhar_item( loc, carregado );
+            }
+        }
+
+        // Linha de resumo de uma bolsa fechada: "15 garrafas · vitaminas · mais 3".
+        static void resumo( const std::vector<item *> &dentro ) {
+            std::string txt;
+            const size_t mostrar = std::min<size_t>( dentro.size(), 3 );
+            for( size_t i = 0; i < mostrar; ++i ) {
+                if( i > 0 ) {
+                    txt += "  ·  ";
+                }
+                txt += remove_color_tags( dentro[i]->display_name( dentro[i]->count() ) );
+            }
+            if( dentro.size() > mostrar ) {
+                txt += string_format( "  ·  mais %d", static_cast<int>( dentro.size() - mostrar ) );
+            }
+            ImGui::Indent( ImGui::GetTreeNodeToLabelSpacing() );
+            ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
+            ImGui::TextWrapped( "%s", txt.c_str() );
+            ImGui::PopStyleColor();
+            ImGui::Unindent( ImGui::GetTreeNodeToLabelSpacing() );
+        }
+
+        // Um item que é bolsa (com setinha para abrir e fechar) ou, se não for, uma linha simples.
+        void desenhar_item( item_location loc, bool carregado, const char *onde = nullptr ) {
             if( !loc || !corresponde_ao_filtro( *loc ) ) {
                 return;
             }
             item &it = *loc;
-            ++mostrados;
             std::vector<item *> dentro;
             for( item *filho : it.all_items_top( pocket_type::CONTAINER ) ) {
                 dentro.push_back( filho );
             }
+            if( dentro.empty() && !eh_bolsa( it ) ) {
+                linha_item( loc, carregado );
+                return;
+            }
+            ++mostrados;
 
             ImGui::PushID( loc.get_item() );
             ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_SpanAvailWidth |
@@ -369,59 +695,78 @@ class inventario_janela : public cataimgui::window
                 ImGui::SetNextItemOpen( true );
             }
 
-            nc_color cor = it.color_in_inventory( &u );
-            ImGui::PushStyleColor( ImGuiCol_Text, cataimgui::imvec4_from_color( cor ) );
-            const bool aberto = ImGui::TreeNodeEx( "##item", flags, "%s", nome_limpo( it ).c_str() );
-            ImGui::PopStyleColor();
-
-            if( ImGui::IsItemClicked( ImGuiMouseButton_Left ) && !ImGui::IsItemToggledOpen() ) {
-                selecionado = loc;
+            const std::string rotulo = "      " + nome_e_extra( it ).first;
+            const bool aberto = ImGui::TreeNodeEx( "##item", flags, "%s", rotulo.c_str() );
+            interagir( loc, carregado, false );
+            const ImVec2 a = ImGui::GetItemRectMin();
+            const ImVec2 b = ImGui::GetItemRectMax();
+            quadradinho( ImVec2( a.x + ImGui::GetTreeNodeToLabelSpacing() + 2.0f, a.y + ( b.y - a.y - 14.0f ) * 0.5f ),
+                         cor_categoria( it ) );
+            if( onde != nullptr ) {
+                ImGui::SameLine( 0.0f, 8.0f );
+                ui_estilo::suave( onde );
             }
-            if( ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked( ImGuiMouseButton_Left ) &&
-                dentro.empty() ) {
-                pedido = pedido_acao{ carregado ? tipo_acao::menu_do_item : tipo_acao::pegar, loc, item_location() };
-            }
-            arrastar_e_soltar( loc );
-            if( ImGui::IsItemHovered() && ImGui::IsMouseReleased( ImGuiMouseButton_Right ) ) {
-                selecionado = loc;
-                menu_alvo = loc;
-                menu_carregado = carregado;
-                menu_quadro = ImGui::GetFrameCount();
-            }
+            pilulas_de_estado( it );
             barra_de_ocupacao( it );
 
-            if( aberto && !dentro.empty() ) {
+            const bool tem_filhos = !dentro.empty() && ( flags & ImGuiTreeNodeFlags_Leaf ) == 0;
+            if( aberto && tem_filhos ) {
+                std::vector<item_location> filhos;
+                filhos.reserve( dentro.size() );
                 for( item *filho : dentro ) {
-                    desenhar_item( item_location( loc, filho ), carregado );
+                    filhos.emplace_back( loc, filho );
                 }
+                grade( filhos, carregado );
                 ImGui::TreePop();
+            } else if( !aberto && tem_filhos ) {
+                resumo( dentro );
             }
             ImGui::PopID();
         }
 
-        void barra_de_ocupacao( const item &it ) {
-            if( !it.is_container() ) {
+        // Barra fina de quanto a bolsa está cheia, com a porcentagem, à direita da linha.
+        static void barra_de_ocupacao( const item &it ) {
+            if( !eh_bolsa( it ) ) {
                 return;
             }
             const units::volume total = it.get_total_capacity();
-            if( total <= 0_ml ) {
-                return;
-            }
             const float frac = static_cast<float>( units::to_milliliter( it.get_total_contained_volume() ) ) /
                                static_cast<float>( units::to_milliliter( total ) );
-            ImGui::SameLine( ImGui::GetWindowWidth() - 70.0f - ImGui::GetStyle().WindowPadding.x * 2.0f );
-            ImGui::ProgressBar( frac, ImVec2( 70, ImGui::GetTextLineHeight() * 0.6f ), "" );
+            const std::string pct = string_format( "%d%%", static_cast<int>( frac * 100.0f + 0.5f ) );
+            const float largura_pct = ImGui::CalcTextSize( "100%" ).x;
+            const float x = borda_direita() - 80.0f - 8.0f - largura_pct;
+            if( x > ImGui::GetCursorPosX() ) {
+                ImGui::SameLine( x );
+            } else {
+                ImGui::SameLine();
+            }
+            ui_estilo::barra( frac, 80.0f, frac > 0.85f ? ui_estilo::laranja.destaque_claro :
+                              ui_estilo::cor_texto );
+            ImGui::SameLine( 0.0f, 8.0f );
+            ui_estilo::suave( pct.c_str() );
         }
 
+        // Arrastar: a "fichinha" com o nome do item acompanha o mouse.
         void arrastar_e_soltar( const item_location &loc ) {
+            ImGui::PushStyleColor( ImGuiCol_PopupBg, ui_estilo::cor_cartao_claro );
+            ImGui::PushStyleColor( ImGuiCol_Border, tema_inv.destaque_claro );
+            ImGui::PushStyleVar( ImGuiStyleVar_PopupRounding, 8.0f );
+            ImGui::PushStyleVar( ImGuiStyleVar_PopupBorderSize, 1.5f );
+            ImGui::PushStyleVar( ImGuiStyleVar_WindowPadding, ImVec2( 12.0f, 8.0f ) );
             if( ImGui::BeginDragDropSource() ) {
                 arrastando = loc;
                 const int nada = 0;
                 ImGui::SetDragDropPayload( payload_item, &nada, sizeof( nada ) );
                 trazer_para_frente();
-                ImGui::Text( "%s", nome_limpo( *loc ).c_str() );
+                const ImVec2 c = ImGui::GetCursorScreenPos();
+                quadradinho( ImVec2( c.x, c.y + ( ImGui::GetTextLineHeight() - 14.0f ) * 0.5f ), cor_categoria( *loc ) );
+                ImGui::Dummy( ImVec2( 18.0f, ImGui::GetTextLineHeight() ) );
+                ImGui::SameLine( 0.0f, 6.0f );
+                ImGui::TextUnformatted( nome_e_extra( *loc ).first.c_str() );
                 ImGui::EndDragDropSource();
             }
+            ImGui::PopStyleVar( 3 );
+            ImGui::PopStyleColor( 2 );
             if( loc->is_container() && ImGui::BeginDragDropTarget() ) {
                 if( arrastando && pode_guardar( arrastando, loc ) &&
                     ImGui::AcceptDragDropPayload( payload_item ) ) {
@@ -563,6 +908,11 @@ bool executar( avatar &u, const pedido_acao &p )
         case tipo_acao::largar:
             u.drop( p.alvo, u.pos_bub() );
             reabrir_depois();
+            return false;
+        case tipo_acao::receitas:
+            if( p.alvo ) {
+                fabricacao_ui::abrir_usando( p.alvo->typeId() );
+            }
             return false;
         case tipo_acao::inventario_classico:
             game_menus::inv::common();

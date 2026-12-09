@@ -1,0 +1,75 @@
+#pragma once
+#ifndef CATA_SRC_UI_ESTILO_H
+#define CATA_SRC_UI_ESTILO_H
+
+#include <imgui/imgui.h>
+
+/**
+ * Estilo visual compartilhado da "Nova interface do CDDA".
+ *
+ * Cantos arredondados, cartões com fundo próprio, etiquetas em forma de
+ * pílula e barras finas, no mesmo visual do desenho das telas. Cada tela
+ * tem uma cor de destaque: turquesa (inventário), laranja (fabricação) e
+ * neutra (menu do mapa).
+ */
+namespace ui_estilo
+{
+
+struct tema {
+    ImVec4 destaque;        // botões principais, seleção
+    ImVec4 destaque_hover;
+    ImVec4 destaque_claro;  // barras, bordas de destaque
+    ImVec4 texto_claro;     // títulos e textos em destaque
+    ImVec4 fundo_titulo;    // barra de título da janela
+    ImVec4 fundo_suave;     // fundo de pílulas e avisos na cor do tema
+};
+
+extern const tema turquesa;
+extern const tema laranja;
+extern const tema neutro;
+
+// Cores comuns a todas as telas.
+extern const ImVec4 cor_fundo;
+extern const ImVec4 cor_cartao;
+extern const ImVec4 cor_cartao_claro;
+extern const ImVec4 cor_borda;
+extern const ImVec4 cor_texto;
+extern const ImVec4 cor_suave;
+extern const ImVec4 cor_apagado;
+extern const ImVec4 cor_tem;           // azul-claro: você tem
+extern const ImVec4 cor_tem_fundo;
+extern const ImVec4 cor_falta;         // laranja-claro: falta / atenção
+extern const ImVec4 cor_falta_fundo;
+
+// Aplica o estilo enquanto existir (use dentro de draw(), em volta do draw() da janela base).
+class escopo
+{
+    public:
+        explicit escopo( const tema &t );
+        ~escopo();
+        escopo( const escopo & ) = delete;
+        escopo &operator=( const escopo & ) = delete;
+    private:
+        int cores = 0;
+        int variaveis = 0;
+};
+
+// Etiqueta arredondada na linha atual (ex.: "perecível").
+void pilula( const char *texto, const ImVec4 &fundo, const ImVec4 &cor_texto );
+// Barra fina e arredondada, centralizada na altura de uma linha de texto.
+void barra( float fracao, float largura, const ImVec4 &cor );
+// Texto em cor suave.
+void suave( const char *texto );
+
+// Cartão: bloco com fundo e borda próprios que cresce com o conteúdo.
+// `destaque` desenha a borda na cor clara do tema (ex.: bolsa que aceita o item arrastado).
+void comecar_cartao( const char *id, bool destaque, const tema &t );
+void terminar_cartao();
+
+// Botões de largura total: principal (cor do tema) e secundário (só contorno).
+bool botao_principal( const char *rotulo, const tema &t );
+bool botao_secundario( const char *rotulo );
+
+} // namespace ui_estilo
+
+#endif // CATA_SRC_UI_ESTILO_H
