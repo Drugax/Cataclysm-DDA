@@ -24,7 +24,8 @@ void abrir();
 // dá para construir ali, e "Construir" começa ali mesmo, sem perguntar onde.
 void abrir_em( const tripoint_bub_ms &alvo );
 // Se dá para cavar um buraco em `alvo` agora, o texto da opção ("Cavar buraco raso"…).
-std::optional<std::string> cavar_possivel( const tripoint_bub_ms &alvo );
+std::optional<std::string> cavar_possivel( const tripoint_bub_ms &alvo,
+        bool atualizar_inventario = true );
 // Começa a cavar em `alvo` (use depois de cavar_possivel).
 void cavar( const tripoint_bub_ms &alvo );
 } // namespace construcao_ui

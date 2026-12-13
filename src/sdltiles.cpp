@@ -1793,6 +1793,11 @@ static int sdl_keysym_to_curses( const SDL_Keysym &keysym )
     }
 }
 
+// Nova interface: última tecla apertada, como o SDL a vê. Com a entrada de texto
+// ativa, o "2" do teclado numérico chega ao jogo igual ao "2" da fileira de cima;
+// o quadro do botão direito usa isto para diferenciar os dois.
+int nova_interface_ultima_tecla = 0;
+
 static input_event sdl_keysym_to_keycode_evt( const SDL_Keysym &keysym )
 {
     switch( keysym.sym ) {
@@ -3067,6 +3072,7 @@ static void CheckMessages()
                 }
 #endif
                 is_repeat = ev.key.repeat;
+                nova_interface_ultima_tecla = ev.key.keysym.sym;
                 //hide mouse cursor on keyboard input
                 if( get_option<std::string>( "HIDE_CURSOR" ) != "show" && SDL_ShowCursor( -1 ) ) {
                     SDL_ShowCursor( SDL_DISABLE );

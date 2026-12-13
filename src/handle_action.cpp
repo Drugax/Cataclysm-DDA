@@ -10,6 +10,8 @@
 #include <utility>
 
 #include "action.h"
+#include <imgui/imgui.h>
+
 #include "activity_actor_definitions.h"
 #include "advanced_inv.h"
 #include "auto_note.h"
@@ -91,6 +93,7 @@
 #include "timed_event.h"
 #include "translation.h"
 #include "translations.h"
+#include "ui_avisos.h"
 #include "ui_construcao.h"
 #include "ui_fabricacao.h"
 #include "ui_menu_mapa.h"
@@ -439,6 +442,9 @@ input_context game::get_player_input( std::string &action )
                 g->invalidate_main_ui_adaptor();
             }
 
+            if( avisos_ui::precisa_redesenhar() ) {
+                invalidate_main_ui_adaptor();
+            }
             ui_manager::redraw_invalidated();
         } while( handle_mouseview( ctxt, action ) && uquit != QUIT_WATCH
                  && ( action != "TIMEOUT" || !current_turn.has_timeout_elapsed() ) );
@@ -448,6 +454,10 @@ input_context game::get_player_input( std::string &action )
         while( handle_mouseview( ctxt, action ) ) {
             if( action == "TIMEOUT" && current_turn.has_timeout_elapsed() ) {
                 break;
+            }
+            if( avisos_ui::precisa_redesenhar() ) {
+                invalidate_main_ui_adaptor();
+                ui_manager::redraw_invalidated();
             }
         }
         ctxt.reset_timeout();
@@ -2400,6 +2410,25 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
                     }
                     dest_delta = dest_next;
                 }
+                // Nova interface: andar para cima de um zumbi caído pergunta se quer esmagar a cabeça.
+                if( !player_character.is_auto_moving() && dest_delta != point_rel_ms::zero ) {
+                    const tripoint_bub_ms destino = player_character.pos_bub() + tripoint_rel_ms( dest_delta, 0 );
+                    bool zumbi_caido = false;
+                    if( get_creature_tracker().creature_at( destino ) == nullptr ) {
+                        for( const item &it : here.i_at( destino ) ) {
+                            if( it.can_revive() ) {
+                                zumbi_caido = true;
+                                break;
+                            }
+                        }
+                    }
+                    if( zumbi_caido &&
+                        query_yn( "Tem um zumbi caído ali. Esmagar a cabeça dele antes que se levante?\n"
+                                  "(Não = só passar por cima)" ) ) {
+                        player_character.assign_activity( pulp_activity_actor( here.get_abs( destino ) ) );
+                        break;
+                    }
+                }
                 if( !avatar_action::move( player_character, here, tripoint_rel_ms( dest_delta, 0 ) ) ) {
                     // auto-move should be canceled due to a failed move or obstacle
                     player_character.abort_automove();
@@ -3162,6 +3191,35 @@ bool game::handle_action()
         return false;
     }
 
+    // Nova interface: tecla de ação (Espaço) = o menu do botão direito, numa casa
+    // escolhida com as setas/números (5 ou . = onde você está).
+    // Nova interface: clique nos botões de zoom (+ e −) desenhados no canto do mapa.
+    if( act == ACTION_NULL && action == "SELECT" ) {
+        int zoom = avisos_ui::botao_zoom_em( ctxt.get_raw_input().mouse_pos );
+        if( zoom == 0 ) {
+            const ImVec2 m = ImGui::GetIO().MousePos;
+            zoom = avisos_ui::botao_zoom_em( point( static_cast<int>( m.x ), static_cast<int>( m.y ) ) );
+        }
+        if( zoom != 0 ) {
+            if( zoom > 0 ) {
+                zoom_in();
+            } else {
+                zoom_out();
+            }
+            mark_main_ui_adaptor_resize();
+            return false;
+        }
+    }
+
+    std::optional<tripoint_bub_ms> alvo_teclado;
+    if( act == ACTION_NULL && action == "acoes_por_perto" ) {
+        alvo_teclado = choose_adjacent( "Agir em qual direção?  (5 ou . = onde você está)" );
+        if( !alvo_teclado ) {
+            return false;
+        }
+        action = "SEC_SELECT";
+    }
+
     if( act == ACTION_NULL ) {
         act = look_up_action( action );
 
@@ -3231,9 +3289,8 @@ bool game::handle_action()
                 return false;
             }
 
-            const std::optional<tripoint_bub_ms> mouse_pos = ctxt.get_coordinates( w_terrain,
-                    ter_view_p.raw().xy(),
-                    true );
+            const std::optional<tripoint_bub_ms> mouse_pos = alvo_teclado ? alvo_teclado :
+                    ctxt.get_coordinates( w_terrain, ter_view_p.raw().xy(), true );
             if( !mouse_pos ) {
                 return false;
             }
@@ -3261,7 +3318,7 @@ bool game::handle_action()
                     return false;
                 }
                 using menu_mapa_ui::escolha;
-                switch( menu_mapa_ui::escolher( *mouse_target ) ) {
+                switch( menu_mapa_ui::escolher( *mouse_target, alvo_teclado.has_value() ) ) {
                     case escolha::nada:
                         return false;
                     case escolha::andar: {
@@ -3311,6 +3368,15 @@ bool game::handle_action()
                     }
                     case escolha::inventario:
                         inventario_ui::abrir();
+                        return false;
+                    case escolha::esmagar:
+                        player_character.assign_activity( pulp_activity_actor( here.get_abs( *mouse_target ) ) );
+                        return false;
+                    case escolha::descer:
+                        vertical_move( -1, false );
+                        return false;
+                    case escolha::subir:
+                        vertical_move( 1, false );
                         return false;
                     case escolha::fabricar:
                         fabricacao_ui::abrir_na_bancada( *mouse_target );

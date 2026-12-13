@@ -2,6 +2,9 @@
 #ifndef CATA_SRC_UI_MENU_MAPA_H
 #define CATA_SRC_UI_MENU_MAPA_H
 
+#include <string>
+#include <vector>
+
 #include "coords_fwd.h"
 
 /**
@@ -29,12 +32,25 @@ enum class escolha {
     olhar,
     inventario,
     fabricar,    // fabricar na bancada ou local de artesanato ao lado
+    esmagar,     // esmagar a cabeça de um zumbi caído (para ele não levantar)
+    descer,      // descer a escada onde o personagem está
+    subir,       // subir a escada onde o personagem está
     cavar,       // cavar um buraco na casa ao lado (se der)
     construir    // abrir a tela de construção mirando a casa ao lado
 };
 
 // Abre o menu para o quadrado `alvo` e devolve a escolha (nada = cancelou).
-escolha escolher( const tripoint_bub_ms &alvo );
+escolha escolher( const tripoint_bub_ms &alvo, bool pelo_teclado = false );
+
+// Uma opção que o quadro ofereceria (usado pelos "avisos +").
+struct acao_disponivel {
+    escolha qual;
+    std::string rotulo;   // ex.: "Abrir"
+    std::string titulo;   // título do quadro, ex.: "porta"
+};
+// As opções que o quadro mostraria para a casa `alvo`. `atualizar_inventario` = false
+// evita recalcular o inventário de fabricação a cada casa (quem chama recalcula antes).
+std::vector<acao_disponivel> acoes_em( const tripoint_bub_ms &alvo, bool atualizar_inventario );
 
 } // namespace menu_mapa_ui
 

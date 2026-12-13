@@ -894,9 +894,11 @@ void abrir_tela( const std::optional<tripoint_bub_ms> &alvo )
 }
 
 // Construção de cavar que dá para começar em `p` agora: buraco raso primeiro, depois o fundo.
-const construction *construcao_de_cavar( avatar &u, const tripoint_bub_ms &p )
+const construction *construcao_de_cavar( avatar &u, const tripoint_bub_ms &p, bool atualizar = true )
 {
-    u.invalidate_crafting_inventory();
+    if( atualizar ) {
+        u.invalidate_crafting_inventory();
+    }
     const inventory &inv = u.crafting_inventory();
     for( const char *resultado : { "t_pit_shallow", "t_pit" } ) {
         for( const construction &con : get_constructions() ) {
@@ -921,13 +923,14 @@ void construcao_ui::abrir_em( const tripoint_bub_ms &alvo )
     abrir_tela( alvo );
 }
 
-std::optional<std::string> construcao_ui::cavar_possivel( const tripoint_bub_ms &alvo )
+std::optional<std::string> construcao_ui::cavar_possivel( const tripoint_bub_ms &alvo,
+        bool atualizar_inventario )
 {
     avatar &u = get_avatar();
     if( u.in_vehicle || u.is_mounted() ) {
         return std::nullopt;
     }
-    const construction *con = construcao_de_cavar( u, alvo );
+    const construction *con = construcao_de_cavar( u, alvo, atualizar_inventario );
     if( con == nullptr ) {
         return std::nullopt;
     }

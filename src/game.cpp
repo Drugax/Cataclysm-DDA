@@ -199,6 +199,7 @@
 #include "trap.h"
 #include "uilist.h"
 #include "ui_extended_description.h"
+#include "ui_avisos.h"
 #include "ui_manager.h"
 #include "uistate.h"
 #include "units.h"
@@ -2714,6 +2715,7 @@ input_context get_default_mode_input_context()
     ctxt.register_action( "loot" );
     ctxt.register_action( "examine" );
     ctxt.register_action( "examine_and_pickup" );
+    ctxt.register_action( "acoes_por_perto", to_translation( "Ações por perto (menu do botão direito)" ) );
     ctxt.register_action( "advinv" );
     ctxt.register_action( "pickup" );
     ctxt.register_action( "pickup_all" );
@@ -4201,6 +4203,9 @@ void game::draw( ui_adaptor &ui )
     wnoutrefresh( w_terrain );
 
     draw_panels( true );
+
+    // Nova interface: avisos de ações por perto e botões de zoom, por cima do mapa.
+    avisos_ui::desenhar();
 
     // Ensure that the cursor lands on the character when everything is drawn.
     // This allows screen readers to describe the area around the player, making it

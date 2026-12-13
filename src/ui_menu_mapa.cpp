@@ -12,6 +12,7 @@
 #include "character.h"
 #include "coordinates.h"
 #include "creature_tracker.h"
+#include "input.h"
 #include "input_context.h"
 #include "item.h"
 #include "iexamine.h"
@@ -26,6 +27,11 @@
 #include "ui_estilo.h"
 #include "ui_manager.h"
 
+// Fora do namespace anônimo: a variável é definida em sdltiles.cpp.
+#if defined(TILES)
+extern int nova_interface_ultima_tecla;   // sdltiles.cpp
+#endif
+
 namespace
 {
 
@@ -38,6 +44,22 @@ struct opcao {
     std::string rotulo;
 };
 
+// Se o número veio do teclado numérico, devolve o código dele (keycode::kp_N);
+// senão, devolve a tecla como veio. Com a entrada de texto ativa o jogo recebe
+// só o caractere ("2"), então olhamos qual tecla física o SDL viu por último.
+static int tecla_do_numpad( int ch )
+{
+#if defined(TILES)
+    if( ch >= '1' && ch <= '9' && nova_interface_ultima_tecla == keycode::kp_1 + ( ch - '1' ) ) {
+        return keycode::kp_1 + ( ch - '1' );
+    }
+    if( ch == '0' && nova_interface_ultima_tecla == keycode::kp_0 ) {
+        return keycode::kp_0;
+    }
+#endif
+    return ch;
+}
+
 class menu_janela : public cataimgui::window
 {
     public:
@@ -45,8 +67,9 @@ class menu_janela : public cataimgui::window
             cataimgui::window( titulo, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_AlwaysAutoResize |
                                ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove ),
             opcoes( std::move( lista ) ), posicao( onde ) {
-            ctxt = input_context( "default", keyboard_mode::keychar );
-            ctxt.register_action( "QUIT" );
+            // Modo "keycode": assim o teclado numérico (8, 2, 5) é diferente dos números
+            // de cima (1 a 9). As teclas são tratadas à mão em tecla().
+            ctxt = input_context( "default", keyboard_mode::keycode );
             ctxt.register_action( "COORDINATE" );
             ctxt.register_action( "MOUSE_MOVE" );
             ctxt.register_action( "SELECT" );
@@ -83,10 +106,47 @@ class menu_janela : public cataimgui::window
             }
         }
 
-        // Teclas 1 a 9 escolhem a opção pelo número.
+        // Teclado:
+        //  - 1 a 9 (fileira de cima) escolhem a opção pelo número;
+        //  - 8 e 2 do teclado numérico, ou as setas, marcam a opção de cima/de baixo;
+        //  - Espaço, Enter ou 5 do teclado numérico confirmam a opção marcada;
+        //  - Esc cancela.
         void tecla( int ch ) {
+            ch = tecla_do_numpad( ch );
+            const int total = static_cast<int>( opcoes.size() );
+            if( total == 0 ) {
+                cancelado = true;
+                return;
+            }
+            switch( ch ) {
+                case keycode::kp_8:
+                case keycode::up:
+                case keycode::kp_4:
+                case keycode::left:
+                    marcada = ( marcada + total - 1 ) % total;
+                    return;
+                case keycode::kp_2:
+                case keycode::down:
+                case keycode::kp_6:
+                case keycode::right:
+                    marcada = ( marcada + 1 ) % total;
+                    return;
+                case keycode::kp_5:
+                case keycode::kp_enter:
+                case ' ':
+                case '\r':
+                case '\n':
+                    resultado = opcoes[static_cast<size_t>( marcada )].qual;
+                    escolhido = true;
+                    return;
+                case 27:
+                    cancelado = true;
+                    return;
+                default:
+                    break;
+            }
             const int indice = ch - '1';
-            if( indice >= 0 && indice < static_cast<int>( opcoes.size() ) ) {
+            if( indice >= 0 && indice < total ) {
                 resultado = opcoes[static_cast<size_t>( indice )].qual;
                 escolhido = true;
             }
@@ -122,7 +182,7 @@ class menu_janela : public cataimgui::window
             for( size_t i = 0; i < opcoes.size(); ++i ) {
                 ImGui::PushID( static_cast<int>( i ) );
                 const std::string rotulo = string_format( "%d  %s", static_cast<int>( i ) + 1, opcoes[i].rotulo );
-                if( ImGui::Selectable( rotulo.c_str(), false, ImGuiSelectableFlags_None,
+                if( ImGui::Selectable( rotulo.c_str(), static_cast<int>( i ) == marcada, ImGuiSelectableFlags_None,
                                        ImVec2( largura, ImGui::GetTextLineHeight() + 10.0f ) ) ) {
                     resultado = opcoes[i].qual;
                     escolhido = true;
@@ -132,7 +192,7 @@ class menu_janela : public cataimgui::window
             }
             ImGui::Separator();
             ImGui::PushStyleColor( ImGuiCol_Text, cor_texto_suave );
-            if( ImGui::Selectable( "Esc  Cancelar" ) ) {
+            if( ImGui::Selectable( "Setas/8 2: marcar  ·  Espaço/5: escolher  ·  Esc: cancelar" ) ) {
                 cancelado = true;
             }
             retangulos.emplace_back( ImGui::GetItemRectMin(), ImGui::GetItemRectMax() );
@@ -141,6 +201,7 @@ class menu_janela : public cataimgui::window
 
     private:
         std::vector<opcao> opcoes;
+        int marcada = 0;   // opção destacada pelo teclado
         ImVec2 posicao;
         // Retângulo de cada opção na tela (o último é "Cancelar") e da janela.
         std::vector<std::pair<ImVec2, ImVec2>> retangulos;
@@ -150,7 +211,20 @@ class menu_janela : public cataimgui::window
 
 } // namespace
 
-menu_mapa_ui::escolha menu_mapa_ui::escolher( const tripoint_bub_ms &alvo )
+// Há um corpo que pode se levantar de novo (zumbi caído) nesta casa?
+static bool tem_zumbi_caido( map &here, const tripoint_bub_ms &p )
+{
+    for( const item &it : here.i_at( p ) ) {
+        if( it.can_revive() ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// As opções do quadro para a casa `alvo` (e o título do quadro).
+static std::vector<opcao> montar_opcoes( const tripoint_bub_ms &alvo, std::string &titulo,
+        bool atualizar_inventario )
 {
     avatar &u = get_avatar();
     map &here = get_map();
@@ -163,7 +237,6 @@ menu_mapa_ui::escolha menu_mapa_ui::escolher( const tripoint_bub_ms &alvo )
     const bool dentro = !here.is_outside( eu );
 
     std::vector<opcao> opcoes;
-    std::string titulo;
 
     npc *pessoa = criaturas.creature_at<npc>( alvo );
     monster *bicho = criaturas.creature_at<monster>( alvo );
@@ -176,6 +249,17 @@ menu_mapa_ui::escolha menu_mapa_ui::escolher( const tripoint_bub_ms &alvo )
 
     if( eh_aqui ) {
         titulo = "Você";
+        if( !u.in_vehicle ) {
+            if( here.has_flag( ter_furn_flag::TFLAG_GOES_DOWN, alvo ) ) {
+                opcoes.push_back( { escolha::descer, "Descer" } );
+            }
+            if( here.has_flag( ter_furn_flag::TFLAG_GOES_UP, alvo ) ) {
+                opcoes.push_back( { escolha::subir, "Subir" } );
+            }
+        }
+        if( tem_zumbi_caido( here, alvo ) ) {
+            opcoes.push_back( { escolha::esmagar, "Esmagar a cabeça do zumbi caído" } );
+        }
         opcoes.push_back( { escolha::inventario, "Abrir o inventário" } );
         if( !here.i_at( alvo ).empty() ) {
             opcoes.push_back( { escolha::pegar, "Pegar itens do chão" } );
@@ -200,6 +284,10 @@ menu_mapa_ui::escolha menu_mapa_ui::escolher( const tripoint_bub_ms &alvo )
     } else {
         titulo = remove_color_tags( here.name( alvo ) );
         if( ao_lado ) {
+            if( tem_zumbi_caido( here, alvo ) ) {
+                titulo = "Zumbi caído";
+                opcoes.push_back( { escolha::esmagar, "Esmagar a cabeça (para não levantar)" } );
+            }
             if( here.open_door( u, alvo, dentro, true ) ) {
                 opcoes.push_back( { escolha::abrir_porta, "Abrir" } );
             }
@@ -227,7 +315,8 @@ menu_mapa_ui::escolha menu_mapa_ui::escolher( const tripoint_bub_ms &alvo )
                 opcoes.push_back( { escolha::pegar, string_format( "Pegar itens (%d)",
                                     static_cast<int>( here.i_at( alvo ).size() ) ) } );
             }
-            if( const std::optional<std::string> cavar = construcao_ui::cavar_possivel( alvo ) ) {
+            if( const std::optional<std::string> cavar = construcao_ui::cavar_possivel( alvo,
+                    atualizar_inventario ) ) {
                 opcoes.push_back( { escolha::cavar, *cavar } );
             }
             if( !u.in_vehicle && !u.is_mounted() ) {
@@ -238,10 +327,31 @@ menu_mapa_ui::escolha menu_mapa_ui::escolher( const tripoint_bub_ms &alvo )
         }
     }
     opcoes.push_back( { escolha::olhar, "Olhar com detalhes" } );
+    return opcoes;
+}
+
+std::vector<menu_mapa_ui::acao_disponivel> menu_mapa_ui::acoes_em( const tripoint_bub_ms &alvo,
+        bool atualizar_inventario )
+{
+    std::string titulo;
+    std::vector<acao_disponivel> r;
+    for( const opcao &o : montar_opcoes( alvo, titulo, atualizar_inventario ) ) {
+        r.push_back( { o.qual, o.rotulo, titulo } );
+    }
+    return r;
+}
+
+menu_mapa_ui::escolha menu_mapa_ui::escolher( const tripoint_bub_ms &alvo, bool pelo_teclado )
+{
+    std::string titulo;
+    const std::vector<opcao> opcoes = montar_opcoes( alvo, titulo, true );
 
     escolha resultado = escolha::nada;
     {
-        menu_janela janela( titulo + "###menu_mapa", opcoes, ImGui::GetIO().MousePos );
+        // Pelo teclado não há mouse: o menu aparece ao lado do personagem (meio da tela).
+        const ImVec2 onde = pelo_teclado ? ImVec2( ImGui::GetIO().DisplaySize.x * 0.5f + 40.0f,
+                            ImGui::GetIO().DisplaySize.y * 0.4f ) : ImGui::GetIO().MousePos;
+        menu_janela janela( titulo + "###menu_mapa", opcoes, onde );
         while( true ) {
             ui_manager::redraw();
             if( janela.escolhido || janela.cancelado ) {
@@ -249,9 +359,6 @@ menu_mapa_ui::escolha menu_mapa_ui::escolher( const tripoint_bub_ms &alvo )
             }
             const std::string acao = janela.ctxt.handle_input();
             if( janela.escolhido || janela.cancelado || !janela.get_is_open() ) {
-                break;
-            }
-            if( acao == "QUIT" ) {
                 break;
             }
             if( acao == "SELECT" || acao == "SEC_SELECT" ) {
