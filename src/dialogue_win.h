@@ -60,6 +60,17 @@ class dialogue_window
         bool show_all_responses = false;
         int sel_response = 0;
         std::string debug_topic_name;
+
+        // Nova interface (ui_conversa.cpp): a conversa em "balões".
+        struct fala {
+            int quem = 0;            // 0 = o outro (NPC), 1 = você, 2 = narração/ação
+            std::string nome;
+            std::string texto;
+        };
+        std::vector<fala> falas;
+        void registrar_fala( int quem, const std::string &nome, const std::string &texto ) {
+            falas.push_back( { quem, nome, texto } );
+        }
     private:
         catacurses::window d_win;
         catacurses::window history_win;

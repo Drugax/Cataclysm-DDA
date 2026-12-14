@@ -74,6 +74,7 @@
 #include "translations.h"
 #include "type_id.h"
 #include "ui_manager.h"
+#include "ui_mapa.h"
 #include "uilist.h"
 #include "uistate.h"
 #include "units.h"
@@ -1246,7 +1247,13 @@ static void draw( overmap_draw_data_t &data )
 {
     cata_assert( static_cast<bool>( data.ui ) );
     ui_adaptor *ui = data.ui.get();
-    draw_om_sidebar( *ui, g->w_omlegend, data.ictxt, data );
+    if( mapa_ui::ativo() ) {
+        // Nova interface: o painel novo (ui_mapa.cpp) cobre a área da legenda.
+        werase( g->w_omlegend );
+        wnoutrefresh( g->w_omlegend );
+    } else {
+        draw_om_sidebar( *ui, g->w_omlegend, data.ictxt, data );
+    }
 #if defined( TILES )
     if( use_tiles && use_tiles_overmap ) {
         redraw_info = tiles_redraw_info { data.cursor_pos, uistate.overmap_show_overlays };
@@ -1891,25 +1898,17 @@ static bool try_travel_to_destination( avatar &player_character, const tripoint_
         player_character.omt_path.swap( path );
         ui_manager::redraw();
     }
+    // Nova interface: escolher "Viajar até aqui" / "Ir para o destino" já é a
+    // confirmação. Só pergunta quando há um motivo real (peso demais, ou dentro
+    // de um veículo sem dirigir).
+    static_cast<void>( dest_is_curs );
     std::string confirm_msg;
     if( !driving && player_character.weight_carried() > player_character.weight_capacity() ) {
         confirm_msg = _( "You are overburdened, are you sure you want to travel (it may be painful)?" );
     } else if( !driving && player_character.in_vehicle ) {
         confirm_msg = _( "You are in a vehicle but not driving.  Are you sure you want to walk?" );
-    } else if( driving ) {
-        if( dest_is_curs ) {
-            confirm_msg = _( "Drive to this point?" );
-        } else {
-            confirm_msg = _( "Drive to your destination?" );
-        }
-    } else {
-        if( dest_is_curs ) {
-            confirm_msg = _( "Travel to this point?" );
-        } else {
-            confirm_msg = _( "Travel to your destination?" );
-        }
     }
-    if( query_yn( confirm_msg ) ) {
+    if( confirm_msg.empty() || query_yn( confirm_msg ) ) {
         if( !path_changed ) {
             player_character.omt_path.swap( path );
         }
@@ -2038,8 +2037,29 @@ static tripoint_abs_omt display()
         draw( g->overmap_data );
     } );
 
+    // Nova interface: painel do mapa-múndi (fica a legenda antiga nos modos de depuração).
+    ictxt.register_action( "SEC_SELECT" );
+    std::unique_ptr<mapa_ui::sessao> painel;
+#if defined(TILES)
+    if( use_tiles && use_tiles_overmap && !data.debug_editor && !data.debug_scent && !data.debug_info &&
+        !uistate.overmap_debug_mongroup && !uistate.overmap_debug_weather ) {
+        painel = std::make_unique<mapa_ui::sessao>( data );
+    }
+#endif
+
     do {
+        if( painel ) {
+            // O painel novo é uma janela por cima do mapa: sem isto, só ele seria
+            // redesenhado e o mapa ficaria parado (e com "fantasmas" do menu).
+            painel->mapa_precisa_redesenhar();
+            ui->invalidate_ui();
+        }
         ui_manager::redraw();
+        // Ação escolhida no painel novo (botões, interruptores, menu do botão direito)?
+        std::string do_painel = painel ? painel->pegar_acao() : std::string();
+        if( !do_painel.empty() ) {
+            action = do_painel;
+        } else {
 #if (defined TILES || defined _WIN32 || defined WINDOWS )
         int scroll_timeout = get_option<int>( "EDGE_SCROLL" );
         // If EDGE_SCROLL is disabled, it will have a value of -1.
@@ -2051,6 +2071,12 @@ static tripoint_abs_omt display()
 #else
         action = ictxt.handle_input( get_option<int>( "BLINK_SPEED" ) );
 #endif
+            // Com o painel novo, a roda do mouse é tratada por ele (evita zoom em dobro).
+            if( painel && ( action == "zoom_in" || action == "zoom_out" ) &&
+                ictxt.get_raw_input().type == input_event_t::mouse ) {
+                action = "TIMEOUT";
+            }
+        }
         if( !display_path.empty() ) {
             std::chrono::time_point<std::chrono::steady_clock> now = std::chrono::steady_clock::now();
             // We go faster per-tile the more we have to go
@@ -2083,6 +2109,11 @@ static tripoint_abs_omt display()
         } else if( action == "SELECT" &&
                    ( mouse_pos = ictxt.get_coordinates_rel_omt( g->w_overmap, point::zero, true ) ) ) {
             curs += mouse_pos->xy().raw();
+        } else if( action == "SEC_SELECT" && painel &&
+                   ( mouse_pos = ictxt.get_coordinates_rel_omt( g->w_overmap, point::zero, true ) ) ) {
+            // Botão direito no mapa: marca o lugar e abre o menu de ações.
+            curs += mouse_pos->xy().raw();
+            painel->abrir_menu_no_mouse();
         } else if( action == "look" ) {
             tripoint_abs_ms pos = project_combine( curs, g->overmap_data.origin_remainder );
             tripoint_bub_ms pos_rel = here.get_bub( pos );

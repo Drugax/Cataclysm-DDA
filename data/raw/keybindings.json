@@ -2929,13 +2929,21 @@
     "type": "keybinding",
     "name": "Zoom in",
     "id": "zoom_in",
-    "bindings": [ { "input_method": "keyboard_any", "key": "z" }, { "input_method": "gamepad", "key": "JOY_30" } ]
+    "bindings": [
+      { "input_method": "keyboard_any", "key": "z" },
+      { "input_method": "gamepad", "key": "JOY_30" },
+      { "input_method": "mouse", "key": "SCROLL_UP" }
+    ]
   },
   {
     "type": "keybinding",
     "name": "Zoom out",
     "id": "zoom_out",
-    "bindings": [ { "input_method": "keyboard_char", "key": "Z" }, { "input_method": "keyboard_code", "key": "z", "mod": [ "shift" ] } ]
+    "bindings": [
+      { "input_method": "keyboard_char", "key": "Z" },
+      { "input_method": "keyboard_code", "key": "z", "mod": [ "shift" ] },
+      { "input_method": "mouse", "key": "SCROLL_DOWN" }
+    ]
   },
   {
     "type": "keybinding",

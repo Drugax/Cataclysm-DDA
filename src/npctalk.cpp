@@ -132,6 +132,7 @@
 #include "translation.h"
 #include "translation_gendered.h"
 #include "translations.h"
+#include "ui_conversa.h"
 #include "trap.h"
 #include "uilist.h"
 #include "ui_manager.h"
@@ -2927,15 +2928,19 @@ talk_topic dialogue::opt( dialogue_window &d_win, const talk_topic &topic )
         // No name prepended!
         challenge = challenge.substr( 1 );
         d_win.add_to_history( challenge );
+        d_win.registrar_fala( 2, "", challenge );
     } else if( challenge[0] == '*' ) {
         // Prepend name
         challenge = string_format( pgettext( "npc does something", "%s %s" ), actor( true )->disp_name(),
                                    challenge.substr( 1 ) );
         d_win.add_to_history( challenge );
+        d_win.registrar_fala( 2, "", challenge );
     } else {
         npc *npc_actor = actor( true )->get_npc();
         d_win.add_to_history( challenge, d_win.is_not_conversation ? "" : actor( true )->disp_name(),
                               npc_actor ? npc_actor->basic_symbol_color() : c_red );
+        d_win.registrar_fala( d_win.is_not_conversation ? 2 : 0,
+                              d_win.is_not_conversation ? "" : actor( true )->disp_name(), challenge );
     }
     if( debug_mode ) {
         std::vector<std::string> dynamic_line_debug = build_debug_info( d_win, topic );
@@ -2984,12 +2989,54 @@ talk_topic dialogue::opt( dialogue_window &d_win, const talk_topic &topic )
     };
     generate_response_lines();
 
+    // Nova interface: conversa em balões (ui_conversa.cpp). A tela antiga fica
+    // para o modo de depuração, que mostra as condições e efeitos de cada fala.
+    bool nova_interface = false;
+#if defined(TILES)
+    nova_interface = !debug_mode;
+#endif
+    size_t response_ind = response_hotkeys.size();
+    bool okay;
+    if( nova_interface ) {
+        ui.reset();
+        npc *npc_falando = actor( true )->get_npc();
+        const std::string nome = d_win.is_not_conversation ? std::string() : actor( true )->disp_name();
+        const nc_color cor = npc_falando ? npc_falando->basic_symbol_color() : c_light_green;
+        const bool especiais = npc_falando != nullptr && !d_win.is_computer && !d_win.is_not_conversation;
+        do {
+            std::vector<bool> bloqueada( responses.size(), false );
+            for( size_t i = 0; i < responses.size(); ++i ) {
+                bloqueada[i] = i < response_condition_exists.size() && response_condition_exists[i] &&
+                               !response_condition_eval[i];
+            }
+            const conversa_ui::resultado r = conversa_ui::escolher( d_win, nome, cor, response_lines, bloqueada,
+                                             especiais );
+            if( !r.especial.empty() ) {
+                const talk_topic &st = special_talk( r.especial );
+                if( st.id != "TALK_NONE" ) {
+                    return st;
+                }
+                okay = false;
+                continue;
+            }
+            response_ind = r.sair ? get_best_quit_response() : static_cast<size_t>( std::max( r.indice, 0 ) );
+            if( response_ind >= responses.size() ) {
+                // Não há um jeito "seguro" de sair daqui: escolha uma resposta.
+                okay = false;
+                continue;
+            }
+            okay = true;
+            std::set<dialogue_consequence> consequences = responses[response_ind].get_consequences( *this );
+            if( consequences.count( dialogue_consequence::hostile ) > 0 ) {
+                okay = query_yn( _( "You may be attacked!  Proceed?" ) );
+            } else if( consequences.count( dialogue_consequence::helpless ) > 0 ) {
+                okay = query_yn( _( "You'll be helpless!  Proceed?" ) );
+            }
+        } while( !okay );
+    } else {
     ui.on_redraw( [&]( const ui_adaptor & ) {
         d_win.draw( d_win.is_not_conversation ? "" : actor( true )->disp_name() );
     } );
-
-    size_t response_ind = response_hotkeys.size();
-    bool okay;
     do {
         std::string action;
         do {
@@ -3053,9 +3100,11 @@ talk_topic dialogue::opt( dialogue_window &d_win, const talk_topic &topic )
             okay = query_yn( _( "You'll be helpless!  Proceed?" ) );
         }
     } while( !okay );
+    }
 
     d_win.add_history_separator();
     d_win.add_to_history( response_lines[response_ind].text, _( "You" ), c_light_blue );
+    d_win.registrar_fala( 1, _( "You" ), response_lines[response_ind].text );
 
     talk_response chosen = responses[response_ind];
     if( chosen.mission_selected != nullptr ) {

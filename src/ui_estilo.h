@@ -36,6 +36,8 @@ extern const tema violeta; // roupas
 extern const tema azul;    // ler
 extern const tema rosa;    // usar
 extern const tema anil;    // feitiços
+extern const tema areia;   // mapa-múndi
+extern const tema coral;   // conversas
 
 // Cores comuns a todas as telas.
 extern const ImVec4 cor_fundo;
