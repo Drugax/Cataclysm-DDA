@@ -21,6 +21,11 @@
 #include "input_popup.h"
 #include "translations.h"
 #include "ui_manager.h"
+#include "ui_estilo.h"
+
+#if defined(TILES)
+extern int nova_interface_ultima_tecla;   // sdltiles.cpp
+#endif
 #include "cata_imgui.h"
 #include "imgui/imgui.h"
 #include "imgui/imgui_internal.h"
@@ -61,7 +66,25 @@ class uilist_impl : cataimgui::window
             return parent.desired_bounds.value_or( parent.calculated_bounds );
         }
         void draw_controls() override;
+#if defined(TILES)
+        // Nova interface: o visual das telas novas (cantos arredondados, linha marcada
+        // em laranja, teclas em "pílulas").
+        void draw() override {
+            const ui_estilo::escopo estilo( ui_estilo::neutro );
+            cataimgui::window::draw();
+        }
+#endif
 };
+
+// Nova interface: altura de cada linha da lista (mais folgada que o texto puro).
+static float altura_linha_uilist()
+{
+#if defined(TILES)
+    return ImGui::GetTextLineHeight() + 12.0f;
+#else
+    return ImGui::GetTextLineHeightWithSpacing();
+#endif
+}
 
 void uilist_impl::draw_controls()
 {
@@ -122,7 +145,7 @@ void uilist_impl::draw_controls()
         ImGui::TableNextRow();
         ImGui::TableSetColumnIndex( 1 );
 
-        float entry_height = ImGui::GetTextLineHeightWithSpacing();
+        float entry_height = altura_linha_uilist();
         ImGuiStyle &style = ImGui::GetStyle();
         if( ImGui::BeginChild( "scroll", parent.calculated_menu_size ) ) {
             if( ImGui::BeginTable( "menu items", 3, ImGuiTableFlags_SizingFixedFit ) ) {
@@ -157,7 +180,48 @@ void uilist_impl::draw_controls()
                         if( !entry.enabled ) {
                             flags |= ImGuiSelectableFlags_Disabled;
                         }
+#if defined(TILES)
+                        // Nova interface: a seleção é desenhada à mão (cartão laranja arredondado);
+                        // o Selectable fica transparente e mais alto.
+                        ImGui::PushStyleColor( ImGuiCol_Header, ImVec4( 0, 0, 0, 0 ) );
+                        ImGui::PushStyleColor( ImGuiCol_HeaderHovered, ImVec4( 1, 1, 1, 0.04f ) );
+                        ImGui::PushStyleColor( ImGuiCol_HeaderActive, ImVec4( 1, 1, 1, 0.06f ) );
+                        const bool clicou = ImGui::Selectable( "##s", is_selected, flags,
+                                                               ImVec2( 0.0f, entry_height - style.CellPadding.y * 2.0f ) );
+                        ImGui::PopStyleColor( 3 );
+                        if( is_selected ) {
+                            const ImVec2 a = ImGui::GetItemRectMin();
+                            const ImVec2 b = ImGui::GetItemRectMax();
+                            ImDrawList *dl = ImGui::GetWindowDrawList();
+                            const ImVec2 jp = ImGui::GetWindowPos();
+                            const ImVec2 js = ImGui::GetWindowSize();
+                            dl->PushClipRect( jp, ImVec2( jp.x + js.x, jp.y + js.y ), false );
+                            dl->AddRectFilled( a, b, ImGui::GetColorU32( ui_estilo::laranja.fundo_suave ), 6.0f );
+                            dl->AddRect( a, b, ImGui::GetColorU32( ui_estilo::laranja.destaque_claro ), 6.0f, 0, 1.5f );
+                            // O texto da linha marcada é escrito aqui mesmo, por cima do cartão: se
+                            // ficasse nas outras colunas da tabela, o ImGui poderia desenhar o cartão
+                            // por cima dele.
+                            if( ImGuiTable *tabela = ImGui::GetCurrentTable() ) {
+                                const float ty = ( a.y + b.y - ImGui::GetTextLineHeight() ) * 0.5f;
+                                const float x1 = ImGui::TableGetCellBgRect( tabela, 1 ).Min.x + style.CellPadding.x;
+                                const float x2 = ImGui::TableGetCellBgRect( tabela, 2 ).Min.x + style.CellPadding.x * 2.0f;
+                                const std::string t1 = entry._txt_nocolor();
+                                const std::string t2 = entry._ctxt_nocolor();
+                                const ImU32 cor_txt = ImGui::GetColorU32( entry.enabled ? ImVec4( 1, 1, 1, 1 ) :
+                                                      ui_estilo::cor_apagado );
+                                dl->AddText( ImVec2( x1, ty ), cor_txt, t1.c_str() );
+                                if( !t2.empty() ) {
+                                    dl->AddText( ImVec2( x2, ty ), cor_txt, t2.c_str() );
+                                }
+                            }
+                            dl->PopClipRect();
+                        }
+                        const float desce = ( entry_height - style.CellPadding.y * 2.0f - ImGui::GetTextLineHeight() ) * 0.5f;
+                        if( clicou ) {
+#else
+                        const float desce = 0.0f;
                         if( ImGui::Selectable( "##s", is_selected, flags ) ) {
+#endif
                             parent.fselected = i;
                             parent.selected = parent.previewing = parent.fentries[ parent.fselected ];
                             // We are going to return now that the user clicked on something, so scrolling seems
@@ -175,6 +239,39 @@ void uilist_impl::draw_controls()
                             parent.previewing = parent.fentries[ i ];
                         }
 
+#if defined(TILES)
+                        // Tecla numa "pílula" à esquerda.
+                        ImGui::SameLine( 0, style.CellPadding.x );
+                        if( entry.hotkey.has_value() && entry.hotkey.value() != input_event() ) {
+                            const std::string t = entry.hotkey.value().short_description();
+                            const ImVec2 p = ImGui::GetItemRectMin();
+                            const ImVec2 tt = ImGui::CalcTextSize( t.c_str() );
+                            const float cy = ( ImGui::GetItemRectMin().y + ImGui::GetItemRectMax().y ) * 0.5f;
+                            const ImVec2 pa( p.x + 6.0f, cy - tt.y * 0.5f - 2.0f );
+                            const ImVec2 pb( pa.x + std::max( tt.x + 10.0f, tt.y + 4.0f ), cy + tt.y * 0.5f + 2.0f );
+                            ImDrawList *dl = ImGui::GetWindowDrawList();
+                            dl->AddRectFilled( pa, pb, ImGui::GetColorU32( is_selected ? ui_estilo::laranja.destaque :
+                                               ui_estilo::cor_cartao_claro ), 5.0f );
+                            dl->AddText( ImVec2( ( pa.x + pb.x - tt.x ) * 0.5f, cy - tt.y * 0.5f ),
+                                         ImGui::GetColorU32( is_selected ? ui_estilo::laranja.texto_claro : ui_estilo::cor_suave ),
+                                         t.c_str() );
+                        }
+
+                        if( !is_selected ) {
+                            std::string &str1 = entry.txt;
+                            std::string &str2 = entry.ctxt;
+                            nc_color color = entry.enabled || entry.force_color ? entry.text_color : parent.disabled_color;
+
+                            ImGui::TableSetColumnIndex( 1 );
+                            ImGui::SetCursorPosY( ImGui::GetCursorPosY() + desce );
+                            cataimgui::draw_colored_text( str1, color );
+
+                            ImGui::TableSetColumnIndex( 2 );
+                            ImVec2 curPos = ImGui::GetCursorScreenPos();
+                            ImGui::SetCursorScreenPos( ImVec2( ImMax( 0.0f, curPos.x + style.CellPadding.x ), curPos.y + desce ) );
+                            cataimgui::draw_colored_text( str2, color );
+                        }
+#else
                         // Force the spacing to be set to the padding value.
                         ImGui::SameLine( 0, style.CellPadding.x );
                         if( entry.hotkey.has_value() ) {
@@ -200,6 +297,8 @@ void uilist_impl::draw_controls()
                         // Remove the edge padding so that the last pixel just touches the border.
                         ImGui::SetCursorScreenPos( ImVec2( ImMax( 0.0f, curPos.x + style.CellPadding.x ), curPos.y ) );
                         cataimgui::draw_colored_text( str2, color );
+                        static_cast<void>( desce );
+#endif
 
                         ImGui::PopID();
                     }
@@ -693,15 +792,19 @@ void uilist::calc_data()
     float additional_height = title_size.y + text_size.y + desc_size.y + tabs_size.y +
                               2.0 * ( s.FramePadding.y + s.WindowBorderSize );
 
-    if( vmax * ImGui::GetTextLineHeightWithSpacing() + additional_height >
+    if( vmax * altura_linha_uilist() + additional_height >
         0.9 * ImGui::GetMainViewport()->Size.y ) {
         vmax = floorf( ( 0.9 * ImGui::GetMainViewport()->Size.y - additional_height +
                          ( s.FramePadding.y * 2.0 ) ) /
-                       ImGui::GetTextLineHeightWithSpacing() );
+                       altura_linha_uilist() );
     }
 
     float padding = 2.0f * s.CellPadding.x;
     calculated_hotkey_width = ImGui::CalcTextSize( "M" ).x;
+#if defined(TILES)
+    // Nova interface: a tecla fica numa "pílula" (mais larga).
+    calculated_hotkey_width = ImGui::CalcTextSize( "MM" ).x + 16.0f;
+#endif
     calculated_label_width = 0.0;
     calculated_secondary_width = 0.0;
     for( const uilist_entry &entry : entries ) {
@@ -722,7 +825,7 @@ void uilist::calc_data()
     }
     calculated_menu_size.y = std::min(
                                  max_avail_height - additional_height + ( s.FramePadding.y * 2.0 ),
-                                 vmax * ImGui::GetTextLineHeightWithSpacing() + ( s.FramePadding.y * 2.0 ) );
+                                 vmax * altura_linha_uilist() + ( s.FramePadding.y * 2.0 ) );
 
     extra_space_left = 0.0;
     extra_space_right = 0.0;
@@ -735,6 +838,11 @@ void uilist::calc_data()
                                            calculated_menu_size.x, desc_size.x } );
     calculated_bounds.w = extra_space_left + extra_space_right + longest_line_width
                           + 2 * ( s.WindowPadding.x + s.WindowBorderSize );
+#if defined(TILES)
+    // A nova interface usa margens maiores do que o estilo padrão.
+    calculated_bounds.w += 24.0f;
+    calculated_bounds.h += 16.0f;
+#endif
     calculated_bounds.h = calculated_menu_size.y + additional_height;
 
     if( desired_bounds.has_value() ) {
@@ -967,6 +1075,18 @@ shared_ptr_fast<uilist_impl> uilist::query( bool loop, int timeout,
         ret_evt = event;
         const auto iter = keymap.find( ret_evt );
         recalc_start = false;
+#if defined(TILES)
+        // Nova interface: Espaço e o 5 do numpad confirmam (como Enter), quando não
+        // são a tecla de alguma opção.
+        if( allow_confirm && !allow_anykey && iter == keymap.end() && ret_act != "CONFIRM" &&
+            event.type != input_event_t::mouse && !event.sequence.empty() ) {
+            const int k = event.get_first_input();
+            if( k == ' ' || k == keycode::kp_5 ||
+                ( nova_interface_ultima_tecla == keycode::kp_5 && k == '5' ) ) {
+                ret_act = "CONFIRM";
+            }
+        }
+#endif
 
         if( scrollby( scroll_amount_from_action( ret_act ) ) ) {
             need_to_scroll = true;
