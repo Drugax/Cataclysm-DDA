@@ -61,6 +61,17 @@
 #include "ui_style_picker.h"
 #include "wcwidth.h"
 #include "worldfactory.h"
+#include "cata_imgui.h"
+#include "input.h"
+#include "ui_estilo.h"
+#include <imgui/imgui.h>
+#include <imgui/imgui_internal.h>
+
+#if defined(TILES)
+#include "sdl_wrappers.h"
+#include "sdltiles.h"
+extern int nova_interface_ultima_tecla;   // sdltiles.cpp
+#endif
 
 static const mod_id MOD_INFORMATION_dda( "dda" );
 static const mod_id MOD_INFORMATION_dda_tutorial( "dda_tutorial" );
@@ -576,6 +587,747 @@ void main_menu::load_char_templates()
     std::sort( templates.begin(), templates.end(), localized_compare );
 }
 
+
+// ---------------------------------------------------------------------------
+// Nova interface: menu principal em ImGui.
+// À esquerda, o título e os botões grandes (com ícones desenhados); à direita,
+// o "submenu" da opção marcada (novo jogo, mundos, configurações...) em cartões.
+// A lógica do jogo continua a mesma: a janela só muda sel1/sel2 e pede
+// "CONFIRM" ao laço de opening_screen().
+// ---------------------------------------------------------------------------
+namespace
+{
+// Tira as marcas de tecla "<N|n>" dos textos do jogo ("<N|n>ovo" -> "Novo").
+std::string sem_marcas( const std::string &t )
+{
+    std::string r;
+    for( size_t i = 0; i < t.size(); ++i ) {
+        if( t[i] == '<' ) {
+            const size_t barra = t.find( '|', i );
+            const size_t fim = t.find( '>', i );
+            if( barra != std::string::npos && fim != std::string::npos && barra < fim ) {
+                r += t.substr( i + 1, barra - i - 1 );
+                i = fim;
+                continue;
+            }
+        }
+        r += t[i];
+    }
+    return r;
+}
+
+enum class icone_menu { continuar, novo, carregar, mundo, tutorial, config, ajuda, novidades, creditos, sair };
+
+void desenhar_icone( ImDrawList *dl, icone_menu ic, const ImVec2 &c, float r, ImU32 cor )
+{
+    const float g = std::max( 1.5f, r * 0.14f );
+    switch( ic ) {
+        case icone_menu::continuar:
+            dl->AddTriangleFilled( ImVec2( c.x - r * 0.45f, c.y - r * 0.6f ), ImVec2( c.x - r * 0.45f, c.y + r * 0.6f ),
+                                   ImVec2( c.x + r * 0.6f, c.y ), cor );
+            break;
+        case icone_menu::novo:
+            dl->AddLine( ImVec2( c.x - r * 0.6f, c.y ), ImVec2( c.x + r * 0.6f, c.y ), cor, g * 1.3f );
+            dl->AddLine( ImVec2( c.x, c.y - r * 0.6f ), ImVec2( c.x, c.y + r * 0.6f ), cor, g * 1.3f );
+            break;
+        case icone_menu::carregar:
+            dl->AddRect( ImVec2( c.x - r * 0.65f, c.y - r * 0.35f ), ImVec2( c.x + r * 0.65f, c.y + r * 0.55f ), cor, 2.0f, 0, g );
+            dl->AddLine( ImVec2( c.x - r * 0.65f, c.y - r * 0.35f ), ImVec2( c.x - r * 0.2f, c.y - r * 0.6f ), cor, g );
+            dl->AddLine( ImVec2( c.x - r * 0.2f, c.y - r * 0.6f ), ImVec2( c.x + r * 0.1f, c.y - r * 0.35f ), cor, g );
+            break;
+        case icone_menu::mundo:
+            dl->AddCircle( c, r * 0.65f, cor, 24, g );
+            dl->AddLine( ImVec2( c.x - r * 0.65f, c.y ), ImVec2( c.x + r * 0.65f, c.y ), cor, g );
+            dl->AddBezierCubic( ImVec2( c.x, c.y - r * 0.65f ), ImVec2( c.x - r * 0.45f, c.y - r * 0.2f ),
+                                ImVec2( c.x - r * 0.45f, c.y + r * 0.2f ), ImVec2( c.x, c.y + r * 0.65f ), cor, g );
+            dl->AddBezierCubic( ImVec2( c.x, c.y - r * 0.65f ), ImVec2( c.x + r * 0.45f, c.y - r * 0.2f ),
+                                ImVec2( c.x + r * 0.45f, c.y + r * 0.2f ), ImVec2( c.x, c.y + r * 0.65f ), cor, g );
+            break;
+        case icone_menu::tutorial:
+            dl->AddRect( ImVec2( c.x - r * 0.55f, c.y - r * 0.6f ), ImVec2( c.x + r * 0.55f, c.y + r * 0.6f ), cor, 2.0f, 0, g );
+            dl->AddLine( ImVec2( c.x - r * 0.3f, c.y - r * 0.25f ), ImVec2( c.x + r * 0.3f, c.y - r * 0.25f ), cor, g );
+            dl->AddLine( ImVec2( c.x - r * 0.3f, c.y + r * 0.05f ), ImVec2( c.x + r * 0.3f, c.y + r * 0.05f ), cor, g );
+            dl->AddLine( ImVec2( c.x - r * 0.3f, c.y + r * 0.35f ), ImVec2( c.x + r * 0.1f, c.y + r * 0.35f ), cor, g );
+            break;
+        case icone_menu::config:
+            dl->AddCircle( c, r * 0.32f, cor, 16, g );
+            for( int k = 0; k < 8; ++k ) {
+                const float a = k * IM_PI / 4.0f;
+                dl->AddLine( ImVec2( c.x + std::cos( a ) * r * 0.45f, c.y + std::sin( a ) * r * 0.45f ),
+                             ImVec2( c.x + std::cos( a ) * r * 0.68f, c.y + std::sin( a ) * r * 0.68f ), cor, g * 1.4f );
+            }
+            break;
+        case icone_menu::ajuda: {
+            dl->AddCircle( c, r * 0.65f, cor, 24, g );
+            const ImVec2 t = ImGui::CalcTextSize( "?" );
+            dl->AddText( ImVec2( c.x - t.x * 0.5f, c.y - t.y * 0.5f ), cor, "?" );
+            break;
+        }
+        case icone_menu::novidades:
+            dl->AddRect( ImVec2( c.x - r * 0.6f, c.y - r * 0.45f ), ImVec2( c.x + r * 0.6f, c.y + r * 0.45f ), cor, 2.0f, 0, g );
+            dl->AddLine( ImVec2( c.x - r * 0.6f, c.y - r * 0.45f ), ImVec2( c.x, c.y + r * 0.05f ), cor, g );
+            dl->AddLine( ImVec2( c.x + r * 0.6f, c.y - r * 0.45f ), ImVec2( c.x, c.y + r * 0.05f ), cor, g );
+            break;
+        case icone_menu::creditos:
+            dl->AddNgonFilled( c, r * 0.6f, cor, 5 );
+            break;
+        case icone_menu::sair:
+            dl->AddRect( ImVec2( c.x - r * 0.5f, c.y - r * 0.65f ), ImVec2( c.x + r * 0.15f, c.y + r * 0.65f ), cor, 2.0f, 0, g );
+            dl->AddLine( ImVec2( c.x, c.y ), ImVec2( c.x + r * 0.7f, c.y ), cor, g );
+            dl->AddLine( ImVec2( c.x + r * 0.7f, c.y ), ImVec2( c.x + r * 0.45f, c.y - r * 0.25f ), cor, g );
+            dl->AddLine( ImVec2( c.x + r * 0.7f, c.y ), ImVec2( c.x + r * 0.45f, c.y + r * 0.25f ), cor, g );
+            break;
+    }
+}
+} // namespace
+
+class menu_principal_novo : public cataimgui::window
+{
+    public:
+        explicit menu_principal_novo( main_menu &m ) : cataimgui::window( "##menu_principal",
+                    ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize |
+                    ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoNavInputs | ImGuiWindowFlags_NoNavFocus |
+                    ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus ), mm( m ) {
+            preparar_continuar();
+#if defined(TILES)
+            // A arte da tela de carregamento (o jornal "CATACLYSM!!!") enfeita o menu.
+            try {
+                SDL_Surface_Ptr surf = load_image( ( PATH_INFO::gfxdir() / "cdda.png" ).get_unrelative_path().u8string().c_str() );
+                if( surf ) {
+                    arte_tam = ImVec2( static_cast<float>( surf->w ), static_cast<float>( surf->h ) );
+                    arte = CreateTextureFromSurface( get_sdl_renderer(), surf );
+                }
+            } catch( const std::exception & ) {
+                // Sem a imagem, o menu fica só com o título.
+            }
+            // O "Z" verde, ícone do jogo.
+            try {
+                SDL_Surface_Ptr surf = load_image( ( PATH_INFO::datadir_path() / "cataicon.ico" ).get_unrelative_path().u8string().c_str() );
+                if( surf ) {
+                    icone_z = CreateTextureFromSurface( get_sdl_renderer(), surf );
+                }
+            } catch( const std::exception & ) {
+            }
+#endif
+        }
+
+        int foco = 0;               // 0 = botões da esquerda, 1 = submenu da direita
+        bool confirmar = false;     // pedir "CONFIRM" com sel1/sel2 atuais
+        bool continuar = false;     // carregar o último jogo
+        std::string continuar_mundo;
+        std::string continuar_personagem;
+
+        void draw() override {
+            const ui_estilo::escopo estilo( ui_estilo::laranja );
+            cataimgui::window::draw();
+        }
+
+        // Ordem dos botões da esquerda: -1 = "Continuar".
+        std::vector<int> ordem() const {
+            std::vector<int> r;
+            if( !continuar_mundo.empty() ) {
+                r.push_back( -1 );
+            }
+            for( main_menu_opts o : {
+                     main_menu_opts::NEWCHAR, main_menu_opts::LOADCHAR, main_menu_opts::WORLD,
+                     main_menu_opts::SETTINGS, main_menu_opts::TUTORIAL, main_menu_opts::HELP,
+                     main_menu_opts::MOTD, main_menu_opts::CREDITS, main_menu_opts::QUIT
+                 } ) {
+                r.push_back( static_cast<int>( o ) );
+            }
+            return r;
+        }
+
+        int marcado_esquerda = -2;   // -2 = segue sel1; -1 = "Continuar"
+
+        int item_esquerda() const {
+            return marcado_esquerda == -2 ? mm.sel1 : marcado_esquerda;
+        }
+
+        bool tem_submenu( int opt ) const {
+            switch( static_cast<main_menu_opts>( opt ) ) {
+                case main_menu_opts::NEWCHAR:
+                case main_menu_opts::LOADCHAR:
+                case main_menu_opts::WORLD:
+                case main_menu_opts::SETTINGS:
+                    return tamanho_submenu( opt ) > 0;
+                default:
+                    return false;
+            }
+        }
+
+        int tamanho_submenu( int opt ) const {
+            switch( static_cast<main_menu_opts>( opt ) ) {
+                case main_menu_opts::NEWCHAR:
+                    return static_cast<int>( mm.vNewGameSubItems.size() );
+                case main_menu_opts::LOADCHAR:
+                    return static_cast<int>( world_generator->get_all_worlds().size() );
+                case main_menu_opts::WORLD:
+                    return static_cast<int>( world_generator->get_all_worlds().size() ) + 1;
+                case main_menu_opts::SETTINGS:
+                    return static_cast<int>( mm.vSettingsSubItems.size() );
+                default:
+                    return 0;
+            }
+        }
+
+        void escolher_esquerda( int opt ) {
+            if( opt == -1 ) {
+                marcado_esquerda = -1;
+                return;
+            }
+            marcado_esquerda = -2;
+            if( mm.sel1 != opt ) {
+                mm.sel1 = opt;
+                mm.sel2 = opt == static_cast<int>( main_menu_opts::LOADCHAR ) ? static_cast<int>( mm.last_world_pos ) : 0;
+                mm.on_move();
+            }
+        }
+
+        void mover_esquerda( int d ) {
+            const std::vector<int> o = ordem();
+            const int atual = item_esquerda();
+            int i = 0;
+            for( size_t k = 0; k < o.size(); ++k ) {
+                if( o[k] == atual ) {
+                    i = static_cast<int>( k );
+                }
+            }
+            i = ( i + d + static_cast<int>( o.size() ) ) % static_cast<int>( o.size() );
+            escolher_esquerda( o[i] );
+        }
+
+        // Enter / Espaço / 5 nos botões da esquerda.
+        void ativar_esquerda() {
+            const int opt = item_esquerda();
+            if( opt == -1 ) {
+                continuar = true;
+            } else if( tem_submenu( opt ) ) {
+                foco = 1;
+            } else {
+                confirmar = true;
+            }
+        }
+
+    protected:
+        cataimgui::bounds get_bounds() override {
+            const ImVec2 t = ImGui::GetMainViewport()->Size;
+            return { 0.0f, 0.0f, t.x, t.y };
+        }
+
+        void draw_controls() override {
+            const ImVec2 tela = ImGui::GetContentRegionAvail();
+            const float esq = std::clamp( tela.x * 0.32f, 300.0f, 460.0f );
+            desenhar_fundo( esq );
+            ImGui::BeginChild( "esquerda", ImVec2( esq, tela.y ), ImGuiChildFlags_None, ImGuiWindowFlags_NoNavInputs );
+            coluna_esquerda();
+            ImGui::EndChild();
+            ImGui::SameLine( 0.0f, 24.0f );
+            ImGui::BeginChild( "direita", ImVec2( 0.0f, tela.y ), ImGuiChildFlags_None, ImGuiWindowFlags_NoNavInputs );
+            coluna_direita();
+            ImGui::EndChild();
+        }
+
+    private:
+        main_menu &mm;
+        int ultimo_hover = -999;
+        bool algum_hover = false;
+#if defined(TILES)
+        SDL_Texture_Ptr arte;
+        SDL_Texture_Ptr icone_z;
+#endif
+        ImVec2 arte_tam = ImVec2( 0, 0 );
+
+        // Fundo: a arte do jogo, bem apagada, do lado direito; e uma faixa mais
+        // escura atrás dos botões.
+        void desenhar_fundo( float esq ) {
+            ImDrawList *dl = ImGui::GetWindowDrawList();
+            const ImVec2 p = ImGui::GetWindowPos();
+            const ImVec2 t = ImGui::GetWindowSize();
+            dl->AddRectFilledMultiColor( p, ImVec2( p.x + esq + 30.0f, p.y + t.y ),
+                                         IM_COL32( 30, 16, 10, 255 ), IM_COL32( 22, 22, 24, 255 ),
+                                         IM_COL32( 22, 22, 24, 255 ), IM_COL32( 40, 18, 10, 255 ) );
+#if defined(TILES)
+            if( arte && arte_tam.x > 0 ) {
+                const float alt = t.y * 0.92f;
+                const float larg = alt * arte_tam.x / arte_tam.y;
+                const float x1 = p.x + t.x - 10.0f;
+                const ImVec2 a( std::max( p.x + esq + 40.0f, x1 - larg ), p.y + ( t.y - alt ) * 0.5f );
+                const ImVec2 b( a.x + larg, a.y + alt );
+                dl->AddImage( reinterpret_cast<ImTextureID>( arte.get() ), a, b, ImVec2( 0, 0 ), ImVec2( 1, 1 ),
+                              IM_COL32( 255, 255, 255, 46 ) );
+            }
+#endif
+            // Se o mouse saiu de todos os botões, o próximo que ele tocar marca de novo.
+            if( !algum_hover ) {
+                ultimo_hover = -999;
+            }
+            algum_hover = false;
+        }
+
+        // O logo original do jogo, em letras ASCII (data/title), desenhado na área
+        // livre do lado direito: uma homenagem à comunidade que mantém o jogo.
+        // Cada caractere vai numa "casa" de largura fixa, como num terminal.
+        void desenhar_logo_ascii() {
+            if( mm.mmenu_title.empty() ) {
+                return;
+            }
+            size_t colunas = 0;
+            for( const std::string &l : mm.mmenu_title ) {
+                colunas = std::max( colunas, static_cast<size_t>( utf8_width( remove_color_tags( l ) ) ) );
+            }
+            if( colunas == 0 ) {
+                return;
+            }
+            const float rodape = ImGui::GetTextLineHeight() * 2.6f;
+            const ImVec2 inicio = ImGui::GetCursorScreenPos();
+            const float larg = ImGui::GetContentRegionAvail().x;
+            const float livre = ImGui::GetWindowPos().y + ImGui::GetWindowSize().y - inicio.y - 24.0f - rodape;
+            const float linhas = static_cast<float>( mm.mmenu_title.size() );
+            // Tamanho da letra: o maior que cabe na largura e na altura livres.
+            float tam = std::min( { 22.0f, larg * 0.9f / ( colunas * 0.62f ), livre / ( linhas * 1.12f ) } );
+            if( tam < 7.0f ) {
+                return;   // não cabe: melhor não mostrar do que mostrar espremido
+            }
+            const float cel_x = tam * 0.62f;
+            const float cel_y = tam * 1.12f;
+            const float larg_logo = cel_x * colunas;
+            const float alt_logo = cel_y * linhas;
+            const ImVec2 origem( inicio.x + ( larg - larg_logo ) * 0.5f,
+                                 inicio.y + std::max( 12.0f, ( livre - alt_logo ) * 0.5f ) );
+            ImDrawList *dl = ImGui::GetWindowDrawList();
+            // Um fundo escuro atrás do logo, para ele aparecer bem por cima da arte.
+            dl->AddRectFilled( ImVec2( origem.x - 18.0f, origem.y - 14.0f ),
+                               ImVec2( origem.x + larg_logo + 18.0f, origem.y + alt_logo + rodape + 10.0f ),
+                               IM_COL32( 10, 10, 12, 215 ), 12.0f );
+            ImFont *fonte = ImGui::GetFont();
+            float y = origem.y;
+            for( const std::string &linha : mm.mmenu_title ) {
+                std::vector<nc_color> pilha = { c_white };
+                float x = origem.x;
+                for( size_t i = 0; i < linha.size(); ) {
+                    if( linha[i] == '<' ) {
+                        const size_t fim = linha.find( '>', i );
+                        if( fim != std::string::npos ) {
+                            const color_tag_parse_result r = get_color_from_tag( std::string_view( linha ).substr( i, fim - i + 1 ),
+                                                             report_color_error::no );
+                            if( r.type == color_tag_parse_result::open_color_tag ) {
+                                pilha.push_back( r.color );
+                                i = fim + 1;
+                                continue;
+                            } else if( r.type == color_tag_parse_result::close_color_tag ) {
+                                if( pilha.size() > 1 ) {
+                                    pilha.pop_back();
+                                }
+                                i = fim + 1;
+                                continue;
+                            }
+                        }
+                    }
+                    // Um caractere UTF-8.
+                    size_t n = 1;
+                    const unsigned char c = static_cast<unsigned char>( linha[i] );
+                    if( c >= 0xF0 ) {
+                        n = 4;
+                    } else if( c >= 0xE0 ) {
+                        n = 3;
+                    } else if( c >= 0xC0 ) {
+                        n = 2;
+                    }
+                    const std::string ch = linha.substr( i, n );
+                    if( ch != " " ) {
+                        const ImVec2 tc = fonte->CalcTextSizeA( tam, FLT_MAX, 0.0f, ch.c_str() );
+                        dl->AddText( fonte, tam, ImVec2( x + ( cel_x - tc.x ) * 0.5f, y ),
+                                     ImGui::GetColorU32( cataimgui::imvec4_from_color( pilha.back() ) ), ch.c_str() );
+                    }
+                    x += cel_x;
+                    i += n;
+                }
+                y += cel_y;
+            }
+            // Reconhecimento.
+            const char *agradecimento = "Cataclysm: Dark Days Ahead é feito por uma comunidade de voluntários.";
+            const char *agradecimento2 = "Obrigado a todas as pessoas que constroem este jogo (veja os Créditos).";
+            const ImVec2 t1 = ImGui::CalcTextSize( agradecimento );
+            const ImVec2 t2 = ImGui::CalcTextSize( agradecimento2 );
+            const float cx = origem.x + larg_logo * 0.5f;
+            dl->AddText( ImVec2( cx - t1.x * 0.5f, y + 8.0f ), ImGui::GetColorU32( ui_estilo::cor_suave ), agradecimento );
+            dl->AddText( ImVec2( cx - t2.x * 0.5f, y + 8.0f + t1.y + 2.0f ), ImGui::GetColorU32( ui_estilo::cor_apagado ),
+                         agradecimento2 );
+        }
+
+        void preparar_continuar() {
+            const std::string &mundo = world_generator->last_world_name;
+            const std::string &nome = world_generator->last_character_name;
+            if( mundo.empty() || nome.empty() ) {
+                return;
+            }
+            WORLD *w = world_generator->get_world( mundo );
+            if( w == nullptr ) {
+                return;
+            }
+            for( const save_t &s : w->world_saves ) {
+                if( s.decoded_name() == nome ) {
+                    continuar_mundo = mundo;
+                    continuar_personagem = nome;
+                    return;
+                }
+            }
+        }
+
+        std::string rotulo( int opt ) const {
+            switch( opt ) {
+                case -1:
+                    return "Continuar";
+                case static_cast<int>( main_menu_opts::NEWCHAR ):
+                    return "Novo jogo";
+                case static_cast<int>( main_menu_opts::LOADCHAR ):
+                    return "Carregar";
+                case static_cast<int>( main_menu_opts::WORLD ):
+                    return "Mundos";
+                case static_cast<int>( main_menu_opts::SETTINGS ):
+                    return "Configurações";
+                case static_cast<int>( main_menu_opts::TUTORIAL ):
+                    return "Tutorial";
+                case static_cast<int>( main_menu_opts::HELP ):
+                    return "Ajuda";
+                case static_cast<int>( main_menu_opts::MOTD ):
+                    return "Mensagem do dia";
+                case static_cast<int>( main_menu_opts::CREDITS ):
+                    return "Créditos";
+                case static_cast<int>( main_menu_opts::QUIT ):
+                    return "Sair";
+            }
+            return "?";
+        }
+
+        icone_menu icone( int opt ) const {
+            switch( opt ) {
+                case -1:
+                    return icone_menu::continuar;
+                case static_cast<int>( main_menu_opts::NEWCHAR ):
+                    return icone_menu::novo;
+                case static_cast<int>( main_menu_opts::LOADCHAR ):
+                    return icone_menu::carregar;
+                case static_cast<int>( main_menu_opts::WORLD ):
+                    return icone_menu::mundo;
+                case static_cast<int>( main_menu_opts::SETTINGS ):
+                    return icone_menu::config;
+                case static_cast<int>( main_menu_opts::TUTORIAL ):
+                    return icone_menu::tutorial;
+                case static_cast<int>( main_menu_opts::HELP ):
+                    return icone_menu::ajuda;
+                case static_cast<int>( main_menu_opts::MOTD ):
+                    return icone_menu::novidades;
+                case static_cast<int>( main_menu_opts::CREDITS ):
+                    return icone_menu::creditos;
+                default:
+                    return icone_menu::sair;
+            }
+        }
+
+        void coluna_esquerda() {
+            const ui_estilo::tema &t = ui_estilo::laranja;
+            // Título: letras grandes com sombra e um "rasgo" vermelho embaixo.
+            {
+                ImDrawList *dt = ImGui::GetWindowDrawList();
+                ImGui::Dummy( ImVec2( 1.0f, 22.0f ) );
+                ImVec2 p = ImGui::GetCursorScreenPos();
+                const char *nome = "CATACLYSM";
+                // O maior tamanho que cabe na coluna (contando o ícone, que tem 1,5x a letra).
+                const float w1 = ImGui::GetFont()->CalcTextSizeA( 1.0f, FLT_MAX, 0.0f, nome ).x;
+                const float tam = std::min( ImGui::GetFontSize() * 3.1f,
+                                            ( ImGui::GetContentRegionAvail().x - 14.0f ) / ( w1 + 1.5f ) );
+#if defined(TILES)
+                if( icone_z ) {
+                    // O ícone "Z" do jogo antes do nome.
+                    const float lado = tam * 1.5f;
+                    dt->AddImage( reinterpret_cast<ImTextureID>( icone_z.get() ), ImVec2( p.x, p.y - 4.0f ),
+                                  ImVec2( p.x + lado, p.y - 4.0f + lado ) );
+                    p.x += lado + 10.0f;
+                }
+#endif
+                for( int k = 3; k >= 1; --k ) {
+                    dt->AddText( ImGui::GetFont(), tam, ImVec2( p.x + k, p.y + k ), IM_COL32( 0, 0, 0, 120 ), nome );
+                }
+                dt->AddText( ImGui::GetFont(), tam, p, ImGui::GetColorU32( t.texto_claro ), nome );
+                const ImVec2 tn = ImGui::GetFont()->CalcTextSizeA( tam, FLT_MAX, 0.0f, nome );
+                const float yl = p.y + tn.y + 4.0f;
+                dt->AddRectFilled( ImVec2( p.x, yl ), ImVec2( p.x + tn.x, yl + 4.0f ), IM_COL32( 170, 40, 30, 255 ), 2.0f );
+                dt->AddRectFilled( ImVec2( p.x + tn.x * 0.62f, yl + 4.0f ), ImVec2( p.x + tn.x * 0.66f, yl + 12.0f ),
+                                   IM_COL32( 170, 40, 30, 200 ), 1.0f );
+                dt->AddRectFilled( ImVec2( p.x + tn.x * 0.2f, yl + 4.0f ), ImVec2( p.x + tn.x * 0.215f, yl + 9.0f ),
+                                   IM_COL32( 170, 40, 30, 170 ), 1.0f );
+                const float tam2 = ImGui::GetFontSize() * 1.35f;
+                const char *sub = "D A R K   D A Y S   A H E A D";
+                dt->AddText( ImGui::GetFont(), tam2, ImVec2( p.x + 2.0f, yl + 16.0f ), ImGui::GetColorU32( ui_estilo::cor_suave ),
+                             sub );
+                ImGui::Dummy( ImVec2( tn.x, tn.y + 16.0f + tam2 + 8.0f ) );
+            }
+            ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_apagado );
+            ImGui::TextUnformatted( getVersionString() );
+            ImGui::PopStyleColor();
+            ImGui::Dummy( ImVec2( 1.0f, 18.0f ) );
+
+            ImDrawList *dl = ImGui::GetWindowDrawList();
+            const float largura = ImGui::GetContentRegionAvail().x;
+            const float alt = ImGui::GetTextLineHeight() + 22.0f;
+            const int marcado = item_esquerda();
+            for( const int opt : ordem() ) {
+                if( opt == static_cast<int>( main_menu_opts::TUTORIAL ) || opt == static_cast<int>( main_menu_opts::QUIT ) ) {
+                    ImGui::Dummy( ImVec2( 1.0f, 8.0f ) );
+                }
+                ImGui::PushID( opt + 10 );
+                const ImVec2 a = ImGui::GetCursorScreenPos();
+                const ImVec2 b( a.x + largura, a.y + alt );
+                ImGui::InvisibleButton( "b", ImVec2( largura, alt ) );
+                // O mouse só marca quando passa para outro botão (assim não "briga"
+                // com as setas se ficar parado em cima de um botão).
+                if( ImGui::IsItemHovered() ) {
+                    if( ultimo_hover != opt + 100 ) {
+                        ultimo_hover = opt + 100;
+                        escolher_esquerda( opt );
+                        foco = 0;
+                    }
+                    algum_hover = true;
+                }
+                if( ImGui::IsItemClicked( ImGuiMouseButton_Left ) ) {
+                    escolher_esquerda( opt );
+                    if( opt == -1 || !tem_submenu( opt ) ) {
+                        ativar_esquerda();
+                    } else {
+                        foco = 1;
+                    }
+                }
+                const bool eh = marcado == opt;
+                const bool destaque = opt == -1;
+                ImU32 fundo = ImGui::GetColorU32( eh ? ( foco == 0 ? t.fundo_suave : ui_estilo::cor_cartao_claro ) :
+                                                  ImVec4( 1, 1, 1, 0.0f ) );
+                if( destaque ) {
+                    fundo = ImGui::GetColorU32( eh ? t.destaque_hover : t.destaque );
+                }
+                dl->AddRectFilled( a, b, fundo, 8.0f );
+                if( eh && !destaque ) {
+                    dl->AddRect( a, b, ImGui::GetColorU32( foco == 0 ? t.destaque_claro : ui_estilo::cor_borda ), 8.0f, 0,
+                                 1.5f );
+                }
+                const ImU32 cor_txt = ImGui::GetColorU32( destaque ? ImVec4( 1, 1, 1, 1 ) : eh ? t.texto_claro :
+                                      ui_estilo::cor_texto );
+                desenhar_icone( dl, icone( opt ), ImVec2( a.x + 24.0f, ( a.y + b.y ) * 0.5f ), 11.0f, cor_txt );
+                const std::string r = rotulo( opt );
+                ImGui::SetWindowFontScale( 1.15f );
+                dl->AddText( ImGui::GetFont(), ImGui::GetFontSize(), ImVec2( a.x + 48.0f,
+                             ( a.y + b.y - ImGui::GetFontSize() ) * 0.5f ), cor_txt, r.c_str() );
+                ImGui::SetWindowFontScale( 1.0f );
+                if( opt == -1 ) {
+                    const std::string sub = continuar_personagem;
+                    const ImVec2 ts = ImGui::CalcTextSize( sub.c_str() );
+                    dl->AddText( ImVec2( b.x - ts.x - 12.0f, ( a.y + b.y - ts.y ) * 0.5f ),
+                                 ImGui::GetColorU32( ImVec4( 1, 1, 1, 0.8f ) ), sub.c_str() );
+                }
+                ImGui::Dummy( ImVec2( 1.0f, 4.0f ) );
+                ImGui::PopID();
+            }
+            // Dica do dia, no fim da coluna.
+            if( !mm.vdaytip.empty() ) {
+                ImGui::Dummy( ImVec2( 1.0f, 14.0f ) );
+                ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
+                ImGui::TextWrapped( "Dica: %s", remove_color_tags( mm.vdaytip ).c_str() );
+                ImGui::PopStyleColor();
+            }
+            ImGui::Dummy( ImVec2( 1.0f, 6.0f ) );
+            ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_apagado );
+            ImGui::TextWrapped( "Setas ou 8/2: escolher  ·  6 ou Enter: abrir  ·  4 ou Esc: voltar" );
+            ImGui::PopStyleColor();
+        }
+
+        // Um cartão clicável do submenu. Devolve true se clicado.
+        bool cartao( int indice, const std::string &titulo, const std::string &texto, const std::string &direita = "" ) {
+            const ui_estilo::tema &t = ui_estilo::laranja;
+            ImDrawList *dl = ImGui::GetWindowDrawList();
+            const float largura = ImGui::GetContentRegionAvail().x;
+            const float larg_txt = largura - 28.0f;
+            const ImVec2 tt = texto.empty() ? ImVec2( 0, 0 ) : ImGui::CalcTextSize( texto.c_str(), nullptr, false, larg_txt );
+            const float alt = ImGui::GetTextLineHeight() * 1.2f + ( texto.empty() ? 0.0f : tt.y + 6.0f ) + 22.0f;
+            ImGui::PushID( indice );
+            const ImVec2 a = ImGui::GetCursorScreenPos();
+            const ImVec2 b( a.x + largura, a.y + alt );
+            ImGui::InvisibleButton( "c", ImVec2( largura, alt ) );
+            if( ImGui::IsItemHovered() ) {
+                if( ultimo_hover != indice + 1000 ) {
+                    ultimo_hover = indice + 1000;
+                    mm.sel2 = indice;
+                    foco = 1;
+                }
+                algum_hover = true;
+            }
+            const bool clicou = ImGui::IsItemClicked( ImGuiMouseButton_Left );
+            const bool eh = foco == 1 && mm.sel2 == indice;
+            if( eh && rolar ) {
+                ImGui::SetScrollHereY( 0.5f );
+            }
+            dl->AddRectFilled( a, b, ImGui::GetColorU32( eh ? t.fundo_suave : ui_estilo::cor_cartao ), 10.0f );
+            dl->AddRect( a, b, ImGui::GetColorU32( eh ? t.destaque_claro : ui_estilo::cor_borda ), 10.0f, 0, eh ? 1.5f : 1.0f );
+            ImGui::SetWindowFontScale( 1.1f );
+            dl->AddText( ImGui::GetFont(), ImGui::GetFontSize(), ImVec2( a.x + 14.0f, a.y + 11.0f ),
+                         ImGui::GetColorU32( eh ? t.texto_claro : ui_estilo::cor_texto ), titulo.c_str() );
+            ImGui::SetWindowFontScale( 1.0f );
+            if( !direita.empty() ) {
+                const ImVec2 td = ImGui::CalcTextSize( direita.c_str() );
+                dl->AddText( ImVec2( b.x - td.x - 14.0f, a.y + 13.0f ), ImGui::GetColorU32( ui_estilo::cor_suave ),
+                             direita.c_str() );
+            }
+            if( !texto.empty() ) {
+                dl->AddText( ImGui::GetFont(), ImGui::GetFontSize(), ImVec2( a.x + 14.0f,
+                             a.y + 11.0f + ImGui::GetTextLineHeight() * 1.2f + 6.0f ),
+                             ImGui::GetColorU32( ui_estilo::cor_suave ), texto.c_str(), nullptr, larg_txt );
+            }
+            ImGui::Dummy( ImVec2( 1.0f, 6.0f ) );
+            ImGui::PopID();
+            if( clicou ) {
+                mm.sel2 = indice;
+                foco = 1;
+                confirmar = true;
+            }
+            return clicou;
+        }
+
+        bool rolar = false;
+        int sel2_visto = -1;
+
+        void titulo( const char *t, const char *sub = nullptr ) {
+            ImGui::Dummy( ImVec2( 1.0f, 18.0f ) );
+            ImGui::SetWindowFontScale( 1.5f );
+            ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::laranja.texto_claro );
+            ImGui::TextUnformatted( t );
+            ImGui::PopStyleColor();
+            ImGui::SetWindowFontScale( 1.0f );
+            if( sub != nullptr ) {
+                ui_estilo::suave( sub );
+            }
+            ImGui::Dummy( ImVec2( 1.0f, 10.0f ) );
+        }
+
+        void texto_longo( const std::string &txt ) {
+            ImGui::PushStyleColor( ImGuiCol_ChildBg, ui_estilo::cor_cartao );
+            ImGui::PushStyleVar( ImGuiStyleVar_WindowPadding, ImVec2( 18.0f, 14.0f ) );
+            if( ImGui::BeginChild( "texto", ImVec2( 0.0f, ImGui::GetContentRegionAvail().y - 10.0f ),
+                                   ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding ) ) {
+                cataimgui::draw_colored_text( txt, c_light_gray, ImGui::GetContentRegionAvail().x );
+            }
+            ImGui::EndChild();
+            ImGui::PopStyleVar();
+            ImGui::PopStyleColor();
+        }
+
+        void coluna_direita() {
+            rolar = sel2_visto != mm.sel2;
+            sel2_visto = mm.sel2;
+            const int opt = item_esquerda();
+            if( opt == -1 ) {
+                titulo( "Continuar", "Voltar para o último jogo." );
+                cartao( 0, continuar_personagem, "Mundo: " + continuar_mundo );
+                if( confirmar ) {
+                    confirmar = false;
+                    continuar = true;
+                }
+                desenhar_logo_ascii();
+                return;
+            }
+            switch( static_cast<main_menu_opts>( opt ) ) {
+                case main_menu_opts::NEWCHAR:
+                    titulo( "Novo jogo", "Como você quer criar o personagem?" );
+                    for( size_t i = 0; i < mm.vNewGameSubItems.size(); ++i ) {
+                        cartao( static_cast<int>( i ), sem_marcas( mm.vNewGameSubItems[i] ),
+                                i < mm.vNewGameHints.size() ? mm.vNewGameHints[i] : std::string() );
+                    }
+                    break;
+                case main_menu_opts::LOADCHAR: {
+                    titulo( "Carregar", "Escolha o mundo; depois, o personagem." );
+                    const size_t n = world_generator->get_all_worlds().size();
+                    if( n == 0 ) {
+                        ui_estilo::suave( "Nenhum mundo criado ainda. Comece um Novo jogo." );
+                    }
+                    for( size_t i = 0; i < n; ++i ) {
+                        const std::string nome = world_generator->get_world_name( i );
+                        WORLD *w = world_generator->get_world( nome );
+                        const int saves = w ? static_cast<int>( w->world_saves.size() ) : 0;
+                        std::string quem;
+                        if( w ) {
+                            for( const save_t &s : w->world_saves ) {
+                                quem += ( quem.empty() ? "" : ", " ) + s.decoded_name();
+                            }
+                        }
+                        cartao( static_cast<int>( i ), nome, quem,
+                                string_format( saves == 1 ? "%d personagem" : "%d personagens", saves ) );
+                    }
+                    break;
+                }
+                case main_menu_opts::WORLD: {
+                    titulo( "Mundos", "Crie um mundo novo ou mexa em um que já existe." );
+                    cartao( 0, "Criar mundo novo", "Escolha os mods e as opções do mundo." );
+                    const size_t n = world_generator->get_all_worlds().size();
+                    for( size_t i = 0; i < n; ++i ) {
+                        const std::string nome = world_generator->get_world_name( i );
+                        WORLD *w = world_generator->get_world( nome );
+                        const int mods = w ? static_cast<int>( w->active_mod_order.size() ) : 0;
+                        cartao( static_cast<int>( i + 1 ), nome, "Ver mods, copiar opções, apagar ou reiniciar.",
+                                string_format( "%d mods", mods ) );
+                    }
+                    break;
+                }
+                case main_menu_opts::SETTINGS: {
+                    titulo( "Configurações" );
+                    static const char *descricoes[] = {
+                        "Gráficos, som, interface, jogabilidade.",
+                        "Qual tecla faz o quê.",
+                        "Regras para pegar itens automaticamente.",
+                        "Quais monstros avisam quando aparecem.",
+                        "Cores do texto do jogo.",
+                        "Tema das janelas.",
+                        "Demonstração da biblioteca de janelas (para testes)."
+                    };
+                    for( size_t i = 0; i < mm.vSettingsSubItems.size(); ++i ) {
+                        cartao( static_cast<int>( i ), sem_marcas( mm.vSettingsSubItems[i] ), i < 7 ? descricoes[i] : "" );
+                    }
+                    break;
+                }
+                case main_menu_opts::TUTORIAL:
+                    titulo( "Tutorial", "Um mundo pequeno com instruções passo a passo." );
+                    botao_acao( "Começar o tutorial" );
+                    break;
+                case main_menu_opts::HELP:
+                    titulo( "Ajuda", "Explicações sobre o jogo e suas telas." );
+                    botao_acao( "Abrir a ajuda" );
+                    break;
+                case main_menu_opts::MOTD:
+                    titulo( "Mensagem do dia" );
+                    texto_longo( mm.mmenu_motd );
+                    break;
+                case main_menu_opts::CREDITS:
+                    titulo( "Créditos" );
+                    texto_longo( mm.mmenu_credits );
+                    break;
+                case main_menu_opts::QUIT:
+                    titulo( "Sair", "Fechar o jogo." );
+                    botao_acao( "Sair do jogo" );
+                    break;
+                default:
+                    break;
+            }
+            // Na área que sobra embaixo (menos nas telas de texto longo): o logo original.
+            if( opt != static_cast<int>( main_menu_opts::MOTD ) && opt != static_cast<int>( main_menu_opts::CREDITS ) ) {
+                desenhar_logo_ascii();
+            }
+        }
+
+        void botao_acao( const char *t ) {
+            if( ui_estilo::botao_principal( t, ui_estilo::laranja, ImVec2( 260.0f, 0.0f ) ) ) {
+                confirmar = true;
+            }
+        }
+};
+
 bool main_menu::opening_screen()
 {
     // set holiday based on local system time
@@ -631,9 +1383,17 @@ bool main_menu::opening_screen()
 
     background_pane background;
 
+    // Nova interface: o menu principal em ImGui (classe menu_principal_novo, acima).
+    std::unique_ptr<menu_principal_novo> novo;
+#if defined(TILES)
+    novo = std::make_unique<menu_principal_novo>( *this );
+#endif
+
     ui_adaptor ui;
     ui.on_redraw( [&]( const ui_adaptor & ) {
-        print_menu( w_open, sel1, menu_offset, sel_line );
+        if( !novo ) {
+            print_menu( w_open, sel1, menu_offset, sel_line );
+        }
     } );
     ui.on_screen_resize( [this]( ui_adaptor & ui ) {
         init_windows();
@@ -658,8 +1418,94 @@ bool main_menu::opening_screen()
 
     while( !start ) {
         ui_manager::redraw();
-        std::string action = ctxt.handle_input();
-        input_event sInput = ctxt.get_raw_input();
+        std::string action;
+        input_event sInput;
+        if( novo && novo->continuar ) {
+            // "Continuar": carrega o último personagem jogado.
+            novo->continuar = false;
+            const std::string mundo = novo->continuar_mundo;
+            const std::string personagem = novo->continuar_personagem;
+            novo.reset();   // sai da frente da tela de carregamento
+            WORLD *w = world_generator->get_world( mundo );
+            if( w != nullptr ) {
+                for( const save_t &sv : w->world_saves ) {
+                    if( sv.decoded_name() == personagem ) {
+                        start = main_menu::load_game( mundo, sv );
+                        break;
+                    }
+                }
+            }
+            if( start ) {
+                load_game = true;
+            } else {
+                novo = std::make_unique<menu_principal_novo>( *this );
+            }
+            continue;
+        }
+        if( novo && novo->confirmar ) {
+            // Clique num botão ou cartão do menu novo.
+            novo->confirmar = false;
+            action = "CONFIRM";
+        } else {
+            action = ctxt.handle_input();
+            sInput = ctxt.get_raw_input();
+        }
+        if( novo && action != "CONFIRM" ) {
+            // Teclado no menu novo: 8/2 (ou setas) andam, 6/Enter abrem, 4/Esc voltam.
+            const int ch = sInput.sequence.empty() ? 0 : sInput.get_first_input();
+            int numpad = 0;
+#if defined(TILES)
+            if( ch >= '1' && ch <= '9' && nova_interface_ultima_tecla == keycode::kp_1 + ( ch - '1' ) ) {
+                numpad = ch;
+            }
+#endif
+            if( action == "SELECT" || action == "MOUSE_MOVE" || action == "SCROLL_UP" || action == "SCROLL_DOWN" ) {
+                action.clear();   // o mouse é tratado pela própria janela
+            } else if( numpad == '8' ) {
+                action = "UP";
+            } else if( numpad == '2' ) {
+                action = "DOWN";
+            } else if( numpad == '4' ) {
+                action = "LEFT";
+            } else if( numpad == '6' ) {
+                action = "RIGHT";
+            } else if( numpad == '5' || ch == ' ' ) {
+                action = "CONFIRM";
+            }
+            if( numpad != 0 || ch == ' ' ) {
+                sInput = input_event();   // não vale como atalho de letra
+            }
+            if( !sInput.text.empty() ) {
+                novo->marcado_esquerda = -2;
+            }
+            if( novo->foco == 0 ) {
+                if( action == "UP" || action == "DOWN" ) {
+                    novo->mover_esquerda( action == "UP" ? -1 : 1 );
+                    action.clear();
+                } else if( action == "RIGHT" ) {
+                    if( novo->tem_submenu( novo->item_esquerda() ) ) {
+                        novo->foco = 1;
+                    }
+                    action.clear();
+                } else if( action == "LEFT" ) {
+                    action.clear();
+                } else if( action == "CONFIRM" ) {
+                    novo->ativar_esquerda();
+                    action = novo->confirmar ? "CONFIRM" : "";
+                    novo->confirmar = false;
+                }
+            } else {
+                if( action == "LEFT" || action == "QUIT" ) {
+                    novo->foco = 0;
+                    action.clear();
+                } else if( action == "RIGHT" ) {
+                    action.clear();
+                }
+            }
+            if( action.empty() && sInput.text.empty() ) {
+                continue;
+            }
+        }
 
         // check automatic menu shortcuts
         bool match = false;
@@ -811,6 +1657,19 @@ bool main_menu::opening_screen()
                 on_move();
             }
         } else if( action == "CONFIRM" ) {
+            // Nova interface: a janela do menu sai da frente enquanto a outra tela
+            // (criação de personagem, opções, mundos...) estiver aberta.
+            const bool tinha_novo = novo != nullptr;
+            const int foco_antes = tinha_novo ? novo->foco : 0;
+            const int marcado_antes = tinha_novo ? novo->marcado_esquerda : -2;
+            novo.reset();
+            on_out_of_scope volta_menu( [&]() {
+                if( tinha_novo && !start ) {
+                    novo = std::make_unique<menu_principal_novo>( *this );
+                    novo->foco = foco_antes;
+                    novo->marcado_esquerda = marcado_antes;
+                }
+            } );
             switch( static_cast<main_menu_opts>( sel1 ) ) {
                 case main_menu_opts::HELP:
                     get_help().display_help();

@@ -17,6 +17,8 @@
 
 class main_menu
 {
+        // Nova interface: o menu principal desenhado com ImGui (main_menu.cpp).
+        friend class menu_principal_novo;
     public:
         main_menu() : ctxt( "MAIN_MENU", keyboard_mode::keychar ) { }
         // Shows the main menu and returns whether a game was started or not
