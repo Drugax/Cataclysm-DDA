@@ -65,7 +65,10 @@ class menu_janela : public cataimgui::window
     public:
         menu_janela( const std::string &titulo, std::vector<opcao> lista, const ImVec2 &onde ) :
             cataimgui::window( titulo, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_AlwaysAutoResize |
-                               ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove ),
+                               ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
+                               // Sem a navegação própria do ImGui: ela tinha um destaque à parte e
+                               // o Espaço ativava a opção dela, não a marcada pelo numpad.
+                               ImGuiWindowFlags_NoNavInputs | ImGuiWindowFlags_NoNavFocus ),
             opcoes( std::move( lista ) ), posicao( onde ) {
             // Modo "keycode": assim o teclado numérico (8, 2, 5) é diferente dos números
             // de cima (1 a 9). As teclas são tratadas à mão em tecla().
@@ -155,11 +158,16 @@ class menu_janela : public cataimgui::window
         void draw() override {
             const ui_estilo::escopo estilo( ui_estilo::neutro );
             ImGui::PushStyleColor( ImGuiCol_WindowBg, ui_estilo::cor_cartao );
-            ImGui::PushStyleColor( ImGuiCol_HeaderHovered, ui_estilo::laranja.fundo_suave );
+            // Um único destaque: a opção marcada (pelo teclado ou pelo mouse).
+            // (O destaque é desenhado à mão em draw_controls; o ImGui não pinta nada.)
+            const ImVec4 nada( 0.0f, 0.0f, 0.0f, 0.0f );
+            ImGui::PushStyleColor( ImGuiCol_Header, nada );
+            ImGui::PushStyleColor( ImGuiCol_HeaderHovered, nada );
+            ImGui::PushStyleColor( ImGuiCol_HeaderActive, nada );
             ImGui::PushStyleVar( ImGuiStyleVar_ItemSpacing, ImVec2( 8.0f, 4.0f ) );
             cataimgui::window::draw();
             ImGui::PopStyleVar();
-            ImGui::PopStyleColor( 2 );
+            ImGui::PopStyleColor( 4 );
         }
 
     protected:
@@ -182,10 +190,21 @@ class menu_janela : public cataimgui::window
             for( size_t i = 0; i < opcoes.size(); ++i ) {
                 ImGui::PushID( static_cast<int>( i ) );
                 const std::string rotulo = string_format( "%d  %s", static_cast<int>( i ) + 1, opcoes[i].rotulo );
-                if( ImGui::Selectable( rotulo.c_str(), static_cast<int>( i ) == marcada, ImGuiSelectableFlags_None,
-                                       ImVec2( largura, ImGui::GetTextLineHeight() + 10.0f ) ) ) {
+                const ImVec2 tamanho( largura, ImGui::GetTextLineHeight() + 10.0f );
+                if( static_cast<int>( i ) == marcada ) {
+                    const ImVec2 a = ImGui::GetCursorScreenPos();
+                    ImGui::GetWindowDrawList()->AddRectFilled( ImVec2( a.x - 4.0f, a.y ),
+                            ImVec2( a.x + tamanho.x + 4.0f, a.y + tamanho.y ),
+                            ImGui::GetColorU32( ui_estilo::laranja.destaque ), 6.0f );
+                }
+                if( ImGui::Selectable( rotulo.c_str(), false, ImGuiSelectableFlags_None, tamanho ) ) {
                     resultado = opcoes[i].qual;
                     escolhido = true;
+                }
+                // Mexeu o mouse sobre uma opção: ela passa a ser a marcada.
+                const ImVec2 delta = ImGui::GetIO().MouseDelta;
+                if( ImGui::IsItemHovered() && ( delta.x != 0.0f || delta.y != 0.0f ) ) {
+                    marcada = static_cast<int>( i );
                 }
                 retangulos.emplace_back( ImGui::GetItemRectMin(), ImGui::GetItemRectMax() );
                 ImGui::PopID();
@@ -220,6 +239,41 @@ static bool tem_zumbi_caido( map &here, const tripoint_bub_ms &p )
         }
     }
     return false;
+}
+
+// Mostra o quadro com `opcoes` e espera a escolha (escolha::nada = cancelado).
+static menu_mapa_ui::escolha rodar_menu( const std::string &titulo, const std::vector<opcao> &opcoes,
+        bool pelo_teclado )
+{
+    using menu_mapa_ui::escolha;
+    escolha resultado = escolha::nada;
+    // Pelo teclado não há mouse: o menu aparece ao lado do personagem (meio da tela).
+    const ImVec2 onde = pelo_teclado ? ImVec2( ImGui::GetIO().DisplaySize.x * 0.5f + 40.0f,
+                        ImGui::GetIO().DisplaySize.y * 0.4f ) : ImGui::GetIO().MousePos;
+    menu_janela janela( titulo + "###menu_mapa", opcoes, onde );
+    while( true ) {
+        ui_manager::redraw();
+        if( janela.escolhido || janela.cancelado ) {
+            break;
+        }
+        const std::string acao = janela.ctxt.handle_input();
+        if( janela.escolhido || janela.cancelado || !janela.get_is_open() ) {
+            break;
+        }
+        if( acao == "SELECT" || acao == "SEC_SELECT" ) {
+            janela.clique( ImGui::GetIO().MousePos );
+            if( janela.escolhido || janela.cancelado ) {
+                break;
+            }
+        }
+        if( acao == "ANY_INPUT" ) {
+            janela.tecla( janela.ctxt.get_raw_input().get_first_input() );
+        }
+    }
+    if( janela.escolhido ) {
+        resultado = janela.resultado;
+    }
+    return resultado;
 }
 
 // As opções do quadro para a casa `alvo` (e o título do quadro).
@@ -346,34 +400,15 @@ menu_mapa_ui::escolha menu_mapa_ui::escolher( const tripoint_bub_ms &alvo, bool 
     std::string titulo;
     const std::vector<opcao> opcoes = montar_opcoes( alvo, titulo, true );
 
-    escolha resultado = escolha::nada;
-    {
-        // Pelo teclado não há mouse: o menu aparece ao lado do personagem (meio da tela).
-        const ImVec2 onde = pelo_teclado ? ImVec2( ImGui::GetIO().DisplaySize.x * 0.5f + 40.0f,
-                            ImGui::GetIO().DisplaySize.y * 0.4f ) : ImGui::GetIO().MousePos;
-        menu_janela janela( titulo + "###menu_mapa", opcoes, onde );
-        while( true ) {
-            ui_manager::redraw();
-            if( janela.escolhido || janela.cancelado ) {
-                break;
-            }
-            const std::string acao = janela.ctxt.handle_input();
-            if( janela.escolhido || janela.cancelado || !janela.get_is_open() ) {
-                break;
-            }
-            if( acao == "SELECT" || acao == "SEC_SELECT" ) {
-                janela.clique( ImGui::GetIO().MousePos );
-                if( janela.escolhido || janela.cancelado ) {
-                    break;
-                }
-            }
-            if( acao == "ANY_INPUT" ) {
-                janela.tecla( janela.ctxt.get_raw_input().get_first_input() );
-            }
-        }
-        if( janela.escolhido ) {
-            resultado = janela.resultado;
-        }
+    return rodar_menu( titulo, opcoes, pelo_teclado );
+}
+
+menu_mapa_ui::escolha menu_mapa_ui::perguntar( const std::string &titulo,
+        const std::vector<std::pair<escolha, std::string>> &escolhas )
+{
+    std::vector<opcao> opcoes;
+    for( const auto &e : escolhas ) {
+        opcoes.push_back( { e.first, e.second } );
     }
-    return resultado;
+    return rodar_menu( titulo, opcoes, true );
 }

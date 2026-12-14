@@ -3,6 +3,7 @@
 #define CATA_SRC_UI_MENU_MAPA_H
 
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "coords_fwd.h"
@@ -41,6 +42,11 @@ enum class escolha {
 
 // Abre o menu para o quadrado `alvo` e devolve a escolha (nada = cancelou).
 escolha escolher( const tripoint_bub_ms &alvo, bool pelo_teclado = false );
+
+// O mesmo quadro, com opções escolhidas por quem chama (ex.: "Esmagar" ou "Passar
+// por cima"). Devolve a escolha, ou escolha::nada se cancelou (Esc).
+escolha perguntar( const std::string &titulo,
+                   const std::vector<std::pair<escolha, std::string>> &escolhas );
 
 // Uma opção que o quadro ofereceria (usado pelos "avisos +").
 struct acao_disponivel {

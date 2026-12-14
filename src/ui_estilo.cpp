@@ -248,7 +248,9 @@ SDL_Rect parte_visivel( SDL_Texture *origem, const SDL_Rect &r )
 #if defined(TILES)
 namespace
 {
-bool desenhar_textura( const texture *t, const ImVec2 &centro, float lado )
+// `dl` = nullptr desenha na janela atual. Fora de janelas (quadros por cima do mapa)
+// é preciso passar uma lista, senão o ImGui cria sozinho uma janela "Debug".
+bool desenhar_textura( const texture *t, const ImVec2 &centro, float lado, ImDrawList *dl )
 {
     if( t == nullptr || t->sdl_texture() == nullptr ) {
         return false;
@@ -271,7 +273,7 @@ bool desenhar_textura( const texture *t, const ImVec2 &centro, float lado )
     const float w = static_cast<float>( r.w ) * escala;
     const float h = static_cast<float>( r.h ) * escala;
     const ImVec2 a( centro.x - w * 0.5f, centro.y - h * 0.5f );
-    ImGui::GetWindowDrawList()->AddImage( static_cast<ImTextureID>( reinterpret_cast<std::uintptr_t>
+    ( dl != nullptr ? dl : ImGui::GetWindowDrawList() )->AddImage( static_cast<ImTextureID>( reinterpret_cast<std::uintptr_t>
                                           ( t->sdl_texture() ) ), a, ImVec2( a.x + w, a.y + h ), uv0, uv1 );
     return true;
 }
@@ -279,35 +281,38 @@ bool desenhar_textura( const texture *t, const ImVec2 &centro, float lado )
 #endif
 
 bool sprite_do_tipo( const std::string &id, const std::string &variante, const ImVec2 &centro,
-                     float lado )
+                     float lado, ImDrawList *dl )
 {
 #if defined(TILES)
     if( !use_tiles || !tilecontext ) {
         return false;
     }
-    return desenhar_textura( tilecontext->sprite_de_item( id, variante ), centro, lado );
+    return desenhar_textura( tilecontext->sprite_de_item( id, variante ), centro, lado, dl );
 #else
     ( void )id;
     ( void )variante;
     ( void )centro;
     ( void )lado;
+    ( void )dl;
     return false;
 #endif
 }
 
-bool sprite_do_mapa( const std::string &id, bool movel, const ImVec2 &centro, float lado )
+bool sprite_do_mapa( const std::string &id, bool movel, const ImVec2 &centro, float lado,
+                     ImDrawList *dl )
 {
 #if defined(TILES)
     if( !use_tiles || !tilecontext ) {
         return false;
     }
     return desenhar_textura( tilecontext->sprite_de_item( id, "", movel ? TILE_CATEGORY::FURNITURE :
-                             TILE_CATEGORY::TERRAIN ), centro, lado );
+                             TILE_CATEGORY::TERRAIN ), centro, lado, dl );
 #else
     ( void )id;
     ( void )movel;
     ( void )centro;
     ( void )lado;
+    ( void )dl;
     return false;
 #endif
 }

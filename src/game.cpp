@@ -1607,6 +1607,15 @@ bool game::cancel_activity_or_ignore_query( const distraction_type type, const s
     if( !u.activity || u.activity.is_distraction_ignored( type ) ) {
         return false;
     }
+    // Nova interface: perigo (inimigo avistado ou ataque) para a ação na hora,
+    // sem perguntar, e mostra um aviso por cima do mapa.
+    if( type == distraction_type::hostile_spotted_far || type == distraction_type::hostile_spotted_near ||
+        type == distraction_type::attacked ) {
+        avisos_ui::alerta_inimigo( remove_color_tags( text ) + "  Você parou o que estava fazendo." );
+        add_msg( m_warning, "%s  Você parou o que estava fazendo.", remove_color_tags( text ) );
+        u.cancel_activity();
+        return true;
+    }
     const bool force_uc = get_option<bool>( "FORCE_CAPITAL_YN" );
     const auto &allow_key = force_uc ? input_context::disallow_lower_case_or_non_modified_letters
                             : input_context::allow_all_keys;
@@ -10285,7 +10294,8 @@ bool game::check_safe_mode_allowed( bool repeat_safe_mode_warnings )
 {
     if( !repeat_safe_mode_warnings && safe_mode_warning_logged ) {
         // Already warned player since safe_mode_warning_logged is set.
-        return false;
+        // Nova interface: o modo seguro só avisa, não trava (a mira a laser continua travando).
+        return !u.has_effect( effect_laserlocked );
     }
 
     std::string msg_ignore = press_x( ACTION_IGNORE_ENEMY );
@@ -10423,7 +10433,10 @@ bool game::check_safe_mode_allowed( bool repeat_safe_mode_warnings )
              _( "Spotted %1$s -- safe mode is on!  (%2$s to turn it off, %3$s to ignore monster%4$s)" ),
              spotted_creature_text, msg_safe_mode, msg_ignore, whitelist );
     safe_mode_warning_logged = true;
-    return false;
+    // Nova interface: em vez de travar o movimento até apertar ', mostra um aviso
+    // por cima do mapa e deixa o jogo seguir.
+    avisos_ui::alerta_inimigo( "Inimigo à vista: " + remove_color_tags( spotted_creature_text ) );
+    return true;
 }
 
 void game::set_safe_mode( safe_mode_type mode )

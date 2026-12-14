@@ -2422,11 +2422,20 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
                             }
                         }
                     }
-                    if( zumbi_caido &&
-                        query_yn( "Tem um zumbi caído ali. Esmagar a cabeça dele antes que se levante?\n"
-                                  "(Não = só passar por cima)" ) ) {
-                        player_character.assign_activity( pulp_activity_actor( here.get_abs( destino ) ) );
-                        break;
+                    if( zumbi_caido ) {
+                        // Mesmo quadro do botão direito: numpad 8/2 marca, Espaço/5 escolhe, Esc cancela.
+                        using menu_mapa_ui::escolha;
+                        const escolha r = menu_mapa_ui::perguntar( "Zumbi caído", {
+                            { escolha::esmagar, "Esmagar a cabeça (para não levantar)" },
+                            { escolha::andar, "Passar por cima" }
+                        } );
+                        if( r == escolha::esmagar ) {
+                            player_character.assign_activity( pulp_activity_actor( here.get_abs( destino ) ) );
+                            break;
+                        }
+                        if( r != escolha::andar ) {
+                            break;   // cancelou: fica onde está
+                        }
                     }
                 }
                 if( !avatar_action::move( player_character, here, tripoint_rel_ms( dest_delta, 0 ) ) ) {
@@ -3199,6 +3208,22 @@ bool game::handle_action()
         if( zoom == 0 ) {
             const ImVec2 m = ImGui::GetIO().MousePos;
             zoom = avisos_ui::botao_zoom_em( point( static_cast<int>( m.x ), static_cast<int>( m.y ) ) );
+        }
+        // Clique no quadro "Ao redor": abre o inventário, ou recolhe/expande o quadro.
+        point clique = ctxt.get_raw_input().mouse_pos;
+        avisos_ui::clique_quadro no_quadro = avisos_ui::clique_ao_redor( clique );
+        if( no_quadro == avisos_ui::clique_quadro::nada && zoom == 0 ) {
+            const ImVec2 m = ImGui::GetIO().MousePos;
+            clique = point( static_cast<int>( m.x ), static_cast<int>( m.y ) );
+            no_quadro = avisos_ui::clique_ao_redor( clique );
+        }
+        if( no_quadro == avisos_ui::clique_quadro::abrir_inventario ) {
+            inventario_ui::abrir();
+            return false;
+        }
+        if( no_quadro == avisos_ui::clique_quadro::recolher ) {
+            invalidate_main_ui_adaptor();
+            return false;
         }
         if( zoom != 0 ) {
             if( zoom > 0 ) {
