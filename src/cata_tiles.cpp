@@ -2328,6 +2328,57 @@ const texture *cata_tiles::sprite_de_item( const std::string &id, const std::str
     return tileset_ptr->get_tile( static_cast<size_t>( sprites.front() ) );
 }
 
+const texture *cata_tiles::sprite_do_mapa_mundi( const tripoint_abs_omt &omp, float &angulo )
+{
+    angulo = 0.0f;
+    if( !tileset_ptr ) {
+        return nullptr;
+    }
+    int rota = 0;
+    int subtile = -1;
+    const std::pair<std::string, bool> qual = get_omt_id_rotation_and_subtile( omp, rota, subtile );
+    const TILE_CATEGORY categoria = qual.second ? TILE_CATEGORY::OVERMAP_TERRAIN :
+                                    TILE_CATEGORY::OVERMAP_VISION_LEVEL;
+    std::optional<tile_lookup_res> res = find_tile_looks_like( qual.first, categoria, "" );
+    if( !res ) {
+        return nullptr;
+    }
+    const tile_type *tipo = &res->tile();
+    // Peças com encaixe (estradas, rios): procura a variante "_<encaixe>", como o mapa faz.
+    std::optional<tile_lookup_res> encaixe;
+    if( subtile >= 0 && subtile < static_cast<int>( multitile_keys.size() ) && tipo->multitile ) {
+        const std::vector<std::string> &subs = tipo->available_subtiles;
+        if( std::find( subs.begin(), subs.end(), multitile_keys[subtile] ) != subs.end() ) {
+            encaixe = find_tile_looks_like( res->id() + "_" + multitile_keys[subtile], categoria, "" );
+            if( encaixe ) {
+                tipo = &encaixe->tile();
+            }
+        }
+    }
+    const auto &camada = !tipo->fg.empty() ? tipo->fg : tipo->bg;
+    if( camada.empty() ) {
+        return nullptr;
+    }
+    const std::vector<int> &sprites = camada.begin()->obj;
+    if( sprites.empty() ) {
+        return nullptr;
+    }
+    size_t num = 0;
+    if( sprites.size() == 1 ) {
+        if( tipo->rotates ) {
+            static const float angulos[4] = { 0.0f, -90.0f, 180.0f, 90.0f };
+            angulo = angulos[( ( rota % 4 ) + 4 ) % 4];
+        }
+    } else {
+        num = static_cast<size_t>( ( ( rota % static_cast<int>( sprites.size() ) ) + static_cast<int>( sprites.size() ) ) %
+                                   static_cast<int>( sprites.size() ) );
+    }
+    if( sprites[num] < 0 ) {
+        return nullptr;
+    }
+    return tileset_ptr->get_tile( static_cast<size_t>( sprites[num] ) );
+}
+
 std::optional<tile_lookup_res>
 cata_tiles::find_tile_looks_like( const std::string &id, TILE_CATEGORY category,
                                   const std::string &variant,

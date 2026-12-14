@@ -5,6 +5,8 @@
 #include <imgui/imgui.h>
 #include <string>
 
+#include "coords_fwd.h"
+
 /**
  * Estilo visual compartilhado da "Nova interface do CDDA".
  *
@@ -76,12 +78,17 @@ bool sprite_do_tipo( const std::string &id, const std::string &variante, const I
 // ex.: "t_wall_wood" ou "f_bed".
 bool sprite_do_mapa( const std::string &id, bool movel, const ImVec2 &centro, float lado,
                      ImDrawList *dl = nullptr );
+// Desenha o pedaço `omp` do mapa-múndi com o desenho do tileset do mapa-múndi,
+// ocupando o quadrado [a, b]. Devolve false se não houver desenho.
+bool sprite_do_mapa_mundi( const tripoint_abs_omt &omp, const ImVec2 &a, const ImVec2 &b,
+                           ImDrawList *dl );
 // Um "?" num quadrado arredondado: desenho ainda desconhecido.
 void interrogacao( const ImVec2 &centro, float lado );
 
 // Botões de largura total: principal (cor do tema) e secundário (só contorno).
-bool botao_principal( const char *rotulo, const tema &t );
-bool botao_secundario( const char *rotulo );
+// `tamanho` padrão = largura toda da área.
+bool botao_principal( const char *rotulo, const tema &t, const ImVec2 &tamanho = ImVec2( -FLT_MIN, 0.0f ) );
+bool botao_secundario( const char *rotulo, const ImVec2 &tamanho = ImVec2( -FLT_MIN, 0.0f ) );
 
 } // namespace ui_estilo
 

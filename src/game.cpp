@@ -199,7 +199,10 @@
 #include "trap.h"
 #include "uilist.h"
 #include "ui_extended_description.h"
+#include "ui_atalhos.h"
 #include "ui_avisos.h"
+#include "ui_coleta.h"
+#include "ui_coluna.h"
 #include "ui_manager.h"
 #include "uistate.h"
 #include "units.h"
@@ -4215,6 +4218,8 @@ void game::draw( ui_adaptor &ui )
 
     // Nova interface: avisos de ações por perto e botões de zoom, por cima do mapa.
     avisos_ui::desenhar();
+    coluna_ui::desenhar();
+    atalhos_ui::desenhar();
 
     // Ensure that the cursor lands on the character when everything is drawn.
     // This allows screen readers to describe the area around the player, making it
@@ -4225,6 +4230,19 @@ void game::draw( ui_adaptor &ui )
 
 void game::draw_panels( bool force_draw )
 {
+    // Nova interface: com a coluna nova ligada, a barra antiga não é desenhada; só
+    // limpamos a área, e coluna_ui::desenhar() (em game::draw) pinta os cartões por cima.
+    if( coluna_ui::ativa() ) {
+        panel_manager &mgr_nova = panel_manager::get_manager();
+        const bool direita = get_option<std::string>( "SIDEBAR_POSITION" ) == "right";
+        const int largura = direita ? mgr_nova.get_width_right() : mgr_nova.get_width_left();
+        if( largura > 0 ) {
+            catacurses::window w = catacurses::newwin( TERMY, largura, point( direita ? TERMX - largura : 0, 0 ) );
+            werase( w );
+            wnoutrefresh( w );
+        }
+        return;
+    }
     static int previous_turn = -1;
     const int current_turn = to_turns<int>( calendar::turn - calendar::turn_zero );
     const bool draw_this_turn = current_turn > previous_turn || force_draw;
@@ -6522,13 +6540,13 @@ void game::pickup()
         return;
     }
     // Pick up items only from the selected tile
-    u.pick_up( game_menus::inv::pickup( where_ ) );
+    u.pick_up( coleta_ui::escolher( where_ ) );   // Nova interface: tela de coleta
 }
 
 void game::pickup_all()
 {
     // Pick up items from current and all adjacent tiles
-    u.pick_up( game_menus::inv::pickup() );
+    u.pick_up( coleta_ui::escolher( std::nullopt ) );   // Nova interface
 }
 
 void game::pickup( const tripoint_bub_ms &p )
@@ -6542,7 +6560,7 @@ void game::pickup( const tripoint_bub_ms &p )
     add_draw_callback( hilite_cb );
 
     // Pick up items only from the selected tile
-    u.pick_up( game_menus::inv::pickup( p ) );
+    u.pick_up( coleta_ui::escolher( p ) );   // Nova interface
 }
 
 //Shift player by one tile, look_around(), then restore previous position.

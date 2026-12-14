@@ -461,6 +461,10 @@ class cata_tiles
          *  `categoria`) no tileset atual, seguindo "looks_like"; nullptr se não houver. */
         const texture *sprite_de_item( const std::string &id, const std::string &variant,
                                        TILE_CATEGORY categoria = TILE_CATEGORY::ITEM ) const;
+        /** Nova interface: sprite do mapa-múndi (overmap) para o pedaço `omp`, já
+         *  escolhido pela rotação/encaixe (estradas, rios…). `angulo` recebe a rotação
+         *  em graus a aplicar ao desenhar (0, 90, -90 ou 180). nullptr se não houver. */
+        const texture *sprite_do_mapa_mundi( const tripoint_abs_omt &omp, float &angulo );
 
         /** Draw to screen */
         void draw( const point &dest, const tripoint_bub_ms &center, int width, int height,

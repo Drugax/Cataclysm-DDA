@@ -33,6 +33,7 @@
 #include "units.h"
 #include "units_utility.h"
 #include "uistate.h"
+#include "ui_atalhos.h"
 #include "ui_estilo.h"
 #include "ui_fabricacao.h"
 #include "item_category.h"
@@ -59,6 +60,8 @@ struct pedido_acao {
     tipo_acao tipo;
     item_location alvo;
     item_location destino;
+    // Para "largar": em qual casa (vazio = onde você está).
+    std::optional<tripoint_bub_ms> lugar = std::nullopt;
 };
 
 // Nome curto da direção de um quadrado vizinho, em relação ao personagem.
@@ -136,7 +139,7 @@ class inventario_janela : public cataimgui::window
                 ImGui::TableSetupColumn( "Ao redor", ImGuiTableColumnFlags_WidthStretch, 0.33f );
                 ImGui::TableSetupColumn( "Selecionado", ImGuiTableColumnFlags_WidthStretch, 0.25f );
                 ImGui::TableNextRow();
-                const float altura = ImGui::GetContentRegionAvail().y - ImGui::GetTextLineHeightWithSpacing() * 3.2f;
+                const float altura = ImGui::GetContentRegionAvail().y - ImGui::GetTextLineHeightWithSpacing() * 3.2f - 76.0f;   // 76 px: barra de atalhos
 
                 ImGui::TableSetColumnIndex( 0 );
                 titulo_coluna( "Com você", "arraste itens para dentro das bolsas" );
@@ -146,11 +149,13 @@ class inventario_janela : public cataimgui::window
                 ImGui::EndChild();
 
                 ImGui::TableSetColumnIndex( 1 );
-                titulo_coluna( "Ao redor", "o que está ao seu alcance" );
+                titulo_coluna( "Ao redor", "solte aqui um item seu para largar no chão" );
                 if( ImGui::BeginChild( "ao_redor", ImVec2( 0, altura ) ) ) {
                     desenhar_ao_redor();
                 }
                 ImGui::EndChild();
+                // A coluna inteira aceita itens seus: larga onde você está.
+                alvo_de_largar( std::nullopt );
 
                 ImGui::TableSetColumnIndex( 2 );
                 ImGui::PushStyleColor( ImGuiCol_ChildBg, ui_estilo::cor_cartao );
@@ -165,9 +170,11 @@ class inventario_janela : public cataimgui::window
                 ImGui::EndTable();
             }
             ImGui::PopStyleVar();
+            // Barra de atalhos 1–0: arraste itens seus para os quadrados.
+            atalhos_ui::desenhar_no_inventario( arrastando, payload_item );
             desenhar_menus_suspensos();
             ImGui::PushStyleColor( ImGuiCol_Text, cor_texto_suave );
-            ImGui::TextWrapped( "Arraste para guardar  ·  clique duplo: pegar ou ver ações  ·  "
+            ImGui::TextWrapped( "Arraste para uma bolsa para guardar, ou para \"Ao redor\" para largar  ·  clique duplo: pegar ou ver ações  ·  "
                                 "botão direito: menu do item  ·  %s filtra  ·  Esc fecha",
                                 ctxt.get_desc( "FILTER" ).c_str() );
             ImGui::PopStyleColor();
@@ -442,6 +449,26 @@ class inventario_janela : public cataimgui::window
             }
         }
 
+        // Se o item arrastado é seu, soltar aqui pede "largar" na casa `onde`.
+        void aceitar_largar( const std::optional<tripoint_bub_ms> &onde ) {
+            // Já soltou num cartão (casa específica)? Então a coluna não sobrescreve.
+            if( pedido ) {
+                return;
+            }
+            if( arrastando && arrastando.carrier() != nullptr &&
+                ImGui::AcceptDragDropPayload( payload_item ) ) {
+                pedido = pedido_acao{ tipo_acao::largar, arrastando, item_location(), onde };
+            }
+        }
+
+        // O último item desenhado (a coluna "Ao redor") vira alvo para largar.
+        void alvo_de_largar( const std::optional<tripoint_bub_ms> &onde ) {
+            if( ImGui::BeginDragDropTarget() ) {
+                aceitar_largar( onde );
+                ImGui::EndDragDropTarget();
+            }
+        }
+
         void desenhar_ao_redor() {
             map &here = get_map();
             const tripoint_bub_ms centro = u.pos_bub();
@@ -456,6 +483,8 @@ class inventario_janela : public cataimgui::window
                     const std::string titulo = here.has_furn( p ) ? here.furnname( p ) : std::string( "Chão" );
                     const std::string direcao = nome_direcao( point_rel_ms( dx, dy ) );
                     ImGui::PushID( dy * 3 + dx );
+                    const ImVec2 topo_cartao = ImGui::GetCursorScreenPos();
+                    const float largura_cartao = ImGui::GetContentRegionAvail().x;
                     ui_estilo::comecar_cartao( "lugar", false, tema_inv );
                     ImGui::TextUnformatted( titulo.c_str() );
                     ImGui::SameLine( borda_direita() - ImGui::CalcTextSize( direcao.c_str() ).x );
@@ -466,6 +495,15 @@ class inventario_janela : public cataimgui::window
                     }
                     grade( itens, false, 1 );
                     ui_estilo::terminar_cartao();
+                    // Soltar um item seu em cima deste cartão larga nesta casa.
+                    {
+                        const ImVec2 fim = ImGui::GetItemRectMax();
+                        const ImRect r( topo_cartao, ImVec2( topo_cartao.x + largura_cartao, fim.y ) );
+                        if( ImGui::BeginDragDropTargetCustom( r, ImGui::GetID( "soltar_aqui" ) ) ) {
+                            aceitar_largar( p );
+                            ImGui::EndDragDropTarget();
+                        }
+                    }
                     ImGui::PopID();
                 }
             }
@@ -657,11 +695,21 @@ class inventario_janela : public cataimgui::window
                 colunas = ImGui::GetContentRegionAvail().x > 440.0f ? 2 : 1;
             }
             // A grade tem o próprio espaçamento (a tabela das colunas usa zero na vertical).
-            ImGui::PushStyleVar( ImGuiStyleVar_CellPadding, ImVec2( 6.0f, 4.0f ) );
+            ImGui::PushStyleVar( ImGuiStyleVar_CellPadding, ImVec2( 8.0f, 5.0f ) );
             if( !folhas.empty() && ImGui::BeginTable( "grade", colunas, ImGuiTableFlags_SizingStretchSame ) ) {
                 for( const item_location &loc : folhas ) {
                     ImGui::TableNextColumn();
+                    // Cada item no seu "quadradinho": contorno suave em volta da célula,
+                    // para os vizinhos não se misturarem.
+                    const ImVec2 ini = ImGui::GetCursorScreenPos();
+                    const float larg = ImGui::GetContentRegionAvail().x;
                     linha_item( loc, carregado );
+                    const float fim_y = ImGui::GetItemRectMax().y;
+                    ImDrawList *dl = ImGui::GetWindowDrawList();
+                    const ImVec2 a( ini.x - 5.0f, ini.y - 3.0f );
+                    const ImVec2 b( ini.x + larg + 5.0f, fim_y + 3.0f );
+                    dl->AddRectFilled( a, b, ImGui::GetColorU32( ImVec4( 1.0f, 1.0f, 1.0f, 0.025f ) ), 6.0f );
+                    dl->AddRect( a, b, ImGui::GetColorU32( ui_estilo::cor_borda ), 6.0f );
                 }
                 ImGui::EndTable();
             }
@@ -941,7 +989,7 @@ bool executar( avatar &u, const pedido_acao &p )
             reabrir_depois();
             return false;
         case tipo_acao::largar:
-            u.drop( p.alvo, u.pos_bub() );
+            u.drop( p.alvo, p.lugar ? *p.lugar : u.pos_bub() );
             reabrir_depois();
             return false;
         case tipo_acao::receitas:

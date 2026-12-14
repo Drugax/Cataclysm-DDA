@@ -93,7 +93,10 @@
 #include "timed_event.h"
 #include "translation.h"
 #include "translations.h"
+#include "input.h"
+#include "ui_atalhos.h"
 #include "ui_avisos.h"
+#include "ui_coluna.h"
 #include "ui_construcao.h"
 #include "ui_fabricacao.h"
 #include "ui_menu_mapa.h"
@@ -116,6 +119,10 @@ enum class direction : unsigned int;
 #if defined(TILES)
 #include "cata_tiles.h" // all animation functions will be pushed out to a cata_tiles function in some manner
 #include "sdltiles.h"
+#endif
+
+#if defined(TILES)
+extern int nova_interface_ultima_tecla;   // sdltiles.cpp
 #endif
 
 static const activity_id ACT_FERTILIZE_PLOT( "ACT_FERTILIZE_PLOT" );
@@ -442,7 +449,7 @@ input_context game::get_player_input( std::string &action )
                 g->invalidate_main_ui_adaptor();
             }
 
-            if( avisos_ui::precisa_redesenhar() ) {
+            if( avisos_ui::precisa_redesenhar() || coluna_ui::mouse_sobre() ) {
                 invalidate_main_ui_adaptor();
             }
             ui_manager::redraw_invalidated();
@@ -455,7 +462,7 @@ input_context game::get_player_input( std::string &action )
             if( action == "TIMEOUT" && current_turn.has_timeout_elapsed() ) {
                 break;
             }
-            if( avisos_ui::precisa_redesenhar() ) {
+            if( avisos_ui::precisa_redesenhar() || coluna_ui::mouse_sobre() ) {
                 invalidate_main_ui_adaptor();
                 ui_manager::redraw_invalidated();
             }
@@ -3200,10 +3207,43 @@ bool game::handle_action()
         return false;
     }
 
+    // Nova interface: números da fileira de cima (1 a 0) usam a barra de atalhos.
+    // (Os do teclado numérico continuam andando.)
+    if( act == ACTION_NULL && !action.empty() ) {
+        const input_event ev = ctxt.get_raw_input();
+        if( ( ev.type == input_event_t::keyboard_code || ev.type == input_event_t::keyboard_char ) &&
+            ev.modifiers.empty() && ev.sequence.size() == 1 && ev.sequence[0] >= '0' && ev.sequence[0] <= '9' ) {
+            const int ch = ev.sequence[0];
+            bool do_numpad = false;
+#if defined(TILES)
+            do_numpad = nova_interface_ultima_tecla == ( ch == '0' ? static_cast<int>( keycode::kp_0 ) :
+                        static_cast<int>( keycode::kp_1 ) + ( ch - '1' ) );
+#endif
+            if( !do_numpad ) {
+                atalhos_ui::usar( ch == '0' ? 9 : ch - '1' );
+                return false;
+            }
+        }
+    }
+
     // Nova interface: tecla de ação (Espaço) = o menu do botão direito, numa casa
     // escolhida com as setas/números (5 ou . = onde você está).
     // Nova interface: clique nos botões de zoom (+ e −) desenhados no canto do mapa.
     if( act == ACTION_NULL && action == "SELECT" ) {
+        // Nova interface: clique na barra de atalhos ou na coluna da direita.
+        {
+            const ImVec2 m = ImGui::GetIO().MousePos;
+            if( atalhos_ui::clique( ctxt.get_raw_input().mouse_pos ) ||
+                atalhos_ui::clique( point( static_cast<int>( m.x ), static_cast<int>( m.y ) ) ) ) {
+                invalidate_main_ui_adaptor();
+                return false;
+            }
+            if( coluna_ui::clique( ctxt.get_raw_input().mouse_pos ) ||
+                coluna_ui::clique( point( static_cast<int>( m.x ), static_cast<int>( m.y ) ) ) ) {
+                invalidate_main_ui_adaptor();
+                return false;
+            }
+        }
         int zoom = avisos_ui::botao_zoom_em( ctxt.get_raw_input().mouse_pos );
         if( zoom == 0 ) {
             const ImVec2 m = ImGui::GetIO().MousePos;

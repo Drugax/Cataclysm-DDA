@@ -298,6 +298,52 @@ bool sprite_do_tipo( const std::string &id, const std::string &variante, const I
 #endif
 }
 
+bool sprite_do_mapa_mundi( const tripoint_abs_omt &omp, const ImVec2 &a, const ImVec2 &b,
+                           ImDrawList *dl )
+{
+#if defined(TILES)
+    if( !use_tiles || !overmap_tilecontext ) {
+        return false;
+    }
+    float angulo = 0.0f;
+    const texture *t = overmap_tilecontext->sprite_do_mapa_mundi( omp, angulo );
+    if( t == nullptr || t->sdl_texture() == nullptr ) {
+        return false;
+    }
+    int largura = 0;
+    int altura = 0;
+    if( SDL_QueryTexture( t->sdl_texture(), nullptr, nullptr, &largura, &altura ) != 0 || largura <= 0 ||
+        altura <= 0 ) {
+        return false;
+    }
+    const SDL_Rect &r = t->source_rect();
+    const float lw = static_cast<float>( largura );
+    const float lh = static_cast<float>( altura );
+    // Cantos da textura (u,v) na ordem: cima-esq, cima-dir, baixo-dir, baixo-esq.
+    ImVec2 uv[4] = {
+        ImVec2( r.x / lw, r.y / lh ), ImVec2( ( r.x + r.w ) / lw, r.y / lh ),
+        ImVec2( ( r.x + r.w ) / lw, ( r.y + r.h ) / lh ), ImVec2( r.x / lw, ( r.y + r.h ) / lh )
+    };
+    // Girar o desenho = girar os cantos da textura em passos de 90°.
+    int passos = static_cast<int>( std::lround( angulo / 90.0f ) );
+    passos = ( ( passos % 4 ) + 4 ) % 4;
+    ImVec2 g[4];
+    for( int i = 0; i < 4; ++i ) {
+        g[i] = uv[( i + 4 - passos ) % 4];
+    }
+    ( dl != nullptr ? dl : ImGui::GetWindowDrawList() )->AddImageQuad(
+        static_cast<ImTextureID>( reinterpret_cast<std::uintptr_t>( t->sdl_texture() ) ),
+        a, ImVec2( b.x, a.y ), b, ImVec2( a.x, b.y ), g[0], g[1], g[2], g[3] );
+    return true;
+#else
+    ( void )omp;
+    ( void )a;
+    ( void )b;
+    ( void )dl;
+    return false;
+#endif
+}
+
 bool sprite_do_mapa( const std::string &id, bool movel, const ImVec2 &centro, float lado,
                      ImDrawList *dl )
 {
@@ -335,25 +381,25 @@ void interrogacao( const ImVec2 &centro, float lado )
     dl->AddText( fonte, tamanho, ImVec2( p.x + 1.0f, p.y ), cor, "?" );
 }
 
-bool botao_principal( const char *rotulo, const tema &t )
+bool botao_principal( const char *rotulo, const tema &t, const ImVec2 &tamanho )
 {
     ImGui::PushStyleColor( ImGuiCol_Button, t.destaque );
     ImGui::PushStyleColor( ImGuiCol_Text, ImVec4( 1.0f, 1.0f, 1.0f, 1.0f ) );
     ImGui::PushStyleVar( ImGuiStyleVar_FramePadding, ImVec2( 12.0f, 9.0f ) );
-    const bool r = ImGui::Button( rotulo, ImVec2( -FLT_MIN, 0.0f ) );
+    const bool r = ImGui::Button( rotulo, tamanho );
     ImGui::PopStyleVar();
     ImGui::PopStyleColor( 2 );
     return r;
 }
 
-bool botao_secundario( const char *rotulo )
+bool botao_secundario( const char *rotulo, const ImVec2 &tamanho )
 {
     ImGui::PushStyleColor( ImGuiCol_Button, ImVec4( 0, 0, 0, 0 ) );
     ImGui::PushStyleColor( ImGuiCol_ButtonHovered, cor_cartao_claro );
     ImGui::PushStyleColor( ImGuiCol_Border, cor_borda );
     ImGui::PushStyleVar( ImGuiStyleVar_FrameBorderSize, 1.0f );
     ImGui::PushStyleVar( ImGuiStyleVar_FramePadding, ImVec2( 12.0f, 9.0f ) );
-    const bool r = ImGui::Button( rotulo, ImVec2( -FLT_MIN, 0.0f ) );
+    const bool r = ImGui::Button( rotulo, tamanho );
     ImGui::PopStyleVar( 2 );
     ImGui::PopStyleColor( 3 );
     return r;

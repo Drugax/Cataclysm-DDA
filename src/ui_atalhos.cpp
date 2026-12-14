@@ -1,0 +1,403 @@
+#include "ui_atalhos.h"
+
+#include <imgui/imgui.h>
+#include <array>
+#include <fstream>
+#include <map>
+#include <string>
+#include <vector>
+
+#include "avatar.h"
+#include "avatar_action.h"
+#include "cata_utility.h"
+#include "character.h"
+#include "game.h"
+#include "item.h"
+#include "item_location.h"
+#include "itype.h"
+#include "messages.h"
+#include "options.h"
+#include "output.h"
+#include "panels.h"
+#include "path_info.h"
+#include "string_formatter.h"
+#include "ui_estilo.h"
+
+static const flag_id flag_FROZEN( "FROZEN" );
+
+namespace
+{
+
+constexpr int total_slots = 10;
+
+struct atalho {
+    std::string tipo;       // id do tipo de item; vazio = quadrado livre
+    std::string variante;
+};
+
+struct estado_atalhos {
+    std::array<atalho, total_slots> slots;
+    std::string de_quem;     // nome do personagem cujos atalhos estão carregados
+    std::array<ImVec2, total_slots> min_slot;
+    std::array<ImVec2, total_slots> max_slot;
+    bool desenhada = false;
+};
+
+estado_atalhos &estado()
+{
+    static estado_atalhos e;
+    return e;
+}
+
+std::string arquivo()
+{
+    return PATH_INFO::config_dir() + "nova_atalhos.txt";
+}
+
+// Formato: uma linha por atalho: "personagem|slot|tipo|variante".
+void carregar_se_preciso()
+{
+    estado_atalhos &e = estado();
+    const std::string nome = get_avatar().get_name();
+    if( e.de_quem == nome ) {
+        return;
+    }
+    e.de_quem = nome;
+    e.slots = {};
+    read_from_file_optional( arquivo(), [&]( std::istream & in ) {
+        std::string linha;
+        while( std::getline( in, linha ) ) {
+            std::vector<std::string> partes;
+            size_t ini = 0;
+            for( size_t fim; ( fim = linha.find( '|', ini ) ) != std::string::npos; ini = fim + 1 ) {
+                partes.push_back( linha.substr( ini, fim - ini ) );
+            }
+            partes.push_back( linha.substr( ini ) );
+            if( partes.size() < 4 || partes[0] != nome ) {
+                continue;
+            }
+            const int s = std::atoi( partes[1].c_str() );
+            if( s >= 0 && s < total_slots ) {
+                e.slots[s] = { partes[2], partes[3] };
+            }
+        }
+    } );
+}
+
+void salvar()
+{
+    estado_atalhos &e = estado();
+    // Mantém as linhas dos outros personagens e reescreve as deste.
+    std::vector<std::string> outras;
+    read_from_file_optional( arquivo(), [&]( std::istream & in ) {
+        std::string linha;
+        while( std::getline( in, linha ) ) {
+            if( linha.rfind( e.de_quem + "|", 0 ) != 0 && !linha.empty() ) {
+                outras.push_back( linha );
+            }
+        }
+    } );
+    write_to_file( arquivo(), [&]( std::ostream & out ) {
+        for( const std::string &l : outras ) {
+            out << l << "\n";
+        }
+        for( int s = 0; s < total_slots; ++s ) {
+            if( !e.slots[s].tipo.empty() ) {
+                out << e.de_quem << "|" << s << "|" << e.slots[s].tipo << "|" << e.slots[s].variante << "\n";
+            }
+        }
+    }, nullptr );
+}
+
+// Todos os itens desse tipo que você carrega (na mão, na roupa, em bolsas).
+std::vector<item_location> carregados( const std::string &tipo )
+{
+    std::vector<item_location> r;
+    for( item_location &loc : get_avatar().all_items_loc() ) {
+        if( loc && !loc->is_null() && loc->typeId().str() == tipo ) {
+            r.push_back( loc );
+        }
+    }
+    return r;
+}
+
+int quantidade( const std::vector<item_location> &locs )
+{
+    int n = 0;
+    for( const item_location &l : locs ) {
+        n += l->count();
+    }
+    return n;
+}
+
+std::string rotulo_tecla( int s )
+{
+    return s == 9 ? "0" : std::to_string( s + 1 );
+}
+
+// Comida ou bebida dentro de um recipiente (ex.: a água dentro da garrafa).
+const item *comestivel_dentro( const item &recipiente )
+{
+    for( const item *dentro : recipiente.all_items_top( pocket_type::CONTAINER ) ) {
+        if( dentro != nullptr && dentro->is_comestible() ) {
+            return dentro;
+        }
+    }
+    return nullptr;
+}
+
+void definir( int s, const item &it )
+{
+    estado_atalhos &e = estado();
+    // Arrastou uma garrafa de água? O atalho guarda a ÁGUA (o que se bebe), não a
+    // garrafa: assim conta a água de todas as garrafas e o número bebe direto.
+    const item *alvo = &it;
+    if( !it.is_comestible() ) {
+        if( const item *dentro = comestivel_dentro( it ) ) {
+            alvo = dentro;
+        }
+    }
+    e.slots[s] = { alvo->typeId().str(), alvo->has_itype_variant() ? alvo->itype_variant().id : std::string() };
+    salvar();
+}
+
+// Guarda a arma da mão numa bolsa (sem perguntar); se não couber, o jogo pergunta.
+void guardar_arma( avatar &u )
+{
+    item_location na_mao = u.get_wielded_item();
+    if( !na_mao ) {
+        return;
+    }
+    item &arma = *na_mao;
+    const std::string nome = arma.tname();
+    item_pocket *bolso = u.best_pocket( arma, &arma ).second;
+    if( bolso != nullptr ) {
+        static_cast<Character &>( u ).store( bolso, arma );   // avatar::store(JsonOut) esconde este
+        add_msg( m_info, "Você guarda %s.", nome );
+    } else {
+        u.unwield();
+    }
+}
+
+} // namespace
+
+void atalhos_ui::usar( int slot )
+{
+    if( slot < 0 || slot >= total_slots ) {
+        return;
+    }
+    carregar_se_preciso();
+    estado_atalhos &e = estado();
+    const atalho a = e.slots[slot];
+    if( a.tipo.empty() ) {
+        add_msg( m_info, "O atalho %s está vazio. Arraste um item para ele na tela do inventário.",
+                 rotulo_tecla( slot ) );
+        return;
+    }
+    std::vector<item_location> locs = carregados( a.tipo );
+    if( locs.empty() ) {
+        add_msg( m_info, "Você não está carregando nenhum item do atalho %s.", rotulo_tecla( slot ) );
+        return;
+    }
+    avatar &u = get_avatar();
+    const item_location na_mao = u.get_wielded_item();
+    // Apertou o atalho da arma que já está na mão: guarda (deixa a mão livre).
+    if( na_mao && na_mao->typeId().str() == a.tipo && !na_mao->is_comestible() &&
+        ( na_mao->is_gun() || na_mao->is_melee() ) ) {
+        guardar_arma( u );
+        return;
+    }
+    // Comida/bebida: escolhe uma que dê para consumir agora: não congelada e,
+    // entre essas, a que estraga primeiro. Vale também para recipientes (garrafas).
+    const auto o_que_se_come = []( const item_location & l ) -> const item * {
+        if( l->is_comestible() )
+        {
+            return l.get_item();
+        }
+        return comestivel_dentro( *l );
+    };
+    if( o_que_se_come( locs.front() ) != nullptr ) {
+        std::vector<item_location> boas;
+        for( item_location &l : locs ) {
+            const item *c = o_que_se_come( l );
+            if( c != nullptr && !c->is_frozen_liquid() && !c->has_flag( flag_FROZEN ) ) {
+                boas.push_back( l );
+            }
+        }
+        if( boas.empty() ) {
+            add_msg( m_info, "Tudo o que você tem de %s está congelado. Espere descongelar ou aqueça.",
+                     remove_color_tags( o_que_se_come( locs.front() )->tname( 1, false ) ) );
+            return;
+        }
+        std::stable_sort( boas.begin(), boas.end(), [&]( const item_location & a, const item_location & b ) {
+            const item *ca = o_que_se_come( a );
+            const item *cb = o_que_se_come( b );
+            const bool sa = ca->goes_bad();
+            const bool sb = cb->goes_bad();
+            if( sa != sb ) {
+                return sa;   // o que estraga vem antes do que não estraga
+            }
+            return sa && ca->get_shelf_life() - ca->get_rot() < cb->get_shelf_life() - cb->get_rot();
+        } );
+        locs = boas;
+    }
+    // Prefere um que não esteja na mão (para comer/usar o "de reserva").
+    item_location loc = locs.front();
+    for( item_location &l : locs ) {
+        if( !na_mao || l.get_item() != na_mao.get_item() ) {
+            loc = l;
+            break;
+        }
+    }
+    // Recipiente com comida/bebida (atalho antigo da garrafa): consome o que está dentro.
+    if( !loc->is_comestible() ) {
+        if( const item *dentro = comestivel_dentro( *loc ) ) {
+            item_location conteudo( loc, const_cast<item *>( dentro ) );
+            avatar_action::eat( u, conteudo );
+            return;
+        }
+    }
+    const item &it = *loc;
+    if( it.is_comestible() ) {
+        avatar_action::eat( u, loc );
+    } else if( it.is_gun() || ( it.is_melee() && !it.type->has_use() ) ) {
+        // A arma que estava na mão passa a ocupar este mesmo quadrado.
+        const bool tinha_arma = na_mao && !na_mao->is_null();
+        item anterior = tinha_arma ? *na_mao : item();
+        if( u.wield( loc ) && tinha_arma ) {
+            definir( slot, anterior );
+        }
+    } else if( it.type->has_use() ) {
+        avatar_action::use_item( u, loc );
+    } else if( it.is_book() ) {
+        u.read( loc );
+    } else {
+        g->inventory_item_menu( loc );
+    }
+}
+
+void atalhos_ui::desenhar()
+{
+#if defined(TILES)
+    estado_atalhos &e = estado();
+    e.desenhada = false;
+    if( ImGui::GetCurrentContext() == nullptr ) {
+        return;
+    }
+    carregar_se_preciso();
+    const ImVec2 tela = ImGui::GetIO().DisplaySize;
+    // Largura do mapa = tela menos a coluna lateral (se ela está à direita).
+    panel_manager &mgr = panel_manager::get_manager();
+    const bool direita = get_option<std::string>( "SIDEBAR_POSITION" ) == "right";
+    const float px_col = TERMX > 0 ? tela.x / static_cast<float>( TERMX ) : 8.0f;
+    const float x_ini = direita ? 0.0f : mgr.get_width_left() * px_col;
+    const float x_fim = direita ? tela.x - mgr.get_width_right() * px_col : tela.x;
+    const float lado = 46.0f;
+    const float vao = 6.0f;
+    const float largura = total_slots * lado + ( total_slots - 1 ) * vao;
+    const float x0 = ( x_ini + x_fim ) * 0.5f - largura * 0.5f;
+    const float y0 = tela.y - lado - 12.0f;
+    ImDrawList *dl = ImGui::GetBackgroundDrawList();
+    const ImVec2 mouse = ImGui::GetIO().MousePos;
+    for( int s = 0; s < total_slots; ++s ) {
+        const ImVec2 a( x0 + s * ( lado + vao ), y0 );
+        const ImVec2 b( a.x + lado, a.y + lado );
+        e.min_slot[s] = a;
+        e.max_slot[s] = b;
+        const bool sobre = mouse.x >= a.x && mouse.x < b.x && mouse.y >= a.y && mouse.y < b.y;
+        dl->AddRectFilled( a, b, ImGui::GetColorU32( ImVec4( ui_estilo::cor_cartao.x, ui_estilo::cor_cartao.y,
+                           ui_estilo::cor_cartao.z, sobre ? 1.0f : 0.88f ) ), 8.0f );
+        dl->AddRect( a, b, ImGui::GetColorU32( sobre ? ui_estilo::turquesa.destaque_claro : ui_estilo::cor_borda ),
+                     8.0f );
+        const atalho &at = e.slots[s];
+        if( !at.tipo.empty() ) {
+            const int n = quantidade( carregados( at.tipo ) );
+            const ImVec2 c( ( a.x + b.x ) * 0.5f, ( a.y + b.y ) * 0.5f + 2.0f );
+            if( !ui_estilo::sprite_do_tipo( at.tipo, at.variante, c, lado - 14.0f, dl ) ) {
+                dl->AddRectFilled( ImVec2( c.x - 8.0f, c.y - 8.0f ), ImVec2( c.x + 8.0f, c.y + 8.0f ),
+                                   ImGui::GetColorU32( ui_estilo::cor_suave ), 4.0f );
+            }
+            if( n == 0 ) {
+                // Acabou: apaga o quadrado.
+                dl->AddRectFilled( a, b, ImGui::GetColorU32( ImVec4( 0, 0, 0, 0.55f ) ), 8.0f );
+            }
+            const std::string q = string_format( "%dx", n );
+            const ImVec2 tq = ImGui::CalcTextSize( q.c_str() );
+            dl->AddText( ImVec2( b.x - tq.x - 4.0f, b.y - tq.y - 1.0f ),
+                         ImGui::GetColorU32( n == 0 ? ui_estilo::cor_falta : ui_estilo::cor_texto ), q.c_str() );
+        }
+        const std::string num = rotulo_tecla( s );
+        dl->AddText( ImVec2( a.x + 5.0f, a.y + 2.0f ), ImGui::GetColorU32( ui_estilo::cor_suave ), num.c_str() );
+    }
+    e.desenhada = true;
+#endif
+}
+
+bool atalhos_ui::clique( const point &p )
+{
+    const estado_atalhos &e = estado();
+    if( !e.desenhada ) {
+        return false;
+    }
+    for( int s = 0; s < total_slots; ++s ) {
+        if( p.x >= e.min_slot[s].x && p.x < e.max_slot[s].x && p.y >= e.min_slot[s].y &&
+            p.y < e.max_slot[s].y ) {
+            usar( s );
+            return true;
+        }
+    }
+    return false;
+}
+
+void atalhos_ui::desenhar_no_inventario( const item_location &arrastando, const char *payload )
+{
+    carregar_se_preciso();
+    estado_atalhos &e = estado();
+    const float lado = 44.0f;
+    ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
+    ImGui::TextUnformatted( "Atalhos (teclas 1 a 0): arraste um item seu para um quadrado; botão direito limpa." );
+    ImGui::PopStyleColor();
+    ImDrawList *dl = ImGui::GetWindowDrawList();
+    for( int s = 0; s < total_slots; ++s ) {
+        if( s > 0 ) {
+            ImGui::SameLine( 0.0f, 6.0f );
+        }
+        ImGui::PushID( s );
+        ImGui::InvisibleButton( "slot", ImVec2( lado, lado ) );
+        const ImVec2 a = ImGui::GetItemRectMin();
+        const ImVec2 b = ImGui::GetItemRectMax();
+        const bool sobre = ImGui::IsItemHovered( ImGuiHoveredFlags_AllowWhenBlockedByActiveItem );
+        dl->AddRectFilled( a, b, ImGui::GetColorU32( sobre ? ui_estilo::cor_cartao_claro : ui_estilo::cor_cartao ),
+                           8.0f );
+        dl->AddRect( a, b, ImGui::GetColorU32( sobre ? ui_estilo::turquesa.destaque_claro : ui_estilo::cor_borda ),
+                     8.0f );
+        const atalho &at = e.slots[s];
+        if( !at.tipo.empty() ) {
+            const ImVec2 c( ( a.x + b.x ) * 0.5f, ( a.y + b.y ) * 0.5f + 2.0f );
+            if( !ui_estilo::sprite_do_tipo( at.tipo, at.variante, c, lado - 14.0f, dl ) ) {
+                dl->AddRectFilled( ImVec2( c.x - 8.0f, c.y - 8.0f ), ImVec2( c.x + 8.0f, c.y + 8.0f ),
+                                   ImGui::GetColorU32( ui_estilo::cor_suave ), 4.0f );
+            }
+            const std::string q = string_format( "%dx", quantidade( carregados( at.tipo ) ) );
+            const ImVec2 tq = ImGui::CalcTextSize( q.c_str() );
+            dl->AddText( ImVec2( b.x - tq.x - 4.0f, b.y - tq.y - 1.0f ), ImGui::GetColorU32( ui_estilo::cor_texto ),
+                         q.c_str() );
+            if( sobre ) {
+                ImGui::SetTooltip( "%s", item::nname( itype_id( at.tipo ) ).c_str() );
+            }
+            if( ImGui::IsItemClicked( ImGuiMouseButton_Right ) ) {
+                e.slots[s] = {};
+                salvar();
+            }
+        }
+        dl->AddText( ImVec2( a.x + 5.0f, a.y + 2.0f ), ImGui::GetColorU32( ui_estilo::cor_suave ),
+                     rotulo_tecla( s ).c_str() );
+        if( ImGui::BeginDragDropTarget() ) {
+            if( arrastando && arrastando.carrier() != nullptr && ImGui::AcceptDragDropPayload( payload ) ) {
+                definir( s, *arrastando );
+            }
+            ImGui::EndDragDropTarget();
+        }
+        ImGui::PopID();
+    }
+}
