@@ -383,6 +383,7 @@ static void set_description( tab_manager &tabs, avatar &you, bool allow_reroll, 
 // Nova interface (no fim do arquivo).
 static void set_scenario_novo( tab_manager &tabs, avatar &u, pool_type pool );
 static void set_profession_novo( tab_manager &tabs, avatar &u, pool_type pool );
+static void set_traits_novo( tab_manager &tabs, avatar &u, pool_type pool );
 
 static std::optional<std::string> query_for_template_name();
 static void reset_scenario( avatar &u, const scenario *scen );
@@ -1717,6 +1718,12 @@ static const mutation_variant *variant_trait_selection_menu( const trait_id &cur
 
 void set_traits( tab_manager &tabs, avatar &u, pool_type pool )
 {
+#if defined(TILES)
+    if( !get_option<bool>( "SCREEN_READER_MODE" ) ) {
+        set_traits_novo( tabs, u, pool );
+        return;
+    }
+#endif
     const int max_trait_points = get_option<int>( "MAX_TRAIT_POINTS" );
     const bool screen_reader_mode = get_option<bool>( "SCREEN_READER_MODE" );
     std::string last_trait; // Used in screen_reader_mode to ensure full trait name is read
@@ -5173,6 +5180,15 @@ void reset_scenario( avatar &u, const scenario *scen )
 // serem refeitas. Cada aba nova segue o mesmo "contrato" das antigas: roda até
 // a aba mudar (tabs.position) ou o jogador sair (tabs.quit).
 // ===========================================================================
+
+// Nova interface: o mouse só escolhe uma opção quando é de fato mexido. Assim,
+// com o mouse parado, as setas não "brigam" com ele quando a lista rola embaixo.
+static bool mouse_mexeu()
+{
+    const ImVec2 d = ImGui::GetIO().MouseDelta;
+    return d.x != 0.0f || d.y != 0.0f;
+}
+
 namespace nova_criacao
 {
 
@@ -5225,6 +5241,14 @@ class janela_lista : public cataimgui::window
         std::string acao;                      // ação pedida pela janela
         std::function<void()> detalhe;         // desenha o painel da direita
         std::function<void()> extras_cabecalho; // botões a mais no cabeçalho (opcional)
+        // Telas com várias colunas (características): o corpo é desenhado por fora,
+        // e as setas viram ações ("UP", "DOWN", "COL_ESQ", "COL_DIR", "PGUP", "PGDN").
+        bool modo_colunas = false;
+        std::function<void( float )> corpo;
+        std::string rodape;
+        void esconder( bool sim ) {
+            hide_ui = sim;
+        }
 
         void draw() override {
             const ui_estilo::escopo estilo( tema );
@@ -5247,6 +5271,27 @@ class janela_lista : public cataimgui::window
             }
 #endif
             const int total = static_cast<int>( itens.size() );
+            if( modo_colunas ) {
+                if( ch == KEY_UP || numpad == '8' ) {
+                    acao = "UP";
+                    return;
+                } else if( ch == KEY_DOWN || numpad == '2' ) {
+                    acao = "DOWN";
+                    return;
+                } else if( ch == KEY_PPAGE || numpad == '9' ) {
+                    acao = "PGUP";
+                    return;
+                } else if( ch == KEY_NPAGE || numpad == '3' ) {
+                    acao = "PGDN";
+                    return;
+                } else if( ch == KEY_LEFT || numpad == '4' ) {
+                    acao = "COL_ESQ";
+                    return;
+                } else if( ch == KEY_RIGHT || numpad == '6' ) {
+                    acao = "COL_DIR";
+                    return;
+                }
+            }
             if( ch == KEY_ESCAPE ) {
                 acao = "QUIT";
             } else if( ch == KEY_UP || numpad == '8' ) {
@@ -5283,8 +5328,18 @@ class janela_lista : public cataimgui::window
         }
 
         void draw_controls() override {
+            // Enquanto uma pergunta/aviso do jogo está aberto, a tela some
+            // (senão ela fica por cima e a pergunta fica escondida atrás).
+            hide_if_hidden();
             cabecalho();
             const float alt = ImGui::GetContentRegionAvail().y - ImGui::GetTextLineHeightWithSpacing() * 1.5f;
+            if( corpo ) {
+                corpo( alt );
+                ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
+                ImGui::TextUnformatted( rodape.c_str() );
+                ImGui::PopStyleColor();
+                return;
+            }
             const float esq = std::clamp( ImGui::GetContentRegionAvail().x * 0.34f, 280.0f, 520.0f );
             ImGui::BeginGroup();
             draw_filter( ctxt, filtrando );
@@ -5412,7 +5467,7 @@ class janela_lista : public cataimgui::window
                 ImGui::InvisibleButton( "i", ImVec2( largura, alt ) );
                 if( ImGui::IsItemHovered() ) {
                     algum_hover = true;
-                    if( ultimo_hover != static_cast<int>( k ) ) {
+                    if( ultimo_hover != static_cast<int>( k ) && mouse_mexeu() ) {
                         ultimo_hover = static_cast<int>( k );
                         marcada = static_cast<int>( k );
                     }
@@ -5461,6 +5516,17 @@ class janela_lista : public cataimgui::window
             }
             rolar = false;
         }
+};
+
+// Esconde a tela enquanto existir (para perguntas e avisos do jogo aparecerem).
+struct oculta {
+    janela_lista &j;
+    explicit oculta( janela_lista &x ) : j( x ) {
+        j.esconder( true );
+    }
+    ~oculta() {
+        j.esconder( false );
+    }
 };
 
 // Título de seção no painel de detalhes.
@@ -5570,9 +5636,10 @@ std::string proxima_acao( janela_lista &j )
 }
 
 // Ações de navegação entre etapas. Devolve true se a aba mudou ou o jogador saiu.
-bool navegar( tab_manager &tabs, const std::string &acao )
+bool navegar( tab_manager &tabs, const std::string &acao, janela_lista &j )
 {
     if( acao == "QUIT" ) {
+        const oculta o( j );
         if( query_yn( _( "Return to main menu?" ) ) ) {
             tabs.quit = true;
             return true;
@@ -5743,13 +5810,14 @@ static void set_scenario_novo( tab_manager &tabs, avatar &u, pool_type pool )
         if( acao.empty() ) {
             continue;
         }
-        if( navegar( tabs, acao ) ) {
+        if( navegar( tabs, acao, j ) ) {
             return;
         }
         if( lista.empty() ) {
             continue;
         }
         const scenario *s = lista[std::clamp( j.marcada, 0, static_cast<int>( lista.size() ) - 1 )];
+        const oculta o( j );
         if( acao == "CONFIRM" ) {
             const ret_val<void> pode = s->can_pick();
             if( !pode.success() ) {
@@ -6038,13 +6106,14 @@ static void set_profession_novo( tab_manager &tabs, avatar &u, pool_type pool )
         if( acao.empty() ) {
             continue;
         }
-        if( navegar( tabs, acao ) ) {
+        if( navegar( tabs, acao, j ) ) {
             return;
         }
         if( lista.empty() ) {
             continue;
         }
         const profession_id pid = lista[std::clamp( j.marcada, 0, static_cast<int>( lista.size() ) - 1 )];
+        const oculta o( j );
         if( acao == "CONFIRM" ) {
             const ret_val<void> pode = pid->can_pick();
             if( !pode.success() ) {
@@ -6081,6 +6150,602 @@ static void set_profession_novo( tab_manager &tabs, avatar &u, pool_type pool )
         } else if( acao == "RANDOMIZE" ) {
             j.marcada = rng( 0, static_cast<int>( lista.size() ) - 1 );
             j.rolar = true;
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Nova interface, parte 2: características (vantagens, desvantagens, neutras).
+// ---------------------------------------------------------------------------
+// Aparência: "Cabelo: afro" -> grupo "Cabelo", opção "afro". Sem ":" -> grupo "Outras".
+static std::string limpar_espacos( std::string t )
+{
+    // Troca espaço "não separável" por espaço comum e apara as pontas.
+    for( size_t p; ( p = t.find( "\xC2\xA0" ) ) != std::string::npos; ) {
+        t.replace( p, 2, " " );
+    }
+    return trim( t );
+}
+
+static std::string grupo_normalizado( const std::string &g )
+{
+    // Junta grupos iguais escritos de jeitos diferentes, e traduz os que vieram em inglês.
+    static const std::vector<std::pair<std::string, std::string>> traducoes = {
+        { "hair", "Cabelo" }, { "cabelo", "Cabelo" }, { "cabrlo", "Cabelo" }, { "facial hair", "Pelos faciais" },
+        { "pelos faciais", "Pelos faciais" }, { "natural hair color", "Cor natural do cabelo" },
+        { "hair color", "Cor natural do cabelo" }, { "cor natural do cabelo", "Cor natural do cabelo" },
+        { "skin tone", "Tom de pele" }, { "tom de pele", "Tom de pele" },
+        { "eye color", "Cor dos olhos" }, { "cor dos olhos", "Cor dos olhos" }
+    };
+    std::string baixo = limpar_espacos( g );
+    std::transform( baixo.begin(), baixo.end(), baixo.begin(), []( unsigned char c ) {
+        return static_cast<char>( std::tolower( c ) );
+    } );
+    for( const auto &par : traducoes ) {
+        if( baixo == par.first ) {
+            return par.second;
+        }
+    }
+    return limpar_espacos( g );
+}
+
+// Aparência: "Cabelo: afro" -> grupo "Cabelo", opção "afro". Sem ":" -> grupo "Outras".
+// Com variante (ex.: cor dos olhos): grupo = nome da característica, opção = a variante.
+static std::pair<std::string, std::string> grupo_aparencia( const trait_id &t,
+        const mutation_variant *var = nullptr )
+{
+    const std::string n = t->name();
+    if( var != nullptr ) {
+        const size_t dp = n.find( ':' );
+        return { grupo_normalizado( dp == std::string::npos ? n : n.substr( 0, dp ) ),
+                 limpar_espacos( var->alt_name.translated() ) };
+    }
+    const size_t dp = n.find( ':' );
+    if( dp == std::string::npos || dp == 0 || dp + 1 >= n.size() ) {
+        return { "Outras", n };
+    }
+    return { grupo_normalizado( n.substr( 0, dp ) ), limpar_espacos( n.substr( dp + 1 ) ) };
+}
+
+static void set_traits_novo( tab_manager &tabs, avatar &u, pool_type pool )
+{
+    using namespace nova_criacao;
+    const int max_trait_points = get_option<int>( "MAX_TRAIT_POINTS" );
+    int num_good = 0;
+    int num_bad = 0;
+    // 0 = vantagens (custam), 1 = desvantagens (dão pontos), 2 = neutras
+    std::array<std::vector<trait_id>, 3> todas;
+    for( const mutation_branch &tr : mutation_branch::get_all() ) {
+        if( mutation_branch::trait_is_blacklisted( tr.id ) ) {
+            continue;
+        }
+        const std::set<trait_id> scentraits = get_scenario()->get_locked_traits();
+        const bool is_scentrait = scentraits.find( tr.id ) != scentraits.end();
+        const std::vector<trait_and_var> proftraits = u.prof->get_locked_traits();
+        const bool is_proftrait = std::find_if( proftraits.begin(), proftraits.end(),
+        [&tr]( const trait_and_var & q ) {
+            return q.trait == tr.id;
+        } ) != proftraits.end();
+        bool is_hobby_locked_trait = false;
+        for( const profession *hobby : u.hobbies ) {
+            is_hobby_locked_trait = is_hobby_locked_trait || hobby->is_locked_trait( tr.id );
+        }
+        if( tr.startingtrait || get_scenario()->traitquery( tr.id ) || is_proftrait || is_hobby_locked_trait ) {
+            if( tr.points > 0 ) {
+                todas[0].push_back( tr.id );
+                if( !is_proftrait && !is_scentrait && u.has_trait( tr.id ) ) {
+                    num_good += tr.points;
+                }
+            } else if( tr.points < 0 ) {
+                todas[1].push_back( tr.id );
+                if( !is_proftrait && !is_scentrait && u.has_trait( tr.id ) ) {
+                    num_bad += tr.points;
+                }
+            } else {
+                todas[2].push_back( tr.id );
+            }
+        }
+    }
+    for( auto &v : todas ) {
+        std::sort( v.begin(), v.end(), trait_display_nocolor_sort );
+    }
+
+    janela_lista j( tabs, u, pool, "características" );
+    j.modo_colunas = true;
+    j.rodape = "Setas ou 8/2: escolher  ·  4/6: trocar de coluna  ·  Enter, Espaço, 5 ou clique: marcar/desmarcar  ·  "
+               "Tab: próxima etapa  ·  S: ordenar por pontos  ·  / ou F: buscar  ·  Esc: voltar ao menu";
+    std::array<std::vector<trait_id>, 3> visiveis;
+    // Na coluna da aparência, cada variante (ex.: cada cor de olho) vira uma opção:
+    // var2[i] é a variante da opção i (ou nullptr).
+    std::vector<const mutation_variant *> var2;
+    std::array<int, 3> linha = { 0, 0, 0 };
+    int coluna = 0;
+    std::array<bool, 3> rolar = { true, true, true };
+    std::string filtro_visto = "\x01";
+    bool recalc = true;
+    int ultimo_hover = -1;
+
+    const auto recalcular = [&]() {
+        const std::string filtro = j.get_filter();
+        for( int c = 0; c < 3; ++c ) {
+            visiveis[c].clear();
+            if( c == 2 ) {
+                std::vector<std::pair<trait_id, const mutation_variant *>> pares;
+                for( const trait_id &t : todas[c] ) {
+                    if( t->variants.empty() ) {
+                        if( filtro.empty() || lcmatch( t->name(), filtro ) ) {
+                            pares.emplace_back( t, nullptr );
+                        }
+                    } else {
+                        for( const std::pair<const std::string, mutation_variant> &pv : t->variants ) {
+                            if( filtro.empty() || lcmatch( t->name(), filtro ) ||
+                                lcmatch( pv.second.alt_name.translated(), filtro ) ) {
+                                pares.emplace_back( t, &pv.second );
+                            }
+                        }
+                    }
+                }
+                std::stable_sort( pares.begin(), pares.end(), []( const auto & a, const auto & b ) {
+                    const auto ga = grupo_aparencia( a.first, a.second );
+                    const auto gb = grupo_aparencia( b.first, b.second );
+                    const bool oa = ga.first == "Outras";
+                    const bool ob = gb.first == "Outras";
+                    if( oa != ob ) {
+                        return ob;   // "Outras" no fim
+                    }
+                    if( ga.first != gb.first ) {
+                        return localized_compare( ga.first, gb.first );
+                    }
+                    return localized_compare( ga.second, gb.second );
+                } );
+                var2.clear();
+                for( const auto &pr : pares ) {
+                    visiveis[2].push_back( pr.first );
+                    var2.push_back( pr.second );
+                }
+            } else {
+                for( const trait_id &t : todas[c] ) {
+                    if( filtro.empty() || lcmatch( t->name(), filtro ) ) {
+                        visiveis[c].push_back( t );
+                    }
+                }
+            }
+            if( traits_sorter.sort_by_points && c < 2 ) {
+                std::stable_sort( visiveis[c].begin(), visiveis[c].end(), []( const trait_id & a, const trait_id & b ) {
+                    return std::abs( a->points ) > std::abs( b->points );
+                } );
+            }
+            linha[c] = std::clamp( linha[c], 0, std::max( 0, static_cast<int>( visiveis[c].size() ) - 1 ) );
+        }
+        if( visiveis[coluna].empty() ) {
+            for( int c = 0; c < 3; ++c ) {
+                if( !visiveis[c].empty() ) {
+                    coluna = c;
+                    break;
+                }
+            }
+        }
+    };
+
+    const auto bloqueio = [&]( const trait_id & t ) -> std::string {
+        if( get_scenario()->is_locked_trait( t ) )
+        {
+            return "Vem do cenário";
+        }
+        if( u.prof->is_locked_trait( t ) )
+        {
+            return "Vem da profissão";
+        }
+        for( const profession *h : u.hobbies )
+        {
+            if( h->is_locked_trait( t ) ) {
+                return "Vem do passado";
+            }
+        }
+        return std::string();
+    };
+
+    j.extras_cabecalho = [&]() {
+        if( pool == pool_type::FREEFORM ) {
+            return;
+        }
+        ImGui::AlignTextToFramePadding();
+        ui_estilo::suave( "Vantagens:" );
+        ImGui::SameLine();
+        ImGui::TextUnformatted( string_format( "%d de %d", num_good, max_trait_points ).c_str() );
+        ImGui::SameLine( 0.0f, 16.0f );
+        ui_estilo::suave( "Desvantagens:" );
+        ImGui::SameLine();
+        ImGui::TextUnformatted( string_format( "%d de %d", -num_bad, max_trait_points ).c_str() );
+    };
+
+    static const char *titulos[] = { "Vantagens", "Desvantagens", "Aparência" };
+    static const char *dicas[] = { "custam pontos", "dão pontos", "clique para trocar; não custa pontos" };
+    const ImVec4 cor_tipo[] = { ImVec4( 0.55f, 0.85f, 0.55f, 1.0f ), ImVec4( 0.95f, 0.5f, 0.45f, 1.0f ),
+                                ImVec4( 0.85f, 0.72f, 0.45f, 1.0f )
+                              };
+
+    j.corpo = [&]( float alt ) {
+        std::vector<int> cols;
+        for( int c = 0; c < 3; ++c ) {
+            if( !todas[c].empty() ) {
+                cols.push_back( c );
+            }
+        }
+        const float alt_det = std::max( 150.0f, alt * 0.28f );
+        const float alt_cols = alt - alt_det - 10.0f;
+        const float larg = ( ImGui::GetContentRegionAvail().x - 10.0f * ( cols.size() - 1 ) ) / std::max<size_t>( 1, cols.size() );
+        bool algum_hover = false;
+        for( size_t k = 0; k < cols.size(); ++k ) {
+            const int c = cols[k];
+            if( k > 0 ) {
+                ImGui::SameLine( 0.0f, 10.0f );
+            }
+            ImGui::BeginGroup();
+            ImGui::PushStyleColor( ImGuiCol_Text, c == coluna ? cor_tipo[c] : ui_estilo::cor_suave );
+            ImGui::TextUnformatted( titulos[c] );
+            ImGui::PopStyleColor();
+            ImGui::SameLine();
+            ui_estilo::suave( dicas[c] );
+            ImGui::PushStyleColor( ImGuiCol_ChildBg, ui_estilo::cor_cartao );
+            ImGui::PushStyleColor( ImGuiCol_Border, c == coluna ? tema.destaque : ui_estilo::cor_borda );
+            ImGui::PushStyleVar( ImGuiStyleVar_WindowPadding, ImVec2( 6.0f, 6.0f ) );
+            ImGui::PushID( c );
+            if( ImGui::BeginChild( "col", ImVec2( larg, alt_cols - ImGui::GetTextLineHeightWithSpacing() ),
+                                   ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding, ImGuiWindowFlags_NoNavInputs ) ) {
+                ImDrawList *dl = ImGui::GetWindowDrawList();
+                const float h = ImGui::GetTextLineHeight() + 10.0f;
+                if( c == 2 ) {
+                    // Aparência: grupos ("Cabelo", "Cor dos olhos"...) com as opções em pílulas.
+                    std::string grupo_atual;
+                    const float x0 = ImGui::GetCursorScreenPos().x;
+                    const float x_max = x0 + ImGui::GetContentRegionAvail().x;
+                    float x = x0;
+                    for( size_t i = 0; i < visiveis[c].size(); ++i ) {
+                        const trait_id &t = visiveis[c][i];
+                        const mutation_variant *vv = i < var2.size() ? var2[i] : nullptr;
+                        const auto go = grupo_aparencia( t, vv );
+                        if( go.first != grupo_atual ) {
+                            grupo_atual = go.first;
+                            if( i > 0 ) {
+                                ImGui::NewLine();
+                            }
+                            ImGui::Dummy( ImVec2( 1.0f, 4.0f ) );
+                            ImGui::PushStyleColor( ImGuiCol_Text, cor_tipo[2] );
+                            ImGui::TextUnformatted( grupo_atual.c_str() );
+                            ImGui::PopStyleColor();
+                            x = x0;
+                        }
+                        const bool tem = vv ? u.has_trait_variant( { t, vv->id } ) : u.has_trait( t );
+                        const bool eh = c == coluna && static_cast<int>( i ) == linha[c];
+                        const ImVec2 tt = ImGui::CalcTextSize( go.second.c_str() );
+                        const float w = tt.x + 20.0f;
+                        if( x > x0 && x + w > x_max ) {
+                            x = x0;
+                        } else if( x > x0 ) {
+                            ImGui::SameLine( 0.0f, 0.0f );
+                            ImGui::SetCursorScreenPos( ImVec2( x, ImGui::GetCursorScreenPos().y ) );
+                        }
+                        ImGui::PushID( static_cast<int>( i ) );
+                        const ImVec2 a = ImGui::GetCursorScreenPos();
+                        ImGui::InvisibleButton( "p", ImVec2( w, h - 2.0f ) );
+                        const ImVec2 b( a.x + w, a.y + h - 2.0f );
+                        const int id_hover = c * 10000 + static_cast<int>( i );
+                        if( ImGui::IsItemHovered() ) {
+                            algum_hover = true;
+                            if( ultimo_hover != id_hover && mouse_mexeu() ) {
+                                ultimo_hover = id_hover;
+                                coluna = c;
+                                linha[c] = static_cast<int>( i );
+                            }
+                        }
+                        if( ImGui::IsItemClicked( ImGuiMouseButton_Left ) ) {
+                            coluna = c;
+                            linha[c] = static_cast<int>( i );
+                            j.acao = "CONFIRM";
+                        }
+                        if( eh && rolar[c] ) {
+                            ImGui::SetScrollHereY( 0.5f );
+                        }
+                        dl->AddRectFilled( a, b, ImGui::GetColorU32( tem ? ImVec4( cor_tipo[2].x, cor_tipo[2].y, cor_tipo[2].z,
+                                           0.28f ) : ui_estilo::cor_cartao_claro ), ( b.y - a.y ) * 0.5f );
+                        if( eh || tem ) {
+                            dl->AddRect( a, b, ImGui::GetColorU32( eh ? tema.destaque_claro : cor_tipo[2] ), ( b.y - a.y ) * 0.5f, 0,
+                                         eh ? 1.8f : 1.0f );
+                        }
+                        dl->AddText( ImVec2( a.x + 10.0f, ( a.y + b.y - tt.y ) * 0.5f ),
+                                     ImGui::GetColorU32( tem ? ImVec4( 1, 1, 1, 1 ) : ui_estilo::cor_texto ), go.second.c_str() );
+                        ImGui::PopID();
+                        x = b.x + 6.0f;
+                    }
+                    rolar[c] = false;
+                } else
+                for( size_t i = 0; i < visiveis[c].size(); ++i ) {
+                    const trait_id &t = visiveis[c][i];
+                    ImGui::PushID( static_cast<int>( i ) );
+                    const ImVec2 a = ImGui::GetCursorScreenPos();
+                    const float w = ImGui::GetContentRegionAvail().x;
+                    const ImVec2 b( a.x + w, a.y + h - 2.0f );
+                    ImGui::InvisibleButton( "t", ImVec2( w, h ) );
+                    const int id_hover = c * 10000 + static_cast<int>( i );
+                    if( ImGui::IsItemHovered() ) {
+                        algum_hover = true;
+                        if( ultimo_hover != id_hover && mouse_mexeu() ) {
+                            ultimo_hover = id_hover;
+                            coluna = c;
+                            linha[c] = static_cast<int>( i );
+                        }
+                    }
+                    if( ImGui::IsItemClicked( ImGuiMouseButton_Left ) ) {
+                        coluna = c;
+                        linha[c] = static_cast<int>( i );
+                        j.acao = "CONFIRM";
+                    }
+                    const bool eh = c == coluna && static_cast<int>( i ) == linha[c];
+                    if( eh && rolar[c] ) {
+                        ImGui::SetScrollHereY( 0.5f );
+                    }
+                    const bool tem = u.has_trait( t );
+                    const bool impedido = !tem && ( u.has_conflicting_trait( t ) || get_scenario()->is_forbidden_trait( t ) ||
+                                                    u.prof->is_forbidden_trait( t ) );
+                    if( tem || eh ) {
+                        dl->AddRectFilled( a, b, ImGui::GetColorU32( tem ? ImVec4( cor_tipo[c].x, cor_tipo[c].y, cor_tipo[c].z,
+                                           0.16f ) : ui_estilo::cor_cartao_claro ), 5.0f );
+                    }
+                    if( eh ) {
+                        dl->AddRect( a, b, ImGui::GetColorU32( tema.destaque_claro ), 5.0f, 0, 1.5f );
+                    }
+                    // Caixinha.
+                    const float cy = ( a.y + b.y ) * 0.5f;
+                    const ImVec2 ca( a.x + 6.0f, cy - 6.0f );
+                    const ImVec2 cb( a.x + 18.0f, cy + 6.0f );
+                    dl->AddRect( ca, cb, ImGui::GetColorU32( impedido ? ui_estilo::cor_apagado : ui_estilo::cor_suave ), 3.0f );
+                    if( tem ) {
+                        dl->AddRectFilled( ImVec2( ca.x + 2.5f, ca.y + 2.5f ), ImVec2( cb.x - 2.5f, cb.y - 2.5f ),
+                                           ImGui::GetColorU32( cor_tipo[c] ), 2.0f );
+                    }
+                    std::string pts;
+                    if( t->points != 0 ) {
+                        pts = string_format( "%+d", -t->points );
+                    }
+                    const ImVec2 tp = ImGui::CalcTextSize( pts.c_str() );
+                    const float lim = b.x - tp.x - 14.0f;
+                    ImGui::PushStyleColor( ImGuiCol_Text, impedido ? ui_estilo::cor_apagado : tem ? ImVec4( 1, 1, 1, 1 ) :
+                                           ui_estilo::cor_texto );
+                    ImGui::RenderTextEllipsis( dl, ImVec2( a.x + 26.0f, cy - ImGui::GetTextLineHeight() * 0.5f ),
+                                               ImVec2( lim, b.y ), lim, lim, t->name().c_str(), nullptr, nullptr );
+                    ImGui::PopStyleColor();
+                    if( !pts.empty() ) {
+                        dl->AddText( ImVec2( b.x - tp.x - 8.0f, cy - tp.y * 0.5f ),
+                                     ImGui::GetColorU32( impedido ? ui_estilo::cor_apagado : cor_tipo[c] ), pts.c_str() );
+                    }
+                    ImGui::PopID();
+                }
+                rolar[c] = false;
+            }
+            ImGui::EndChild();
+            ImGui::PopID();
+            ImGui::PopStyleVar();
+            ImGui::PopStyleColor( 2 );
+            ImGui::EndGroup();
+        }
+        if( !algum_hover ) {
+            ultimo_hover = -1;
+        }
+        // Detalhe da característica marcada.
+        ImGui::PushStyleColor( ImGuiCol_ChildBg, ui_estilo::cor_cartao );
+        ImGui::PushStyleVar( ImGuiStyleVar_WindowPadding, ImVec2( 18.0f, 12.0f ) );
+        if( ImGui::BeginChild( "det", ImVec2( 0.0f, alt_det ), ImGuiChildFlags_Borders |
+                               ImGuiChildFlags_AlwaysUseWindowPadding ) ) {
+            if( !visiveis[coluna].empty() ) {
+                const int li = std::clamp( linha[coluna], 0, static_cast<int>( visiveis[coluna].size() ) - 1 );
+                const trait_id &t = visiveis[coluna][li];
+                const mutation_variant *vv = coluna == 2 && li < static_cast<int>( var2.size() ) ? var2[li] : nullptr;
+                ImGui::SetWindowFontScale( 1.25f );
+                ImGui::PushStyleColor( ImGuiCol_Text, cor_tipo[coluna] );
+                ImGui::TextUnformatted( vv ? ( grupo_aparencia( t, vv ).first + ": " + grupo_aparencia( t, vv ).second ).c_str() :
+                                        t->name().c_str() );
+                ImGui::PopStyleColor();
+                ImGui::SetWindowFontScale( 1.0f );
+                ImGui::SameLine( 0.0f, 14.0f );
+                const int p = t->points;
+                if( p != 0 ) {
+                    const ImVec4 cp = cor_tipo[coluna];
+                    ui_estilo::pilula( texto_pontos( p ).c_str(), ImVec4( cp.x, cp.y, cp.z, 0.18f ), cp );
+                    ImGui::SameLine();
+                }
+                if( u.has_trait( t ) ) {
+                    ui_estilo::pilula( "escolhida", tema.fundo_suave, tema.texto_claro );
+                    ImGui::SameLine();
+                }
+                const std::string bloq = bloqueio( t );
+                if( !bloq.empty() ) {
+                    ui_estilo::pilula( bloq.c_str(), ui_estilo::cor_cartao_claro, ui_estilo::cor_suave );
+                    ImGui::SameLine();
+                }
+                ImGui::NewLine();
+                texto( vv && !vv->alt_description.empty() ? vv->alt_description.translated() : t->desc() );
+                if( !u.has_trait( t ) ) {
+                    const std::unordered_set<trait_id> conf = u.get_conflicting_traits( t );
+                    if( !conf.empty() ) {
+                        std::vector<std::string> nomes;
+                        for( const trait_id &c : conf ) {
+                            nomes.push_back( u.mutation_name( c ) );
+                        }
+                        texto( "Não combina com o que você já escolheu: " + enumerate_as_string( nomes ), ui_estilo::cor_falta );
+                    } else if( get_scenario()->is_forbidden_trait( t ) ) {
+                        texto( "O cenário escolhido não permite esta característica.", ui_estilo::cor_falta );
+                    } else if( u.prof->is_forbidden_trait( t ) ) {
+                        texto( "A profissão escolhida não permite esta característica.", ui_estilo::cor_falta );
+                    }
+                }
+            }
+        }
+        ImGui::EndChild();
+        ImGui::PopStyleVar();
+        ImGui::PopStyleColor();
+    };
+
+    while( true ) {
+        if( recalc || j.get_filter() != filtro_visto ) {
+            filtro_visto = j.get_filter();
+            recalcular();
+            recalc = false;
+        }
+        const std::string acao = proxima_acao( j );
+        if( acao.empty() ) {
+            continue;
+        }
+        if( navegar( tabs, acao, j ) ) {
+            return;
+        }
+        const int total = static_cast<int>( visiveis[coluna].size() );
+        if( acao == "UP" || acao == "DOWN" || acao == "PGUP" || acao == "PGDN" ) {
+            if( total > 0 ) {
+                const int passo = acao == "UP" ? -1 : acao == "DOWN" ? 1 : acao == "PGUP" ? -10 : 10;
+                if( passo == 1 || passo == -1 ) {
+                    linha[coluna] = ( linha[coluna] + passo + total ) % total;
+                } else {
+                    linha[coluna] = std::clamp( linha[coluna] + passo, 0, total - 1 );
+                }
+                rolar[coluna] = true;
+            }
+            continue;
+        }
+        if( acao == "COL_ESQ" || acao == "COL_DIR" ) {
+            for( int k = 0; k < 3; ++k ) {
+                coluna = ( coluna + ( acao == "COL_DIR" ? 1 : 2 ) ) % 3;
+                if( !visiveis[coluna].empty() ) {
+                    break;
+                }
+            }
+            rolar[coluna] = true;
+            continue;
+        }
+        if( acao == "SORT" ) {
+            traits_sorter.sort_by_points = !traits_sorter.sort_by_points;
+            recalc = true;
+            continue;
+        }
+        if( acao == "CHANGE_GENDER" ) {
+            u.male = !u.male;
+            continue;
+        }
+        if( acao == "CHANGE_OUTFIT" ) {
+            outfit = !outfit;
+            continue;
+        }
+        if( acao == "RANDOMIZE" && total > 0 ) {
+            linha[coluna] = rng( 0, total - 1 );
+            rolar[coluna] = true;
+            continue;
+        }
+        if( acao != "CONFIRM" || total == 0 ) {
+            continue;
+        }
+        // Marcar/desmarcar (mesma lógica da tela antiga). Avisos do jogo aparecem
+        // com a tela escondida.
+        const oculta esconde( j );
+        int inc_type = 0;
+        const int li = std::clamp( linha[coluna], 0, total - 1 );
+        const trait_id cur_trait = visiveis[coluna][li];
+        // Variante escolhida direto na pílula (sem o menu "Which trait?").
+        const mutation_variant *var_pilula = coluna == 2 && li < static_cast<int>( var2.size() ) ? var2[li] : nullptr;
+        const mutation_branch &mdata = cur_trait.obj();
+        std::string variant;
+        std::vector<bionic_id> cbms_blocking_trait = bionics_cancelling_trait( u.prof->CBMs(), cur_trait );
+        const std::unordered_set<trait_id> conflicting_traits = u.get_conflicting_traits( cur_trait );
+        if( u.has_trait( cur_trait ) ) {
+            if( var_pilula != nullptr ) {
+                // Clicou numa variante: se é a atual, tira; senão, troca para ela.
+                if( u.has_trait_variant( { cur_trait, var_pilula->id } ) && bloqueio( cur_trait ).empty() ) {
+                    inc_type = -1;
+                } else {
+                    u.set_mut_variant( cur_trait, var_pilula );
+                }
+            } else if( !cur_trait->variants.empty() ) {
+                const mutation_variant *rval = variant_trait_selection_menu( cur_trait );
+                if( rval == nullptr ) {
+                    inc_type = -1;
+                } else {
+                    u.set_mut_variant( cur_trait, rval );
+                }
+            } else {
+                inc_type = -1;
+                if( get_scenario()->is_locked_trait( cur_trait ) ) {
+                    inc_type = 0;
+                    popup( _( "Your scenario of %s prevents you from removing this trait." ),
+                           get_scenario()->gender_appropriate_name( u.male ) );
+                } else if( u.prof->is_locked_trait( cur_trait ) ) {
+                    inc_type = 0;
+                    popup( _( "Your profession of %s prevents you from removing this trait." ),
+                           u.prof->gender_appropriate_name( u.male ) );
+                }
+                for( const profession *hobbies : u.hobbies ) {
+                    if( hobbies->is_locked_trait( cur_trait ) ) {
+                        inc_type = 0;
+                        popup( _( "Your background of %s prevents you from removing this trait." ),
+                               hobbies->gender_appropriate_name( u.male ) );
+                    }
+                }
+            }
+        } else if( !conflicting_traits.empty() && !( mdata.points == 0 &&
+                   std::all_of( conflicting_traits.begin(), conflicting_traits.end(), [&]( const trait_id & ct ) {
+            return ct->points == 0 && bloqueio( ct ).empty();
+        } ) ) ) {
+            std::vector<std::string> conflict_names;
+            for( const trait_id &trait : conflicting_traits ) {
+                conflict_names.emplace_back( u.mutation_name( trait ) );
+            }
+            popup( _( "You already picked some conflicting traits: %s." ), enumerate_as_string( conflict_names ) );
+        } else if( get_scenario()->is_forbidden_trait( cur_trait ) ) {
+            popup( _( "The scenario you picked prevents you from taking this trait!" ) );
+        } else if( u.prof->is_forbidden_trait( cur_trait ) ) {
+            popup( _( "Your profession of %s prevents you from taking this trait." ),
+                   u.prof->gender_appropriate_name( u.male ) );
+        } else if( !cbms_blocking_trait.empty() ) {
+            std::vector<std::string> conflict_names;
+            for( const bionic_id &conflict : cbms_blocking_trait ) {
+                conflict_names.emplace_back( conflict->name.translated() );
+            }
+            popup( _( "The following bionics prevent you from taking this trait: %s." ),
+                   enumerate_as_string( conflict_names ) );
+        } else if( mdata.points > 0 && num_good + mdata.points > max_trait_points && pool != pool_type::FREEFORM ) {
+            popup( n_gettext( "Sorry, but you can only take %d point of advantages.",
+                              "Sorry, but you can only take %d points of advantages.", max_trait_points ), max_trait_points );
+        } else if( mdata.points < 0 && num_bad + mdata.points < -max_trait_points && pool != pool_type::FREEFORM ) {
+            popup( n_gettext( "Sorry, but you can only take %d point of disadvantages.",
+                              "Sorry, but you can only take %d points of disadvantages.", max_trait_points ), max_trait_points );
+        } else {
+            if( var_pilula != nullptr ) {
+                inc_type = 1;
+                variant = var_pilula->id;
+            } else if( !cur_trait->variants.empty() ) {
+                const mutation_variant *rval = variant_trait_selection_menu( cur_trait );
+                if( rval != nullptr ) {
+                    inc_type = 1;
+                    variant = rval->id;
+                }
+            } else {
+                inc_type = 1;
+            }
+        }
+        if( inc_type == 1 && mdata.points == 0 ) {
+            // Aparência: trocar o penteado, a cor dos olhos etc. tira a opção antiga
+            // sozinho (em vez de pedir para desmarcar primeiro).
+            for( const trait_id &ct : u.get_conflicting_traits( cur_trait ) ) {
+                if( ct->points == 0 && bloqueio( ct ).empty() ) {
+                    u.toggle_trait_deps( ct );
+                }
+            }
+        }
+        if( inc_type != 0 ) {
+            u.toggle_trait_deps( cur_trait, variant );
+            if( mdata.points > 0 ) {
+                num_good += mdata.points * inc_type;
+            } else if( mdata.points < 0 ) {
+                num_bad += mdata.points * inc_type;
+            }
         }
     }
 }

@@ -681,6 +681,15 @@ void desenhar_icone( ImDrawList *dl, icone_menu ic, const ImVec2 &c, float r, Im
 }
 } // namespace
 
+
+// Nova interface: o mouse só escolhe uma opção quando é de fato mexido. Assim,
+// com o mouse parado, as setas não "brigam" com ele quando a lista rola embaixo.
+static bool mouse_mexeu()
+{
+    const ImVec2 d = ImGui::GetIO().MouseDelta;
+    return d.x != 0.0f || d.y != 0.0f;
+}
+
 class menu_principal_novo : public cataimgui::window
 {
     public:
@@ -1084,7 +1093,7 @@ class menu_principal_novo : public cataimgui::window
                 // O mouse só marca quando passa para outro botão (assim não "briga"
                 // com as setas se ficar parado em cima de um botão).
                 if( ImGui::IsItemHovered() ) {
-                    if( ultimo_hover != opt + 100 ) {
+                    if( ultimo_hover != opt + 100 && mouse_mexeu() ) {
                         ultimo_hover = opt + 100;
                         escolher_esquerda( opt );
                         foco = 0;
@@ -1154,7 +1163,7 @@ class menu_principal_novo : public cataimgui::window
             const ImVec2 b( a.x + largura, a.y + alt );
             ImGui::InvisibleButton( "c", ImVec2( largura, alt ) );
             if( ImGui::IsItemHovered() ) {
-                if( ultimo_hover != indice + 1000 ) {
+                if( ultimo_hover != indice + 1000 && mouse_mexeu() ) {
                     ultimo_hover = indice + 1000;
                     mm.sel2 = indice;
                     foco = 1;
