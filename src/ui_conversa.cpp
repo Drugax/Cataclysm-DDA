@@ -274,15 +274,32 @@ class conversa_janela : public cataimgui::window
                 }
                 const float x0 = ImGui::GetCursorScreenPos().x;
                 if( f.quem == 2 ) {
-                    // Narração / ação: no meio, em itálico simulado (cor suave).
-                    ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
-                    const ImVec2 t = ImGui::CalcTextSize( texto.c_str(), nullptr, false, largura * 0.85f );
-                    ImGui::SetCursorPosX( ImGui::GetCursorPosX() + std::max( 0.0f, ( largura - t.x ) * 0.5f ) );
-                    ImGui::PushTextWrapPos( ImGui::GetCursorPosX() + largura * 0.85f );
-                    ImGui::TextUnformatted( texto.c_str() );
-                    ImGui::PopTextWrapPos();
-                    ImGui::PopStyleColor();
-                    ImGui::Spacing();
+                    // Narração / ação / resultado de "Olhar", "Avaliar"…: um cartão largo,
+                    // alinhado à esquerda, com uma faixa na cor do tema.
+                    std::string t = texto;
+                    // "Segurando:pá; Vestindo:..." → uma informação por linha.
+                    for( size_t pos = 0; ( pos = t.find( ';', pos ) ) != std::string::npos; ) {
+                        size_t fim = pos + 1;
+                        while( fim < t.size() && t[fim] == ' ' ) {
+                            ++fim;
+                        }
+                        t.replace( pos, fim - pos, "\n" );
+                    }
+                    for( size_t pos = 0; ( pos = t.find( ':', pos ) ) != std::string::npos; ++pos ) {
+                        if( pos + 1 < t.size() && t[pos + 1] != ' ' && t[pos + 1] != '\n' ) {
+                            t.insert( pos + 1, " " );
+                        }
+                    }
+                    const float larg_txt = largura - pad * 2.0f - 4.0f;
+                    const ImVec2 tam = ImGui::CalcTextSize( t.c_str(), nullptr, false, larg_txt );
+                    const ImVec2 a( x0, ImGui::GetCursorScreenPos().y );
+                    const ImVec2 b( x0 + largura, a.y + tam.y + pad * 1.4f );
+                    dl->AddRectFilled( a, b, ImGui::GetColorU32( ImVec4( 1.0f, 1.0f, 1.0f, 0.03f ) ), 6.0f );
+                    dl->AddRectFilled( a, ImVec2( a.x + 3.0f, b.y ), ImGui::GetColorU32( tema_conv.destaque ), 2.0f );
+                    dl->AddText( ImGui::GetFont(), ImGui::GetFontSize(), ImVec2( a.x + pad + 4.0f, a.y + pad * 0.7f ),
+                                 ImGui::GetColorU32( ui_estilo::cor_suave ), t.c_str(), nullptr, larg_txt );
+                    ImGui::Dummy( ImVec2( largura, b.y - a.y ) );
+                    ImGui::Dummy( ImVec2( 1.0f, 6.0f ) );
                     continue;
                 }
                 const bool eu = f.quem == 1;
