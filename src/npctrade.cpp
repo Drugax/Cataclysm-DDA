@@ -30,6 +30,7 @@
 #include "ret_val.h"
 #include "skill.h"
 #include "trade_ui.h"
+#include "ui_troca.h"
 #include "type_id.h"
 #include "units.h"
 
@@ -291,8 +292,15 @@ bool npc_trading::trade( npc &np, int cost, const std::string &deal )
     //               np.volume_carried() - np.volume_capacity() );
     np.drop_invalid_inventory();
 
-    std::unique_ptr<trade_ui> tradeui = std::make_unique<trade_ui>( get_avatar(), np, cost, deal );
-    trade_ui::trade_result_t trade_result = tradeui->perform_trade();
+    // Nova interface: tela de troca nova (ui_troca.cpp); a antiga fica no modo texto.
+    std::unique_ptr<trade_ui> tradeui;
+    trade_ui::trade_result_t trade_result;
+#if defined(TILES)
+    trade_result = troca_ui::negociar( get_avatar(), np, cost, deal );
+#else
+    tradeui = std::make_unique<trade_ui>( get_avatar(), np, cost, deal );
+    trade_result = tradeui->perform_trade();
+#endif
 
     if( trade_result.traded ) {
         tradeui.reset();
