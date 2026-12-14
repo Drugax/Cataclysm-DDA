@@ -2379,6 +2379,94 @@ const texture *cata_tiles::sprite_do_mapa_mundi( const tripoint_abs_omt &omp, fl
     return tileset_ptr->get_tile( static_cast<size_t>( sprites[num] ) );
 }
 
+// Nova interface: para um monstro sem desenho, o id de um monstro parecido que
+// tem desenho no tileset (ou vazio). O resultado fica guardado, e cada troca é
+// anotada em config/monstros_sem_desenho.txt para conferência.
+const std::string &cata_tiles::substituto_de_monstro( const std::string &id ) const
+{
+    static std::unordered_map<std::string, std::string> guardados;
+    static std::string tileset_dos_guardados;
+    static bool arquivo_aberto = false;
+    static const std::string vazio;
+    if( tileset_ptr == nullptr ) {
+        return vazio;
+    }
+    if( tileset_dos_guardados != tileset_ptr->get_tileset_id() ) {
+        guardados.clear();
+        tileset_dos_guardados = tileset_ptr->get_tileset_id();
+    }
+    const auto achou = guardados.find( id );
+    if( achou != guardados.end() ) {
+        return achou->second;
+    }
+    std::string &res = guardados[id];
+    const mtype_id mid( id );
+    if( !mid.is_valid() ) {
+        return res;
+    }
+    const mtype &alvo = mid.obj();
+    // Palavras do id ("mon_zombie_elf" -> zombie, elf), para comparar nomes.
+    const auto palavras = []( const std::string & t ) {
+        std::set<std::string> r;
+        std::string atual;
+        for( const char c : t ) {
+            if( c == '_' ) {
+                if( !atual.empty() && atual != "mon" ) {
+                    r.insert( atual );
+                }
+                atual.clear();
+            } else {
+                atual += c;
+            }
+        }
+        if( !atual.empty() && atual != "mon" ) {
+            r.insert( atual );
+        }
+        return r;
+    };
+    const std::set<std::string> minhas = palavras( id );
+    int melhor = 0;
+    for( const mtype &m : MonsterGenerator::generator().get_all_mtypes() ) {
+        const std::string cid = m.id.str();
+        if( cid == id || !find_tile_with_season( cid ) ) {
+            continue;
+        }
+        int pontos = 0;
+        for( const species_id &sp : alvo.species ) {
+            if( m.species.count( sp ) ) {
+                pontos += 4;
+            }
+        }
+        if( m.sym == alvo.sym ) {
+            pontos += 3;
+        }
+        const int dif = std::abs( static_cast<int>( m.size ) - static_cast<int>( alvo.size ) );
+        pontos += dif == 0 ? 2 : dif == 1 ? 1 : 0;
+        for( const std::string &w : palavras( cid ) ) {
+            if( minhas.count( w ) ) {
+                pontos += 2;
+            }
+        }
+        // Prefere o "básico" da família (ids curtos) em caso de empate.
+        if( pontos > melhor || ( pontos == melhor && pontos > 0 && !res.empty() && cid.size() < res.size() ) ) {
+            melhor = pontos;
+            res = cid;
+        }
+    }
+    if( melhor < 4 ) {
+        res.clear();   // nada parecido o bastante: fica a letra
+    }
+    // Anota para conferência.
+    std::ofstream f( PATH_INFO::config_dir() + "monstros_sem_desenho.txt",
+                     arquivo_aberto ? std::ios::app : std::ios::trunc );
+    arquivo_aberto = true;
+    if( f ) {
+        f << id << " (" << alvo.nname() << ") -> " << ( res.empty() ? std::string( "(sem parecido: letra)" ) : res )
+          << "\n";
+    }
+    return res;
+}
+
 std::optional<tile_lookup_res>
 cata_tiles::find_tile_looks_like( const std::string &id, TILE_CATEGORY category,
                                   const std::string &variant,
@@ -2437,8 +2525,21 @@ cata_tiles::find_tile_looks_like( const std::string &id, TILE_CATEGORY category,
         case TILE_CATEGORY::FIELD:
             return find_tile_looks_like_by_string_id<field_type>( id, category,
                     looks_like_jumps_limit );
-        case TILE_CATEGORY::MONSTER:
-            return find_tile_looks_like_by_string_id<mtype>( id, category, looks_like_jumps_limit );
+        case TILE_CATEGORY::MONSTER: {
+            if( auto ret = find_tile_looks_like_by_string_id<mtype>( id, category, looks_like_jumps_limit ) ) {
+                return ret;
+            }
+            // Nova interface: monstro sem desenho no tileset (ex.: os do Magiclysm no
+            // UltiCa) aparecia como uma letra ("Z"). Procura o monstro mais parecido
+            // que tem desenho (mesma espécie, mesmo símbolo, tamanho, nome) e usa o dele.
+            const std::string &sub = substituto_de_monstro( id );
+            if( !sub.empty() ) {
+                if( auto ret = find_tile_with_season( sub ) ) {
+                    return ret;
+                }
+            }
+            return std::nullopt;
+        }
         case TILE_CATEGORY::OVERMAP_VISION_LEVEL: {
             size_t id_end = id.find( '$' );
             om_vision_level level = io::string_to_enum<om_vision_level>( id.substr( id_end + 1 ) );

@@ -497,6 +497,8 @@ class cata_tiles
 
         std::optional<tile_lookup_res> find_tile_with_season( const std::string &id ) const;
 
+        // Nova interface: monstro parecido (com desenho) para um monstro sem desenho.
+        const std::string &substituto_de_monstro( const std::string &id ) const;
         std::optional<tile_lookup_res>
         find_tile_looks_like( const std::string &id, TILE_CATEGORY category, const std::string &variant,
                               int looks_like_jumps_limit = 10 ) const;

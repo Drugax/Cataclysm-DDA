@@ -23,6 +23,7 @@
 #include "translation.h"
 #include "translations.h"
 #include "ui_manager.h"
+#include "ui_missoes.h"
 #include "units.h"
 #include "units_utility.h"
 
@@ -360,6 +361,11 @@ void mission_ui_impl::draw_selected_description( std::vector<mission *> missions
 
 void game::list_missions()
 {
+#if defined(TILES)
+    // Nova interface: tela de missões nova (ui_missoes.cpp).
+    missoes_ui::abrir();
+#else
     mission_ui new_instance;
     new_instance.draw_mission_ui();
+#endif
 }

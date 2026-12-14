@@ -39,6 +39,7 @@ extern const tema anil;    // feitiços
 extern const tema areia;   // mapa-múndi
 extern const tema coral;   // conversas
 extern const tema esmeralda; // troca de itens
+extern const tema oliva;   // missões
 
 // Cores comuns a todas as telas.
 extern const ImVec4 cor_fundo;

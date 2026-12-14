@@ -10394,9 +10394,9 @@ bool game::check_safe_mode_allowed( bool repeat_safe_mode_warnings )
 
         const std::string dist_text = min_dist == max_dist ?
                                       //~ %d: Distance to all monsters ("7")
-                                      string_format( _( "%d tiles" ), max_dist ) :
-                                      //~ %d, %d: Minimum and Maximum distance to the monsters ("5"; "20")
-                                      string_format( _( "%d-%d tiles" ), min_dist, max_dist );
+                                      string_format( max_dist == 1 ? "%d casa" : "%d casas", max_dist ) :
+                                      // Nova interface: "casas" em vez de "tiles" (sem tradução no jogo).
+                                      string_format( "%d-%d casas", min_dist, max_dist );
 
         // If they're all in one or two directions, let's call that out.
         // Otherwise, we can say they're in "various directions", so it's clear they aren't clustered.
@@ -10448,9 +10448,11 @@ bool game::check_safe_mode_allowed( bool repeat_safe_mode_warnings )
     }
 
     const std::string msg_safe_mode = press_x( ACTION_TOGGLE_SAFEMODE );
-    add_msg( game_message_params{ m_warning, gmf_bypass_cooldown },
-             _( "Spotted %1$s -- safe mode is on!  (%2$s to turn it off, %3$s to ignore monster%4$s)" ),
-             spotted_creature_text, msg_safe_mode, msg_ignore, whitelist );
+    // Nova interface: o jogo não trava mais no modo seguro, então a mensagem
+    // só conta o que foi visto.
+    static_cast<void>( msg_safe_mode );
+    static_cast<void>( whitelist );
+    add_msg( game_message_params{ m_warning, gmf_bypass_cooldown }, "Avistou %s.", spotted_creature_text );
     safe_mode_warning_logged = true;
     // Nova interface: em vez de travar o movimento até apertar ', mostra um aviso
     // por cima do mapa e deixa o jogo seguir.
