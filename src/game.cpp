@@ -202,6 +202,7 @@
 #include "ui_atalhos.h"
 #include "ui_avisos.h"
 #include "ui_coleta.h"
+#include "ui_largar.h"
 #include "ui_coluna.h"
 #include "ui_manager.h"
 #include "uistate.h"
@@ -9713,7 +9714,7 @@ void game::unload_container()
 
 void game::drop_in_direction( const tripoint_bub_ms &pnt )
 {
-    u.drop( game_menus::inv::multidrop( u ), pnt );
+    u.drop( largar_ui::escolher( pnt ), pnt );   // Nova interface: tela de largar
 }
 
 // Used to set up the first Hotkey in the display set

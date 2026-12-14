@@ -96,10 +96,19 @@
 #include "input.h"
 #include "ui_atalhos.h"
 #include "ui_avisos.h"
+#include "ui_comer.h"
+#include "ui_feiticos.h"
+#include "ui_ficha.h"
+#include "ui_leitura.h"
+#include "ui_roupas.h"
+#include "ui_usar.h"
 #include "ui_coluna.h"
 #include "ui_construcao.h"
 #include "ui_fabricacao.h"
+#include "ui_mensagens.h"
 #include "ui_menu_mapa.h"
+#include "ui_municao.h"
+#include "ui_poderes.h"
 #include "ui_inventario.h"
 #include "ui_manager.h"
 #include "uilist.h"
@@ -1722,7 +1731,7 @@ static void loot()
     }
 }
 
-static void wear()
+[[maybe_unused]] static void wear()
 {
     avatar &player_character = get_avatar();
     item_location loc = game_menus::inv::wear( player_character );
@@ -1734,7 +1743,7 @@ static void wear()
     }
 }
 
-static void takeoff()
+[[maybe_unused]] static void takeoff()
 {
     avatar &player_character = get_avatar();
     item_location loc = game_menus::inv::take_off();
@@ -1750,7 +1759,7 @@ static void read()
 {
     avatar &player_character = get_avatar();
     // Can read items from inventory or within one tile (including in vehicles)
-    item_location loc = game_menus::inv::read( player_character );
+    item_location loc = leitura_ui::escolher();   // Nova interface: tela de leitura
 
     if( loc ) {
         item the_book = *loc.get_item();
@@ -1933,13 +1942,16 @@ static void cast_spell( bool recast_spell = false )
         return;
     }
 
-    spell &sp = recast_spell
-                ? player_character.magic->get_spell( player_character.magic->last_spell )
-                : player_character.magic->select_spell( player_character );
+    // Nova interface: a escolha do feitiço é a tela nova (ui_feiticos.cpp).
+    spell_id escolhido = player_character.magic->last_spell;
+    if( !recast_spell ) {
+        escolhido = feiticos_ui::escolher();
+    }
     // if no spell was selected
-    if( sp.id().is_null() ) {
+    if( escolhido.is_null() ) {
         return;
     }
+    spell &sp = player_character.magic->get_spell( escolhido );
     player_character.magic->last_spell = sp.id();
     player_character.cast_spell( sp, false, std::nullopt );
 }
@@ -2657,7 +2669,7 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
         case ACTION_USE:
             // Shell-users are presumed to be able to mess with their inventories, etc
             // while in the shell.  Eating, gear-changing, and item use are OK.
-            avatar_action::use_item( player_character );
+            usar_ui::abrir();   // Nova interface: tela de usar
             break;
 
         case ACTION_USE_WIELDED:
@@ -2665,16 +2677,15 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
             break;
 
         case ACTION_WEAR:
-            wear();
-            break;
-
         case ACTION_TAKE_OFF:
-            takeoff();
+            // Nova interface: uma tela só para vestir e tirar (volta depois de cada troca).
+            roupas_ui::abrir();
             break;
 
         case ACTION_EAT:
             if( !avatar_action::eat_here( player_character ) ) {
-                avatar_action::eat_or_use( player_character, game_menus::inv::consume() );
+                // Nova interface: tela nova de comer e beber (volta depois de comer).
+                comer_ui::abrir();
             }
             break;
 
@@ -2702,8 +2713,19 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
             break;
 
         case ACTION_RELOAD_ITEM:
-            reload_item();
+        case ACTION_UNLOAD: {
+            // Nova interface: uma tela para recarregar e descarregar.
+            const std::optional<municao_ui::pedido> p = municao_ui::escolher( act == ACTION_UNLOAD );
+            if( p ) {
+                item_location loc = p->loc;
+                if( p->recarregar ) {
+                    reload( loc );
+                } else {
+                    player_character.unload( loc );
+                }
+            }
             break;
+        }
 
         case ACTION_RELOAD_WEAPON:
             reload_weapon();
@@ -2711,10 +2733,6 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
 
         case ACTION_RELOAD_WIELDED:
             reload_wielded();
-            break;
-
-        case ACTION_UNLOAD:
-            avatar_action::unload( player_character );
             break;
 
         case ACTION_MEND:
@@ -2807,10 +2825,10 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
             }
             break;
         case ACTION_BIONICS:
-            player_character.power_bionics();
+            poderes_ui::bionicos();   // Nova interface (a clássica tem um botão)
             break;
         case ACTION_MUTATIONS:
-            player_character.power_mutations();
+            poderes_ui::mutacoes();   // Nova interface (a clássica tem um botão)
             break;
 
         case ACTION_SORT_ARMOR:
@@ -2956,7 +2974,7 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
             return false;
 
         case ACTION_PL_INFO:
-            player_character.disp_info( true );
+            ficha_ui::abrir();   // Nova interface: ficha do personagem (a clássica tem um botão)
             break;
 
         case ACTION_MAP:
@@ -3003,7 +3021,7 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
             break;
 
         case ACTION_MESSAGES:
-            Messages::display_messages();
+            mensagens_ui::abrir();   // Nova interface: registro de mensagens
             break;
 
         case ACTION_HELP:

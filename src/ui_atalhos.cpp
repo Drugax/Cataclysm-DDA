@@ -2,6 +2,7 @@
 
 #include <imgui/imgui.h>
 #include <array>
+#include <cctype>
 #include <fstream>
 #include <map>
 #include <string>
@@ -15,6 +16,7 @@
 #include "item.h"
 #include "item_location.h"
 #include "itype.h"
+#include "magic.h"
 #include "messages.h"
 #include "options.h"
 #include "output.h"
@@ -135,6 +137,90 @@ std::string rotulo_tecla( int s )
     return s == 9 ? "0" : std::to_string( s + 1 );
 }
 
+// Feitiços ficam no mesmo arquivo, com o tipo "feitico:<id>".
+const std::string prefixo_feitico = "feitico:";
+
+bool eh_feitico( const atalho &a )
+{
+    return a.tipo.rfind( prefixo_feitico, 0 ) == 0;
+}
+
+spell_id id_feitico( const atalho &a )
+{
+    return spell_id( a.tipo.substr( prefixo_feitico.size() ) );
+}
+
+// O personagem conhece o feitiço do atalho? (Se sim, devolve o feitiço.)
+spell *feitico_conhecido( const atalho &a )
+{
+    avatar &u = get_avatar();
+    const spell_id id = id_feitico( a );
+    if( !id.is_valid() || !u.magic->knows_spell( id ) ) {
+        return nullptr;
+    }
+    return &u.magic->get_spell( id );
+}
+
+std::string nome_do_atalho( const atalho &a )
+{
+    if( eh_feitico( a ) ) {
+        const spell_id id = id_feitico( a );
+        return id.is_valid() ? remove_color_tags( id->name.translated() ) : a.tipo;
+    }
+    return item::nname( itype_id( a.tipo ) );
+}
+
+// Desenha o que está no quadrado (desenho do item e quantidade, ou o feitiço).
+// Devolve a quantidade (para itens) ou 1/0 (feitiço lançável ou não).
+int desenhar_conteudo( ImDrawList *dl, const ImVec2 &a, const ImVec2 &b, float lado, const atalho &at )
+{
+    const ImVec2 c( ( a.x + b.x ) * 0.5f, ( a.y + b.y ) * 0.5f + 2.0f );
+    if( eh_feitico( at ) ) {
+        spell *sp = feitico_conhecido( at );
+        avatar &u = get_avatar();
+        const bool pode = sp != nullptr && u.magic->has_enough_energy( u, *sp );
+        // Um "brilho" anil com as iniciais do feitiço.
+        const float r = lado * 0.5f - 9.0f;
+        dl->AddCircleFilled( c, r, ImGui::GetColorU32( ui_estilo::anil.fundo_suave ), 24 );
+        dl->AddCircle( c, r, ImGui::GetColorU32( ui_estilo::anil.destaque_claro ), 24, 1.5f );
+        std::string nome = nome_do_atalho( at );
+        std::string iniciais;
+        bool novo = true;
+        for( size_t i = 0; i < nome.size() && iniciais.size() < 2; ++i ) {
+            const unsigned char ch = static_cast<unsigned char>( nome[i] );
+            if( ch == ' ' ) {
+                novo = true;
+            } else if( novo && ch < 0x80 ) {
+                iniciais += static_cast<char>( std::toupper( ch ) );
+                novo = false;
+            } else {
+                novo = false;
+            }
+        }
+        const ImVec2 t = ImGui::CalcTextSize( iniciais.c_str() );
+        dl->AddText( ImVec2( c.x - t.x * 0.5f, c.y - t.y * 0.5f ), ImGui::GetColorU32( ui_estilo::anil.texto_claro ),
+                     iniciais.c_str() );
+        if( !pode ) {
+            dl->AddRectFilled( a, b, ImGui::GetColorU32( ImVec4( 0, 0, 0, 0.55f ) ), 8.0f );
+        }
+        return pode ? 1 : 0;
+    }
+    const int n = quantidade( carregados( at.tipo ) );
+    if( !ui_estilo::sprite_do_tipo( at.tipo, at.variante, c, lado - 14.0f, dl ) ) {
+        dl->AddRectFilled( ImVec2( c.x - 8.0f, c.y - 8.0f ), ImVec2( c.x + 8.0f, c.y + 8.0f ),
+                           ImGui::GetColorU32( ui_estilo::cor_suave ), 4.0f );
+    }
+    if( n == 0 ) {
+        // Acabou: apaga o quadrado.
+        dl->AddRectFilled( a, b, ImGui::GetColorU32( ImVec4( 0, 0, 0, 0.55f ) ), 8.0f );
+    }
+    const std::string q = string_format( "%dx", n );
+    const ImVec2 tq = ImGui::CalcTextSize( q.c_str() );
+    dl->AddText( ImVec2( b.x - tq.x - 4.0f, b.y - tq.y - 1.0f ),
+                 ImGui::GetColorU32( n == 0 ? ui_estilo::cor_falta : ui_estilo::cor_texto ), q.c_str() );
+    return n;
+}
+
 // Comida ou bebida dentro de um recipiente (ex.: a água dentro da garrafa).
 const item *comestivel_dentro( const item &recipiente )
 {
@@ -192,6 +278,17 @@ void atalhos_ui::usar( int slot )
     if( a.tipo.empty() ) {
         add_msg( m_info, "O atalho %s está vazio. Arraste um item para ele na tela do inventário.",
                  rotulo_tecla( slot ) );
+        return;
+    }
+    if( eh_feitico( a ) ) {
+        spell *sp = feitico_conhecido( a );
+        if( sp == nullptr ) {
+            add_msg( m_info, "Você não conhece o feitiço do atalho %s.", rotulo_tecla( slot ) );
+            return;
+        }
+        avatar &u = get_avatar();
+        u.magic->last_spell = sp->id();
+        u.cast_spell( *sp, false, std::nullopt );
         return;
     }
     std::vector<item_location> locs = carregados( a.tipo );
@@ -311,20 +408,7 @@ void atalhos_ui::desenhar()
                      8.0f );
         const atalho &at = e.slots[s];
         if( !at.tipo.empty() ) {
-            const int n = quantidade( carregados( at.tipo ) );
-            const ImVec2 c( ( a.x + b.x ) * 0.5f, ( a.y + b.y ) * 0.5f + 2.0f );
-            if( !ui_estilo::sprite_do_tipo( at.tipo, at.variante, c, lado - 14.0f, dl ) ) {
-                dl->AddRectFilled( ImVec2( c.x - 8.0f, c.y - 8.0f ), ImVec2( c.x + 8.0f, c.y + 8.0f ),
-                                   ImGui::GetColorU32( ui_estilo::cor_suave ), 4.0f );
-            }
-            if( n == 0 ) {
-                // Acabou: apaga o quadrado.
-                dl->AddRectFilled( a, b, ImGui::GetColorU32( ImVec4( 0, 0, 0, 0.55f ) ), 8.0f );
-            }
-            const std::string q = string_format( "%dx", n );
-            const ImVec2 tq = ImGui::CalcTextSize( q.c_str() );
-            dl->AddText( ImVec2( b.x - tq.x - 4.0f, b.y - tq.y - 1.0f ),
-                         ImGui::GetColorU32( n == 0 ? ui_estilo::cor_falta : ui_estilo::cor_texto ), q.c_str() );
+            desenhar_conteudo( dl, a, b, lado, at );
         }
         const std::string num = rotulo_tecla( s );
         dl->AddText( ImVec2( a.x + 5.0f, a.y + 2.0f ), ImGui::GetColorU32( ui_estilo::cor_suave ), num.c_str() );
@@ -373,17 +457,9 @@ void atalhos_ui::desenhar_no_inventario( const item_location &arrastando, const 
                      8.0f );
         const atalho &at = e.slots[s];
         if( !at.tipo.empty() ) {
-            const ImVec2 c( ( a.x + b.x ) * 0.5f, ( a.y + b.y ) * 0.5f + 2.0f );
-            if( !ui_estilo::sprite_do_tipo( at.tipo, at.variante, c, lado - 14.0f, dl ) ) {
-                dl->AddRectFilled( ImVec2( c.x - 8.0f, c.y - 8.0f ), ImVec2( c.x + 8.0f, c.y + 8.0f ),
-                                   ImGui::GetColorU32( ui_estilo::cor_suave ), 4.0f );
-            }
-            const std::string q = string_format( "%dx", quantidade( carregados( at.tipo ) ) );
-            const ImVec2 tq = ImGui::CalcTextSize( q.c_str() );
-            dl->AddText( ImVec2( b.x - tq.x - 4.0f, b.y - tq.y - 1.0f ), ImGui::GetColorU32( ui_estilo::cor_texto ),
-                         q.c_str() );
+            desenhar_conteudo( dl, a, b, lado, at );
             if( sobre ) {
-                ImGui::SetTooltip( "%s", item::nname( itype_id( at.tipo ) ).c_str() );
+                ImGui::SetTooltip( "%s", nome_do_atalho( at ).c_str() );
             }
             if( ImGui::IsItemClicked( ImGuiMouseButton_Right ) ) {
                 e.slots[s] = {};
@@ -395,6 +471,67 @@ void atalhos_ui::desenhar_no_inventario( const item_location &arrastando, const 
         if( ImGui::BeginDragDropTarget() ) {
             if( arrastando && arrastando.carrier() != nullptr && ImGui::AcceptDragDropPayload( payload ) ) {
                 definir( s, *arrastando );
+            }
+            ImGui::EndDragDropTarget();
+        }
+        ImGui::PopID();
+    }
+}
+
+void atalhos_ui::definir_feitico( int slot, const std::string &id )
+{
+    if( slot < 0 || slot >= total_slots ) {
+        return;
+    }
+    carregar_se_preciso();
+    estado().slots[slot] = { prefixo_feitico + id, std::string() };
+    salvar();
+}
+
+std::string atalhos_ui::tecla_do_slot( int slot )
+{
+    return rotulo_tecla( slot );
+}
+
+void atalhos_ui::desenhar_para_feiticos( const char *payload )
+{
+    carregar_se_preciso();
+    estado_atalhos &e = estado();
+    const float lado = 44.0f;
+    ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
+    ImGui::TextUnformatted( "Atalhos (teclas 1 a 0): arraste um feitiço para um quadrado, ou aperte o número "
+                            "com ele marcado; botão direito limpa." );
+    ImGui::PopStyleColor();
+    ImDrawList *dl = ImGui::GetWindowDrawList();
+    for( int s = 0; s < total_slots; ++s ) {
+        if( s > 0 ) {
+            ImGui::SameLine( 0.0f, 6.0f );
+        }
+        ImGui::PushID( s );
+        ImGui::InvisibleButton( "slot", ImVec2( lado, lado ) );
+        const ImVec2 a = ImGui::GetItemRectMin();
+        const ImVec2 b = ImGui::GetItemRectMax();
+        const bool sobre = ImGui::IsItemHovered( ImGuiHoveredFlags_AllowWhenBlockedByActiveItem );
+        dl->AddRectFilled( a, b, ImGui::GetColorU32( sobre ? ui_estilo::cor_cartao_claro : ui_estilo::cor_cartao ),
+                           8.0f );
+        dl->AddRect( a, b, ImGui::GetColorU32( sobre ? ui_estilo::anil.destaque_claro : ui_estilo::cor_borda ), 8.0f );
+        const atalho &at = e.slots[s];
+        if( !at.tipo.empty() ) {
+            desenhar_conteudo( dl, a, b, lado, at );
+            if( sobre ) {
+                ImGui::SetTooltip( "%s", nome_do_atalho( at ).c_str() );
+            }
+            if( ImGui::IsItemClicked( ImGuiMouseButton_Right ) ) {
+                e.slots[s] = {};
+                salvar();
+            }
+        }
+        dl->AddText( ImVec2( a.x + 5.0f, a.y + 2.0f ), ImGui::GetColorU32( ui_estilo::cor_suave ),
+                     rotulo_tecla( s ).c_str() );
+        if( ImGui::BeginDragDropTarget() ) {
+            if( const ImGuiPayload *p = ImGui::AcceptDragDropPayload( payload ) ) {
+                const std::string id( static_cast<const char *>( p->Data ) );
+                definir_feitico( s, id );
             }
             ImGui::EndDragDropTarget();
         }

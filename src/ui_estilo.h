@@ -31,6 +31,11 @@ extern const tema turquesa;
 extern const tema laranja;
 extern const tema neutro;
 extern const tema verde;
+extern const tema ambar;   // comer e beber
+extern const tema violeta; // roupas
+extern const tema azul;    // ler
+extern const tema rosa;    // usar
+extern const tema anil;    // feitiços
 
 // Cores comuns a todas as telas.
 extern const ImVec4 cor_fundo;

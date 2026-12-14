@@ -1,6 +1,7 @@
 #include "cata_imgui.h"
 
 #define IMGUI_DEFINE_MATH_OPERATORS
+#include <algorithm>
 #include <imgui/imgui.h>
 #include <imgui/imgui_internal.h>
 #include <imgui/imgui_stdlib.h>
@@ -15,6 +16,7 @@
 #include "path_info.h"
 #include "system_locale.h"
 #include "ui_manager.h"
+#include "ui_coluna.h"
 #include "input_context.h"
 
 static ImGuiKey cata_key_to_imgui( int cata_key );
@@ -948,8 +950,22 @@ void cataimgui::window::draw()
         // we want to make sure is_resized is able to be handled for at least a full frame
         handled_resize = true;
     }
+    // Nova interface: com a coluna nova ligada, as janelas centralizadas ficam
+    // no meio do mapa e não passam por cima da coluna.
+    ImVec2 centro_tela = ImGui::GetMainViewport()->GetCenter();
+    float largura_max = ImGui::GetMainViewport()->Size.x;
+#if defined(TILES)
+    {
+        float livre0 = 0.0f;
+        float livre1 = 0.0f;
+        if( cached_bounds.x == -1.f && coluna_ui::area_livre( livre0, livre1 ) ) {
+            centro_tela.x = ( livre0 + livre1 ) * 0.5f;
+            largura_max = livre1 - livre0 - 24.0f;
+        }
+    }
+#endif
     if( cached_bounds.x == -1 || cached_bounds.y == -1 ) {
-        ImVec2 center = ImGui::GetMainViewport()->GetCenter();
+        ImVec2 center = centro_tela;
         if( cached_bounds.x != -1.f ) {
             center.x = cached_bounds.x;
         }
@@ -961,10 +977,12 @@ void cataimgui::window::draw()
         ImGui::SetNextWindowPos( { cached_bounds.x, cached_bounds.y } );
     }
     if( cached_bounds.h > 1.0 || cached_bounds.w > 1.0 ) {
-        ImGui::SetNextWindowSize( { cached_bounds.w, cached_bounds.h } );
+        ImGui::SetNextWindowSize( { std::min( cached_bounds.w, largura_max ), cached_bounds.h } );
     } else if( cached_bounds.h > 0.0 && cached_bounds.w > 0.0 && cached_bounds.h <= 1.0 &&
                cached_bounds.w <= 1.0 ) {
-        ImGui::SetNextWindowSize( ImGui::GetMainViewport()->Size * ImVec2 { cached_bounds.w, cached_bounds.h } );
+        ImVec2 tamanho = ImGui::GetMainViewport()->Size * ImVec2 { cached_bounds.w, cached_bounds.h };
+        tamanho.x = std::min( tamanho.x, largura_max );
+        ImGui::SetNextWindowSize( tamanho );
     }
     if( ImGui::Begin( id.c_str(), &is_open, window_flags ) ) {
         draw_controls();

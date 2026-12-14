@@ -23,6 +23,9 @@ void desenhar();
 bool clique( const point &p );
 // O mouse está sobre a coluna? (Para redesenhar e mostrar as dicas.)
 bool mouse_sobre();
+// Faixa horizontal da tela que sobra para o mapa (em pixels), sem a coluna.
+// Devolve false se a coluna nova não está ligada.
+bool area_livre( float &x0, float &x1 );
 } // namespace coluna_ui
 
 #endif // CATA_SRC_UI_COLUNA_H

@@ -886,6 +886,30 @@ bool coluna_ui::ativa()
 #endif
 }
 
+bool coluna_ui::area_livre( float &x0, float &x1 )
+{
+#if defined(TILES)
+    if( !ativa() || ImGui::GetCurrentContext() == nullptr || TERMX <= 0 ) {
+        return false;
+    }
+    panel_manager &mgr = panel_manager::get_manager();
+    const bool direita = get_option<std::string>( "SIDEBAR_POSITION" ) == "right";
+    const int largura_cols = direita ? mgr.get_width_right() : mgr.get_width_left();
+    if( largura_cols <= 0 ) {
+        return false;
+    }
+    const float tela = ImGui::GetIO().DisplaySize.x;
+    const float coluna = largura_cols * tela / static_cast<float>( TERMX );
+    x0 = direita ? 0.0f : coluna;
+    x1 = direita ? tela - coluna : tela;
+    return x1 - x0 > 200.0f;
+#else
+    static_cast<void>( x0 );
+    static_cast<void>( x1 );
+    return false;
+#endif
+}
+
 void coluna_ui::desenhar()
 {
 #if defined(TILES)

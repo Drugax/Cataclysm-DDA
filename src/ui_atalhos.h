@@ -2,6 +2,8 @@
 #ifndef CATA_SRC_UI_ATALHOS_H
 #define CATA_SRC_UI_ATALHOS_H
 
+#include <string>
+
 #include "point.h"
 
 class item_location;
@@ -17,6 +19,8 @@ class item_location;
  * celular, curativo…) → usar; livro → ler; o resto → menu do item.
  *
  * Os itens são colocados nos quadrados arrastando-os na tela do inventário.
+ * Feitiços também cabem: arraste-os na tela de feitiços (ou aperte o número
+ * com o feitiço marcado); o número então lança o feitiço.
  * Os atalhos ficam salvos em config/nova_atalhos.txt, por personagem.
  */
 namespace atalhos_ui
@@ -30,6 +34,13 @@ void usar( int slot );
 // Na tela do inventário: a fileira de quadrados que aceita itens arrastados.
 // `arrastando` é o item sendo arrastado; `payload` o nome do arrasto do ImGui.
 void desenhar_no_inventario( const item_location &arrastando, const char *payload );
+// Na tela de feitiços: a mesma fileira, que aceita feitiços arrastados.
+// O arrasto do ImGui leva o id do feitiço como texto, no `payload` dado.
+void desenhar_para_feiticos( const char *payload );
+// Põe um feitiço (pelo id) no quadrado `slot` (0 a 9).
+void definir_feitico( int slot, const std::string &id );
+// Texto da tecla do quadrado: "1".."9", "0".
+std::string tecla_do_slot( int slot );
 } // namespace atalhos_ui
 
 #endif // CATA_SRC_UI_ATALHOS_H
