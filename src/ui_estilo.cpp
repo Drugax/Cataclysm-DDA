@@ -79,6 +79,10 @@ const ImVec4 cor_falta_fundo = rgb( 58, 34, 23 );
 
 escopo::escopo( const tema &t )
 {
+    // A lista genérica do jogo (uilist) desliga o mouse do ImGui quando o cursor
+    // some por uso do teclado, e só religa quando ela mesma é desenhada de novo.
+    // As telas novas sempre querem o mouse ligado.
+    ImGui::GetIO().ConfigFlags &= ~ImGuiConfigFlags_NoMouse;
     const auto cor = [this]( ImGuiCol qual, const ImVec4 & valor ) {
         ImGui::PushStyleColor( qual, valor );
         ++cores;

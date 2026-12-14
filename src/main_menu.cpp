@@ -1447,8 +1447,13 @@ bool main_menu::opening_screen()
             novo->confirmar = false;
             action = "CONFIRM";
         } else {
-            action = ctxt.handle_input();
+            // Com o menu novo, acorda de vez em quando para o ImGui terminar de
+            // processar os cliques (aperta e solta chegam em quadros separados).
+            action = novo ? ctxt.handle_input( 50 ) : ctxt.handle_input();
             sInput = ctxt.get_raw_input();
+            if( action == "TIMEOUT" ) {
+                continue;
+            }
         }
         if( novo && action != "CONFIRM" ) {
             // Teclado no menu novo: 8/2 (ou setas) andam, 6/Enter abrem, 4/Esc voltam.
