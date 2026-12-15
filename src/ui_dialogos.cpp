@@ -1,5 +1,10 @@
 #include "ui_dialogos.h"
 
+#include "cursesport.h" // IWYU pragma: keep
+#if defined(TILES)
+#include "sdl_font.h"
+#endif
+
 #include <imgui/imgui.h>
 #include <imgui/imgui_stdlib.h>
 #include <algorithm>
@@ -669,3 +674,71 @@ oculta_livre::~oculta_livre()
 }
 
 } // namespace ui_dialogos
+
+// ---------- Texto de uma janela antiga, com as cores ----------
+#if defined(TILES)
+extern palette_array windowsPalette;
+
+void ui_dialogos::texto_de_janela( const catacurses::window &w, int linhas )
+{
+    cata_cursesport::WINDOW *win = w.get<cata_cursesport::WINDOW>();
+    if( win == nullptr ) {
+        return;
+    }
+    linhas = std::min( linhas, static_cast<int>( win->line.size() ) );
+    int brancas = 0;
+    for( int y = 0; y < linhas; ++y ) {
+        const std::vector<cata_cursesport::cursecell> &cel = win->line[y].chars;
+        int fim = static_cast<int>( cel.size() );
+        while( fim > 0 && ( cel[fim - 1].ch.empty() || cel[fim - 1].ch == " " ) ) {
+            --fim;
+        }
+        int ini = 0;
+        while( ini < fim && ( cel[ini].ch.empty() || cel[ini].ch == " " ) ) {
+            ++ini;
+        }
+        if( fim <= ini ) {
+            brancas++;
+            continue;
+        }
+        if( brancas > 0 && y > 0 ) {
+            ImGui::Dummy( ImVec2( 1.0f, 4.0f ) );
+        }
+        brancas = 0;
+        bool primeiro = true;
+        std::string pedaco;
+        int fg = cel[ini].FG;
+        const auto soltar = [&]() {
+            if( pedaco.empty() ) {
+                return;
+            }
+            if( !primeiro ) {
+                ImGui::SameLine( 0.0f, 0.0f );
+            }
+            const SDL_Color &c = windowsPalette[std::clamp( fg, 0, static_cast<int>( windowsPalette.size() ) - 1 )];
+            ImVec4 cor( c.r / 255.0f, c.g / 255.0f, c.b / 255.0f, 1.0f );
+            // o cinza-claro "normal" do jogo fica um pouco mais suave aqui
+            if( c.r == c.g && c.g == c.b && c.r > 150 && c.r < 230 ) {
+                cor = ui_estilo::cor_texto;
+            }
+            ImGui::PushStyleColor( ImGuiCol_Text, cor );
+            ImGui::TextUnformatted( pedaco.c_str() );
+            ImGui::PopStyleColor();
+            primeiro = false;
+            pedaco.clear();
+        };
+        for( int x = ini; x < fim; ++x ) {
+            if( cel[x].FG != fg ) {
+                soltar();
+                fg = cel[x].FG;
+            }
+            pedaco += cel[x].ch;
+        }
+        soltar();
+    }
+}
+#else
+void ui_dialogos::texto_de_janela( const catacurses::window &, int )
+{
+}
+#endif

@@ -10,6 +10,11 @@
 
 #include "ui_estilo.h"
 
+namespace catacurses
+{
+class window;
+} // namespace catacurses
+
 /**
  * Janelinhas simples da nova interface que substituem as caixas ASCII antigas:
  * digitar um texto (nome, número...) e escolher um mundo.
@@ -79,6 +84,10 @@ bool pilula( const char *texto, bool ligada, const ui_estilo::tema &tema );
 
 // Tabela de exemplos em duas colunas (exemplo em destaque | explicação).
 void tabela_exemplos( const std::vector<std::pair<std::string, std::string>> &linhas, const ImVec4 &cor_exemplo );
+
+// Mostra as linhas [0, linhas) de uma janela de texto do jogo antigo (com as cores),
+// como texto da nova interface. Usado para aproveitar descrições já prontas.
+void texto_de_janela( const catacurses::window &w, int linhas );
 
 // Esconde a janela enquanto uma pergunta do jogo estiver aberta.
 struct oculta_livre {

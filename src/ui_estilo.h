@@ -42,6 +42,7 @@ extern const tema areia;   // mapa-múndi
 extern const tema coral;   // conversas
 extern const tema esmeralda; // troca de itens
 extern const tema oliva;   // missões
+extern const tema aco;     // veículos
 
 // Cores comuns a todas as telas.
 extern const ImVec4 cor_fundo;
@@ -94,6 +95,9 @@ bool sprite_do_personagem( bool male, const std::vector<std::pair<std::string, s
 // O mesmo, para um terreno (`movel` = false) ou móvel (`movel` = true) do mapa:
 // ex.: "t_wall_wood" ou "f_bed".
 bool sprite_do_mapa( const std::string &id, bool movel, const ImVec2 &centro, float lado,
+                     ImDrawList *dl = nullptr );
+// Desenha uma peça de veículo (id da peça, sem o "vp_"; variante da peça) do tileset.
+bool sprite_de_peca( const std::string &id, const std::string &variante, const ImVec2 &centro, float lado,
                      ImDrawList *dl = nullptr );
 // Desenha o pedaço `omp` do mapa-múndi com o desenho do tileset do mapa-múndi,
 // ocupando o quadrado [a, b]. Devolve false se não houver desenho.

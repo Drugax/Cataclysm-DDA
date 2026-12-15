@@ -290,6 +290,8 @@ class veh_interact
         void cache_tool_availability();
         void allocate_windows();
         void do_main_loop( map &here );
+        // Nova interface: a mesma tela principal, em ImGui.
+        void do_main_loop_novo( map &here );
 
         void cache_tool_availability_update_lifting( const tripoint_bub_ms &world_cursor_pos );
 

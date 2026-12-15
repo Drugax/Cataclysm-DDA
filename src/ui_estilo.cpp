@@ -61,6 +61,9 @@ const tema areia = { rgb( 146, 116, 56 ), rgb( 168, 136, 70 ), rgb( 212, 180, 11
 const tema verde = { rgb( 70, 122, 40 ), rgb( 86, 146, 50 ), rgb( 132, 190, 86 ),
                      rgb( 190, 230, 150 ), rgb( 24, 38, 17 ), rgb( 31, 48, 22 )
                    };
+const tema aco = { rgb( 52, 98, 126 ), rgb( 64, 116, 148 ), rgb( 112, 172, 208 ),
+                   rgb( 192, 224, 242 ), rgb( 20, 32, 40 ), rgb( 27, 42, 52 )
+                 };
 const tema neutro = { rgb( 58, 63, 70 ), rgb( 74, 80, 88 ), rgb( 141, 147, 154 ),
                       rgb( 233, 231, 227 ), rgb( 31, 34, 38 ), rgb( 42, 46, 51 )
                     };
@@ -476,6 +479,25 @@ bool sprite_do_mapa( const std::string &id, bool movel, const ImVec2 &centro, fl
 #else
     ( void )id;
     ( void )movel;
+    ( void )centro;
+    ( void )lado;
+    ( void )dl;
+    return false;
+#endif
+}
+
+bool sprite_de_peca( const std::string &id, const std::string &variante, const ImVec2 &centro, float lado,
+                     ImDrawList *dl )
+{
+#if defined(TILES)
+    if( !use_tiles || !tilecontext ) {
+        return false;
+    }
+    return desenhar_textura( tilecontext->sprite_de_item( "vp_" + id, variante, TILE_CATEGORY::VEHICLE_PART ),
+                             centro, lado, dl );
+#else
+    ( void )id;
+    ( void )variante;
     ( void )centro;
     ( void )lado;
     ( void )dl;
