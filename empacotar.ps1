@@ -44,8 +44,11 @@ New-Item -ItemType Directory -Path $pasta | Out-Null
 
 # 3. Só o que o jogo precisa para rodar.
 Copy-Item $exe $pasta
-# data: tudo, menos pacotes de som de terceiros (Otopack).
-robocopy (Join-Path $Origem "data") (Join-Path $pasta "data") /E /XD "Otopack*" "otopack*" /NFL /NDL /NJH /NJS /NP | Out-Null
+# data: tudo, menos pacotes de som de terceiros (Otopack) e o data\cache
+# (o cache guarda as datas dos arquivos DESTE computador; levado no zip, faz o jogo
+# de quem baixar acusar "Stale game data detected").
+robocopy (Join-Path $Origem "data") (Join-Path $pasta "data") /E /XD "Otopack*" "otopack*" (Join-Path $Origem "data\cache") /NFL /NDL /NJH /NJS /NP | Out-Null
+if (Test-Path (Join-Path $pasta "data\cache")) { Remove-Item (Join-Path $pasta "data\cache") -Recurse -Force }
 # gfx: tilesets (inclui o UltiCa).
 robocopy (Join-Path $Origem "gfx") (Join-Path $pasta "gfx") /E /NFL /NDL /NJH /NJS /NP | Out-Null
 # lang\mo: traduções compiladas (português e as outras).
@@ -86,6 +89,7 @@ if (Test-Path $zip) { Remove-Item $zip -Force }
 foreach ($p in $proibidos) {
     if (Test-Path (Join-Path $pasta $p)) { Remove-Item (Join-Path $pasta $p) -Recurse -Force }
 }
+if (Test-Path (Join-Path $pasta "data\cache")) { Remove-Item (Join-Path $pasta "data\cache") -Recurse -Force }
 Write-Host "Compactando (pode levar alguns minutos; não abra o jogo desta pasta enquanto isso)..."
 Compress-Archive -Path $pasta -DestinationPath $zip -CompressionLevel Optimal
 # Confere o que entrou no zip.
@@ -93,7 +97,8 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $arq = [System.IO.Compression.ZipFile]::OpenRead($zip)
 $ruins = $arq.Entries | Where-Object {
     $partes = $_.FullName -split "[\\/]"
-    $partes.Count -gt 1 -and $proibidos -contains $partes[1]
+    ( $partes.Count -gt 1 -and $proibidos -contains $partes[1] ) -or
+    ( $partes.Count -gt 2 -and $partes[1] -eq "data" -and $partes[2] -eq "cache" )
 }
 $arq.Dispose()
 if ($ruins) {
