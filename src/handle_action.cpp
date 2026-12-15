@@ -3262,6 +3262,21 @@ bool game::handle_action()
                 return false;
             }
         }
+        // Painel "Dirigindo": o botão abre os controles do veículo; o resto do painel
+        // só engole o clique (para não andar ao clicar nele).
+        {
+            const ImVec2 m = ImGui::GetIO().MousePos;
+            int no_painel = avisos_ui::clique_dirigindo( ctxt.get_raw_input().mouse_pos );
+            if( no_painel == 0 ) {
+                no_painel = avisos_ui::clique_dirigindo( point( static_cast<int>( m.x ), static_cast<int>( m.y ) ) );
+            }
+            if( no_painel == 1 ) {
+                return false;
+            }
+            if( no_painel == 2 ) {
+                action = "control_vehicle";
+            }
+        }
         // Botão do olho (abaixo do zoom): liga/desliga o cartão do mouse.
         {
             const ImVec2 m = ImGui::GetIO().MousePos;

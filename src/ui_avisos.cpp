@@ -3,7 +3,9 @@
 #include <imgui/imgui.h>
 #include <imgui/imgui_internal.h>
 #include <algorithm>
+#include <cfloat>
 #include <chrono>
+#include <cstdio>
 #include <cmath>
 #include <fstream>
 #include <map>
@@ -16,6 +18,7 @@
 #include "calendar.h"
 #include "coordinates.h"
 #include "creature_tracker.h"
+#include "display.h"
 #include "iexamine.h"
 #include "item.h"
 #include "itype.h"
@@ -26,7 +29,9 @@
 #include "npc.h"
 #include "map_iterator.h"
 #include "vpart_position.h"
+#include "units_utility.h"
 #include "vehicle.h"
+#include "tileray.h"
 #include "trap.h"
 #include "mtype.h"
 #include "monster.h"
@@ -97,6 +102,9 @@ struct estado_avisos {
     ImVec2 quadro_min, quadro_max, recolher_min, recolher_max;
     // Cartão "o que tem nesta casa" perto do mouse (substitui a caixa ASCII "Visão com mouse").
     std::optional<tripoint_abs_ms> casa_mouse;
+    // Painel "Dirigindo".
+    bool dirigindo_desenhado = false;
+    ImVec2 dirigindo_min, dirigindo_max, controles_min, controles_max;
     ImVec2 botao_olho_min, botao_olho_max;
     std::string alerta;                      // aviso de perigo na tela (vazio = nenhum)
     relogio::time_point inicio_alerta;
@@ -734,6 +742,177 @@ void desenhar_ao_redor( ImDrawList *dl, const ImVec2 &tela )
     e.quadro_desenhado = true;
 }
 
+// ---------- Painel "Dirigindo" ----------
+
+// Velocímetro, alvo do piloto automático, rumo, motor, combustível e bateria.
+// Aparece só enquanto você dirige, no canto de baixo à direita do mapa.
+void desenhar_dirigindo( ImDrawList *dl, const ImVec2 &tela )
+{
+    estado_avisos &e = estado();
+    e.dirigindo_desenhado = false;
+    avatar &u = get_avatar();
+    vehicle *veh = display::vehicle_driven( u );
+    if( veh == nullptr ) {
+        return;
+    }
+    map &here = get_map();
+    const auto conv = []( int v ) {
+        return static_cast<int>( std::lround( convert_velocity( v, VU_VEHICLE ) ) );
+    };
+    const int vel = conv( veh->velocity );
+    const int alvo = conv( veh->cruise_velocity );
+    const int segura = std::max( 1, conv( veh->safe_velocity( here ) ) );
+    const int maxima = std::max( segura, conv( veh->max_velocity( here ) ) );
+    const std::string unidade = velocity_units( VU_VEHICLE );
+    const float esforco = veh->strain( here );
+    const ImVec4 cor_vel = esforco <= 0.0f ? ui_estilo::aco.texto_claro : esforco <= 0.2f ?
+                           ImVec4( 0.95f, 0.85f, 0.35f, 1.0f ) : esforco <= 0.4f ? ImVec4( 0.98f, 0.55f, 0.30f, 1.0f ) :
+                           ImVec4( 0.95f, 0.30f, 0.28f, 1.0f );
+
+    // Posição: canto de baixo à direita do mapa (acima da barra se encostar nela).
+    float x_ini = 0.0f;
+    float x_fim = tela.x;
+    atalhos_ui::faixa_do_mapa( x_ini, x_fim );
+    ImVec2 barra_min;
+    ImVec2 barra_max;
+    atalhos_ui::area_da_barra( barra_min, barra_max );
+    const float largura = 430.0f;
+    const float altura = 118.0f;
+    const float x0 = std::max( x_ini + 12.0f, x_fim - 12.0f - largura );
+    const bool bate = x0 < barra_max.x + 8.0f && x0 + largura > barra_min.x - 8.0f;
+    const float base = bate ? barra_min.y - 8.0f : tela.y - 12.0f;
+    const ImVec2 a( x0, base - altura );
+    const ImVec2 b( a.x + largura, base );
+    const bool sobre = mouse_em( a, b );
+    const float alfa = sobre ? 1.0f : 0.86f;
+    dl->AddRectFilled( a, b, ImGui::GetColorU32( com_alfa( ImVec4( ui_estilo::cor_cartao.x, ui_estilo::cor_cartao.y,
+                       ui_estilo::cor_cartao.z, 0.95f ), alfa ) ), 12.0f );
+    dl->AddRect( a, b, ImGui::GetColorU32( com_alfa( ui_estilo::aco.destaque_claro, alfa * 0.8f ) ), 12.0f );
+    const float alt_txt = ImGui::GetTextLineHeight();
+
+    // Velocímetro: meio círculo; trecho seguro em azul, acima disso em laranja.
+    const ImVec2 c( a.x + 70.0f, a.y + 66.0f );
+    const float r = 50.0f;
+    const float ini = IM_PI;          // esquerda
+    const float fim = 2.0f * IM_PI;   // direita (passando por cima)
+    const auto ang = [&]( float frac ) {
+        return ini + ( fim - ini ) * std::clamp( frac, 0.0f, 1.0f );
+    };
+    const float f_segura = static_cast<float>( segura ) / static_cast<float>( maxima );
+    dl->PathArcTo( c, r, ini, fim, 40 );
+    dl->PathStroke( ImGui::GetColorU32( ui_estilo::cor_cartao_claro ), 0, 8.0f );
+    dl->PathArcTo( c, r, ini, ang( f_segura ), 40 );
+    dl->PathStroke( ImGui::GetColorU32( com_alfa( ui_estilo::aco.destaque, alfa ) ), 0, 8.0f );
+    dl->PathArcTo( c, r, ang( f_segura ), fim, 20 );
+    dl->PathStroke( ImGui::GetColorU32( com_alfa( ImVec4( 0.60f, 0.30f, 0.20f, 1.0f ), alfa ) ), 0, 8.0f );
+    // Marca do alvo (piloto automático).
+    {
+        const float t = ang( static_cast<float>( std::abs( alvo ) ) / static_cast<float>( maxima ) );
+        const ImVec2 p1( c.x + std::cos( t ) * ( r - 9.0f ), c.y + std::sin( t ) * ( r - 9.0f ) );
+        const ImVec2 p2( c.x + std::cos( t ) * ( r + 7.0f ), c.y + std::sin( t ) * ( r + 7.0f ) );
+        dl->AddLine( p1, p2, ImGui::GetColorU32( ImVec4( 0.45f, 0.80f, 0.42f, alfa ) ), 3.0f );
+    }
+    // Ponteiro.
+    {
+        const float t = ang( static_cast<float>( std::abs( vel ) ) / static_cast<float>( maxima ) );
+        const ImVec2 p( c.x + std::cos( t ) * ( r - 4.0f ), c.y + std::sin( t ) * ( r - 4.0f ) );
+        dl->AddLine( c, p, ImGui::GetColorU32( com_alfa( cor_vel, alfa ) ), 2.5f );
+        dl->AddCircleFilled( c, 4.0f, ImGui::GetColorU32( com_alfa( cor_vel, alfa ) ), 12 );
+    }
+    // Número grande da velocidade, embaixo do centro.
+    {
+        const std::string n = std::to_string( std::abs( vel ) );
+        ImFont *fonte = ImGui::GetFont();
+        const float tam = ImGui::GetFontSize() * 1.7f;
+        const ImVec2 t = fonte->CalcTextSizeA( tam, FLT_MAX, 0.0f, n.c_str() );
+        dl->AddText( fonte, tam, ImVec2( c.x - t.x * 0.5f, c.y + 4.0f ), ImGui::GetColorU32( com_alfa( cor_vel, alfa ) ),
+                     n.c_str() );
+        const std::string u2 = vel < 0 ? unidade + " · ré" : unidade;
+        const ImVec2 tu = ImGui::CalcTextSize( u2.c_str() );
+        dl->AddText( ImVec2( c.x - tu.x * 0.5f, c.y + 4.0f + t.y ), ImGui::GetColorU32( com_alfa( ui_estilo::cor_suave,
+                     alfa ) ), u2.c_str() );
+    }
+
+    // Coluna do meio: alvo, rumo e motor.
+    float x = a.x + 140.0f;
+    float y = a.y + 12.0f;
+    const auto linha = [&]( const char *rot, const std::string & val, const ImVec4 & cor ) {
+        dl->AddText( ImVec2( x, y ), ImGui::GetColorU32( com_alfa( ui_estilo::cor_suave, alfa ) ), rot );
+        dl->AddText( ImVec2( x + 58.0f, y ), ImGui::GetColorU32( com_alfa( cor, alfa ) ), val.c_str() );
+        y += alt_txt + 6.0f;
+    };
+    linha( "Alvo", string_format( "%d %s", alvo, unidade ), ImVec4( 0.45f, 0.80f, 0.42f, 1.0f ) );
+    linha( "Segura", string_format( "até %d %s", segura, unidade ), ui_estilo::cor_texto );
+    // Rumo: seta girada + graus.
+    {
+        dl->AddText( ImVec2( x, y ), ImGui::GetColorU32( com_alfa( ui_estilo::cor_suave, alfa ) ), "Rumo" );
+        const float t = static_cast<float>( units::to_radians( veh->face.dir() ) );
+        const ImVec2 cc( x + 66.0f, y + alt_txt * 0.5f );
+        const ImVec2 d( std::cos( t ), std::sin( t ) );
+        const ImVec2 n( -d.y, d.x );
+        const ImU32 cor = ImGui::GetColorU32( com_alfa( ui_estilo::aco.texto_claro, alfa ) );
+        dl->AddTriangleFilled( ImVec2( cc.x + d.x * 7.0f, cc.y + d.y * 7.0f ),
+                               ImVec2( cc.x - d.x * 5.0f + n.x * 5.0f, cc.y - d.y * 5.0f + n.y * 5.0f ),
+                               ImVec2( cc.x - d.x * 5.0f - n.x * 5.0f, cc.y - d.y * 5.0f - n.y * 5.0f ), cor );
+        dl->AddText( ImVec2( x + 80.0f, y ), ImGui::GetColorU32( com_alfa( ui_estilo::cor_texto, alfa ) ),
+                     veh->face.to_string_azimuth_from_north().c_str() );
+        y += alt_txt + 6.0f;
+    }
+    linha( "Motor", veh->engine_on ? std::string( "ligado" ) : std::string( "desligado" ),
+           veh->engine_on ? ImVec4( 0.45f, 0.80f, 0.42f, 1.0f ) : ui_estilo::cor_falta );
+
+    // Coluna da direita: combustível e bateria em barras.
+    x = a.x + 285.0f;
+    y = a.y + 12.0f;
+    const float larg_barra = b.x - 14.0f - x;
+    const auto barra = [&]( const char *rot, int pct, bool tem ) {
+        dl->AddText( ImVec2( x, y ), ImGui::GetColorU32( com_alfa( ui_estilo::cor_suave, alfa ) ), rot );
+        const std::string v = tem ? string_format( "%d%%", pct ) : std::string( "—" );
+        const ImVec2 tv = ImGui::CalcTextSize( v.c_str() );
+        const ImVec4 cor = !tem ? ui_estilo::cor_suave : pct < 10 ? ImVec4( 0.95f, 0.30f, 0.28f, 1.0f ) : pct < 25 ?
+                           ui_estilo::cor_falta : ui_estilo::aco.destaque_claro;
+        dl->AddText( ImVec2( b.x - 14.0f - tv.x, y ), ImGui::GetColorU32( com_alfa( cor, alfa ) ), v.c_str() );
+        y += alt_txt + 3.0f;
+        const ImVec2 ba( x, y );
+        const ImVec2 bb( x + larg_barra, y + 6.0f );
+        dl->AddRectFilled( ba, bb, ImGui::GetColorU32( ui_estilo::cor_cartao_claro ), 3.0f );
+        if( tem && pct > 0 ) {
+            dl->AddRectFilled( ba, ImVec2( x + larg_barra * std::min( 100, pct ) / 100.0f, bb.y ),
+                               ImGui::GetColorU32( com_alfa( cor, alfa ) ), 3.0f );
+        }
+        y += 14.0f;
+    };
+    {
+        const std::pair<std::string, nc_color> comb = display::vehicle_fuel_percent_text_color( u );
+        int pct = 0;
+        const bool tem = !comb.first.empty() && std::sscanf( comb.first.c_str(), "%d", &pct ) == 1;
+        barra( "Combustível", pct, tem );
+        const std::pair<int, int> bat = veh->battery_power_level();
+        const bool tem_bat = bat.second > 0;
+        barra( "Bateria", tem_bat ? static_cast<int>( 100LL * bat.first / bat.second ) : 0, tem_bat );
+    }
+    // Botão "Controles".
+    {
+        const char *texto = "Controles  ^";
+        const ImVec2 t = ImGui::CalcTextSize( texto );
+        e.controles_min = ImVec2( x, b.y - t.y - 16.0f );
+        e.controles_max = ImVec2( b.x - 14.0f, b.y - 8.0f );
+        const bool em_cima = mouse_em( e.controles_min, e.controles_max );
+        dl->AddRectFilled( e.controles_min, e.controles_max, ImGui::GetColorU32( em_cima ? ui_estilo::aco.destaque_hover :
+                           com_alfa( ui_estilo::aco.destaque, alfa ) ), ( e.controles_max.y - e.controles_min.y ) * 0.5f );
+        dl->AddText( ImVec2( ( e.controles_min.x + e.controles_max.x - t.x ) * 0.5f, e.controles_min.y + 4.0f ),
+                     ImGui::GetColorU32( ImVec4( 1.0f, 1.0f, 1.0f, alfa ) ), texto );
+    }
+    // Dica das teclas, embaixo do velocímetro.
+    if( sobre ) {
+        const char *dica = "8 acelera · 2 freia · 4/6 vira";
+        dl->AddText( ImVec2( a.x + 12.0f, b.y - alt_txt - 4.0f ), ImGui::GetColorU32( ui_estilo::cor_suave ), dica );
+    }
+    e.dirigindo_min = a;
+    e.dirigindo_max = b;
+    e.dirigindo_desenhado = true;
+}
+
 // ---------- Cartão do mouse ----------
 
 bool &visao_ligada_ref()
@@ -759,7 +938,8 @@ void desenhar_visao_mouse( ImDrawList *dl, const ImVec2 &tela )
     }
     const ImVec2 mouse = ImGui::GetIO().MousePos;
     // Não aparece com o mouse em cima do quadro "Ao redor", da barra ou dos botões.
-    if( e.quadro_desenhado && mouse_em( e.quadro_min, e.quadro_max ) ) {
+    if( ( e.quadro_desenhado && mouse_em( e.quadro_min, e.quadro_max ) ) ||
+        ( e.dirigindo_desenhado && mouse_em( e.dirigindo_min, e.dirigindo_max ) ) ) {
         return;
     }
     {
@@ -1027,6 +1207,7 @@ void avisos_ui::desenhar()
     desenhar_aviso( dl, tela );
     desenhar_alerta( dl, tela );
     desenhar_botoes( dl );
+    desenhar_dirigindo( dl, tela );
     desenhar_visao_mouse( dl, tela );
 #endif
 }
@@ -1125,8 +1306,9 @@ bool avisos_ui::mouse_sobre_quadro()
     // Também vale um quadro depois de sair, para ele voltar a ficar transparente.
     static bool antes = false;
     const estado_avisos &e = estado();
-    const bool agora = e.quadro_desenhado && ImGui::GetCurrentContext() != nullptr &&
-                       mouse_em( e.quadro_min, e.quadro_max );
+    const bool agora = ImGui::GetCurrentContext() != nullptr &&
+                       ( ( e.quadro_desenhado && mouse_em( e.quadro_min, e.quadro_max ) ) ||
+                         ( e.dirigindo_desenhado && mouse_em( e.dirigindo_min, e.dirigindo_max ) ) );
     const bool r = agora || antes;
     antes = agora;
     return r;
@@ -1161,4 +1343,13 @@ bool avisos_ui::clique_olho( const point &clique )
     std::ofstream f( PATH_INFO::config_dir() + "nova_visao_mouse.txt" );
     f << ( ligada ? "1" : "0" ) << '\n';
     return true;
+}
+
+int avisos_ui::clique_dirigindo( const point &clique )
+{
+    const estado_avisos &e = estado();
+    if( !e.dirigindo_desenhado || !dentro( clique, e.dirigindo_min, e.dirigindo_max ) ) {
+        return 0;
+    }
+    return dentro( clique, e.controles_min, e.controles_max ) ? 2 : 1;
 }

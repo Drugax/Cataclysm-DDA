@@ -15,6 +15,8 @@
  * - "Avisos +": ao chegar numa casa, mostra o que dá para fazer nela e em volta
  *   ("+ Abrir · porta (norte)"), duas ações por vez, com "1 de 3" quando há mais.
  *   Saiu da casa, os avisos dela somem.
+ * - Painel "Dirigindo" (só ao dirigir): velocímetro, alvo, rumo, motor,
+ *   combustível, bateria e o botão "Controles".
  * - Botões de zoom (+ e −) no canto do mapa.
  * - Quadro "Ao redor", no canto de baixo à esquerda do mapa (acima da barra de
  *   atalhos se encostar nela): o que está no chão embaixo e em volta do
@@ -48,6 +50,8 @@ void definir_casa_mouse( const std::optional<tripoint_bub_ms> &p );
 bool visao_mouse_ligada();
 // Clique no botão do olho (abaixo do zoom): liga/desliga o cartão. true se foi nele.
 bool clique_olho( const point &clique );
+// Clique no painel "Dirigindo": 0 = fora; 1 = no painel; 2 = no botão "Controles".
+int clique_dirigindo( const point &clique );
 // Aviso de perigo, em vermelho, no alto do mapa, por alguns segundos
 // (substitui a trava do modo seguro e a pergunta "parar de fabricar?").
 void alerta_inimigo( const std::string &texto );
