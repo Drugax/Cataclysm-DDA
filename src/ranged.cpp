@@ -1,5 +1,7 @@
 #include "ranged.h"
 
+#include <imgui/imgui.h>
+
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -82,6 +84,10 @@
 #include "ui_manager.h"
 #include "uilist.h"
 #include "units.h"
+#include "ui_dialogos.h"
+#include "ui_estilo.h"
+#include "ui_atalhos.h"
+#include "cata_imgui.h"
 #include "units_utility.h"
 #include "value_ptr.h"
 #include "vehicle.h"
@@ -2670,6 +2676,69 @@ double Character::gun_value( const item &weap, int ammo ) const
     return std::max( 0.0, gun_value );
 }
 
+// ===========================================================================
+// Nova interface: painel da mira (atirar, arremessar, magia…) em ImGui.
+// As contas continuam as do jogo: o texto é escrito numa janela invisível e
+// lido com as cores; em volta, título, estado e botões para cada ação.
+// ===========================================================================
+#if defined(TILES)
+namespace
+{
+class janela_mira : public cataimgui::window
+{
+    public:
+        explicit janela_mira( const ui_estilo::tema &t ) : cataimgui::window( "##mira",
+                    ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize |
+                    ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoNavInputs | ImGuiWindowFlags_NoNavFocus |
+                    ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing ), tema( t ) {}
+        const ui_estilo::tema &tema;
+        std::function<void()> corpo;
+        ImVec2 canto_min = ImVec2( -1.0f, -1.0f );
+        ImVec2 canto_max = ImVec2( -1.0f, -1.0f );
+        bool mouse_sobre() const {
+            if( ImGui::GetCurrentContext() == nullptr ) {
+                return false;
+            }
+            const ImVec2 m = ImGui::GetIO().MousePos;
+            return m.x >= canto_min.x && m.x < canto_max.x && m.y >= canto_min.y && m.y < canto_max.y;
+        }
+        void draw() override {
+            const ui_estilo::escopo estilo( tema );
+            cataimgui::window::draw();
+        }
+    protected:
+        cataimgui::bounds get_bounds() override {
+            // No lugar da coluna lateral (fora do mapa: um clique aqui não mira).
+            const ImVec2 tela = ImGui::GetMainViewport()->Size;
+            float x_ini = 0.0f;
+            float x_fim = tela.x;
+            atalhos_ui::faixa_do_mapa( x_ini, x_fim );
+            float x = 0.0f;
+            float w = 0.0f;
+            if( x_fim < tela.x - 10.0f ) {
+                x = x_fim;
+                w = tela.x - x_fim;
+            } else {
+                x = 0.0f;
+                w = x_ini;
+            }
+            if( w < 360.0f ) {
+                w = std::min( 360.0f, tela.x );
+                x = x_fim < tela.x - 10.0f ? tela.x - w : 0.0f;
+            }
+            return { x, 0.0f, w, std::floor( tela.y * 0.6f ) };
+        }
+        void draw_controls() override {
+            canto_min = ImGui::GetWindowPos();
+            canto_max = ImVec2( canto_min.x + ImGui::GetWindowSize().x, canto_min.y + ImGui::GetWindowSize().y );
+            if( corpo ) {
+                corpo();
+            }
+        }
+};
+} // namespace
+#endif
+
 target_handler::trajectory target_ui::run()
 {
     if( mode == TargetMode::Spell && !no_mana && !casting->can_cast( *you ) ) {
@@ -2701,16 +2770,143 @@ target_handler::trajectory target_ui::run()
     } );
     g->add_draw_callback( target_ui_cb );
 
+    // Nova interface: a caixa ASCII não aparece; o painel ImGui mostra o mesmo conteúdo.
+    const bool novo = ui_dialogos::ativo();
     ui_adaptor ui;
     ui.on_screen_resize( [&]( ui_adaptor & ui ) {
         init_window_and_input();
-        ui.position_from_window( w_target );
+        if( novo ) {
+            ui.position( point::zero, point::zero );
+        } else {
+            ui.position_from_window( w_target );
+        }
     } );
     ui.mark_resize();
 
     ui.on_redraw( [&]( const ui_adaptor & ) {
-        draw_ui_window();
+        if( !novo ) {
+            draw_ui_window();
+        }
     } );
+
+#if defined(TILES)
+    std::string pedido_mira;   // ação pedida por um botão do painel
+    std::unique_ptr<janela_mira> jan;
+    if( novo ) {
+        const ui_estilo::tema &tema = mode == TargetMode::Throw || mode == TargetMode::ThrowBlind ?
+                                      ui_estilo::coral : mode == TargetMode::Spell ? ui_estilo::anil :
+                                      mode == TargetMode::Turrets || mode == TargetMode::TurretManual ? ui_estilo::aco :
+                                      ui_estilo::laranja;
+        jan = std::make_unique<janela_mira>( tema );
+        jan->corpo = [&, this]() {
+            const ui_estilo::tema &t = jan->tema;
+            // Título.
+            ImGui::PushStyleColor( ImGuiCol_Text, t.texto_claro );
+            ImGui::SetWindowFontScale( 1.2f );
+            ImGui::PushTextWrapPos( 0.0f );
+            ImGui::TextUnformatted( remove_color_tags( uitext_title() ).c_str() );
+            ImGui::PopTextWrapPos();
+            ImGui::SetWindowFontScale( 1.0f );
+            ImGui::PopStyleColor();
+            // Estado.
+            if( status == Status::OutOfRange && mode != TargetMode::Turrets ) {
+                ui_estilo::pilula( "fora do alcance", ui_estilo::cor_falta_fundo, ui_estilo::cor_falta );
+            } else if( status == Status::OutOfAmmo ) {
+                ui_estilo::pilula( "sem munição", ui_estilo::cor_falta_fundo, ui_estilo::cor_falta );
+            } else if( status == Status::BadTarget ) {
+                ui_estilo::pilula( "alvo inválido", ui_estilo::cor_falta_fundo, ui_estilo::cor_falta );
+            } else {
+                ui_estilo::pilula( "pronto", t.fundo_suave, t.texto_claro );
+            }
+            // O conteúdo de sempre (alcance, arma, recuo, alvo, chances), lido da janela invisível.
+            werase( w_target );
+            int text_y = 0;
+            panel_cursor_info( text_y );
+            if( mode == TargetMode::Fire || mode == TargetMode::TurretManual ) {
+                panel_gun_info( text_y );
+                panel_recoil( text_y );
+            } else if( mode == TargetMode::Spell ) {
+                panel_spell_info( text_y );
+            }
+            panel_target_info( text_y, false );
+            text_y++;
+            if( mode == TargetMode::Turrets ) {
+                panel_turret_list( text_y );
+            } else if( status == Status::Good ) {
+                if( mode == TargetMode::Fire ) {
+                    item_location load_loc = activity->reload_loc;
+                    text_y = print_aim( *this, *you, w_target, text_y, ctxt, *relevant->gun_current_mode(), dst,
+                                        load_loc );
+                } else if( mode == TargetMode::Throw || mode == TargetMode::ThrowBlind ) {
+                    draw_throw_aim( *this, *you, w_target, text_y, ctxt, *relevant, dst, mode == TargetMode::ThrowBlind );
+                }
+            }
+            const float alt_botoes = ImGui::GetTextLineHeightWithSpacing() * 6.5f;
+            ImGui::BeginChild( "##info", ImVec2( 0.0f, std::max( 80.0f, ImGui::GetContentRegionAvail().y - alt_botoes ) ),
+                               true );
+            ImGui::PushTextWrapPos( 0.0f );
+            ui_dialogos::texto_de_janela( w_target, std::min( text_y + 1, getmaxy( w_target ) ) );
+            ImGui::PopTextWrapPos();
+            ImGui::EndChild();
+
+            // Botões.
+            const auto tecla = [this]( const std::string & a ) {
+                const std::vector<input_event> keys = ctxt.keys_bound_to( a, 1 );
+                return keys.empty() ? std::string() : keys.front().short_description();
+            };
+            bool primeiro_na_linha = true;
+            const auto botao = [&]( const std::string & rotulo, const std::string & acao, bool pode, bool principal ) {
+                const std::string k = tecla( acao );
+                const std::string texto = k.empty() ? rotulo : rotulo + "  " + k;
+                const float larg = ImGui::CalcTextSize( texto.c_str() ).x + 28.0f;
+                if( !primeiro_na_linha ) {
+                    if( ImGui::GetItemRectMax().x + larg + 6.0f < ImGui::GetWindowPos().x + ImGui::GetContentRegionMax().x ) {
+                        ImGui::SameLine( 0.0f, 6.0f );
+                    }
+                }
+                primeiro_na_linha = false;
+                if( !pode ) {
+                    ImGui::PushStyleVar( ImGuiStyleVar_Alpha, 0.45f );
+                }
+                ImGui::PushID( acao.c_str() );
+                const bool clicou = principal ? ui_estilo::botao_principal( texto.c_str(), t, ImVec2( larg, 0.0f ) ) :
+                                    ui_estilo::botao_secundario( texto.c_str(), ImVec2( larg, 0.0f ) );
+                ImGui::PopID();
+                if( !pode ) {
+                    ImGui::PopStyleVar();
+                }
+                if( clicou && pode ) {
+                    pedido_mira = acao;
+                }
+            };
+            const bool bom = status == Status::Good;
+            const char *verbo = mode == TargetMode::Throw || mode == TargetMode::ThrowBlind ? "Arremessar" :
+                                mode == TargetMode::Spell ? "Lançar" : mode == TargetMode::Reach ? "Atacar" :
+                                mode == TargetMode::SelectOnly ? "Escolher" : "Disparar";
+            botao( verbo, "FIRE", bom, true );
+            if( mode == TargetMode::Fire ) {
+                for( const aim_type &e : aim_types ) {
+                    if( e.has_threshold ) {
+                        botao( e.name, e.action, bom, false );
+                    }
+                }
+                botao( "Mirar", "AIM", bom, false );
+                botao( "Parar de mirar", "STOPAIM", bom, false );
+            }
+            if( mode == TargetMode::Fire || mode == TargetMode::TurretManual ) {
+                botao( "Modo de tiro", "SWITCH_MODE", true, false );
+                botao( "Munição", "SWITCH_AMMO", true, false );
+            }
+            primeiro_na_linha = true;
+            botao( "Alvo anterior", "PREV_TARGET", true, false );
+            botao( "Próximo alvo", "NEXT_TARGET", true, false );
+            botao( "Cancelar", "QUIT", true, false );
+            ImGui::PushTextWrapPos( 0.0f );
+            ui_estilo::suave( "Setas ou teclado numérico movem a mira · clique no mapa mira · roda do mouse troca de alvo" );
+            ImGui::PopTextWrapPos();
+        };
+    }
+#endif
 
     // Handle multi-turn aiming
     std::string action;
@@ -2803,9 +2999,19 @@ target_handler::trajectory target_ui::run()
         }
         skip_redraw = false;
 
+#if defined(TILES)
+        // Nova interface: botão do painel.
+        if( action.empty() && !pedido_mira.empty() ) {
+            action = pedido_mira;
+            pedido_mira.clear();
+        }
+#endif
         // Wait for user input (or use value retrieved from activity)
         if( action.empty() ) {
             int timeout = get_option<int>( "EDGE_SCROLL" );
+            if( novo && ( timeout < 0 || timeout > 50 ) ) {
+                timeout = 50;   // para os botões do painel responderem ao clique
+            }
             action = ctxt.handle_input( timeout );
         }
 
@@ -2816,6 +3022,12 @@ target_handler::trajectory target_ui::run()
 
         // Handle received input
         if( handle_cursor_movement( action, skip_redraw ) ) {
+#if defined(TILES)
+            // Mouse em cima do painel: redesenha para os botões acenderem e responderem.
+            if( jan && jan->mouse_sobre() ) {
+                skip_redraw = false;
+            }
+#endif
             continue;
         } else if( action == "TOGGLE_UNLOAD_RAS_WEAPON" ) {
             unload_RAS_weapon = !unload_RAS_weapon;

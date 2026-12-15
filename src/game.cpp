@@ -208,6 +208,7 @@
 #include "ui_extended_description.h"
 #include "ui_atalhos.h"
 #include "ui_avisos.h"
+#include "ui_escolha.h"
 #include "ui_coleta.h"
 #include "ui_largar.h"
 #include "ui_coluna.h"
@@ -10069,7 +10070,9 @@ void game::insert_item( drop_locations &targets )
 
 void game::insert_item()
 {
-    item_location item_loc = inv_map_splice( [&]( const item_location & it ) {
+    // Nova interface: a tela genérica de escolher item.
+    item_location item_loc = ui_dialogos::ativo() ? escolha_ui::recipiente_para_guardar() :
+    inv_map_splice( [&]( const item_location & it ) {
         return it->is_container() && !it->is_corpse() && rate_action_insert( u, it ) == hint_rating::good;
     }, _( "Insert item" ), 1, _( "You have no container to insert items." ) );
 

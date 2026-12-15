@@ -1,4 +1,6 @@
 #include "game_inventory.h"
+#include "ui_escolha.h"
+#include "ui_dialogos.h"
 
 #include <imgui/imgui.h>
 #include <algorithm>
@@ -2007,6 +2009,10 @@ item_location game_menus::inv::wield()
 
 drop_locations game_menus::inv::holster( const item_location &holster )
 {
+    // Nova interface: a tela genérica de escolher itens.
+    if( ui_dialogos::ativo() ) {
+        return escolha_ui::o_que_guardar( holster );
+    }
     avatar &you = get_avatar();
     const std::string holster_name = holster->tname( 1, false );
     const use_function *use = holster->type->get_use( "holster" );

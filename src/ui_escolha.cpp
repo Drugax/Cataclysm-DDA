@@ -1,0 +1,711 @@
+#include "ui_escolha.h"
+
+#include <imgui/imgui.h>
+#include <algorithm>
+#include <string>
+#include <vector>
+
+#include "avatar.h"
+#include "cata_imgui.h"
+#include "cata_utility.h"
+#include "character.h"
+#include "damage.h"
+#include "flag.h"
+#include "inventory_ui.h"
+#include "line.h"
+#include "input.h"
+#include "item.h"
+#include "itype.h"
+#include "map.h"
+#include "map_selector.h"
+#include "output.h"
+#include "string_formatter.h"
+#include "ui_dialogos.h"
+#include "ui_estilo.h"
+#include "units.h"
+#include "units_utility.h"
+#include "vehicle.h"
+#include "vehicle_selector.h"
+#include "vpart_position.h"
+
+namespace
+{
+
+// Itens iguais no mesmo lugar viram uma linha ("3 pedras").
+struct entrada {
+    std::vector<item_location> locais;
+    std::string nome;
+    std::string lugar;
+    std::string tipo;
+    std::string variante;
+    std::string negado;
+    std::string resumo;
+    bool por_cargas = false;
+    int maximo = 1;
+    int quantidade = 1;
+    bool marcado = false;
+};
+
+std::string direcao( const point_rel_ms &d )
+{
+    if( d.y() < 0 ) {
+        return d.x() < 0 ? "noroeste" : d.x() > 0 ? "nordeste" : "norte";
+    }
+    if( d.y() > 0 ) {
+        return d.x() < 0 ? "sudoeste" : d.x() > 0 ? "sudeste" : "sul";
+    }
+    return d.x() < 0 ? "oeste" : d.x() > 0 ? "leste" : "aqui";
+}
+
+void agrupar( const escolha_ui::config &c, const std::vector<item_location> &itens, const std::string &lugar,
+              std::vector<entrada> &saida )
+{
+    const size_t inicio = saida.size();
+    for( const item_location &loc : itens ) {
+        if( !loc || loc->is_null() ) {
+            continue;
+        }
+        if( c.mostrar && !c.mostrar( loc ) ) {
+            continue;
+        }
+        bool juntou = false;
+        for( size_t i = inicio; i < saida.size(); ++i ) {
+            entrada &g = saida[i];
+            if( g.locais.front()->display_stacked_with( *loc ) ) {
+                g.locais.push_back( loc );
+                g.maximo += g.por_cargas ? loc->charges : 1;
+                juntou = true;
+                break;
+            }
+        }
+        if( juntou ) {
+            continue;
+        }
+        entrada g;
+        g.locais.push_back( loc );
+        g.nome = remove_color_tags( loc->tname( 1, false ) );
+        g.lugar = lugar;
+        g.tipo = loc->typeId().str();
+        g.variante = loc->has_itype_variant() ? loc->itype_variant().id : std::string();
+        g.por_cargas = loc->count_by_charges() && loc->charges > 1;
+        g.maximo = g.por_cargas ? loc->charges : 1;
+        if( c.negar ) {
+            g.negado = remove_color_tags( c.negar( loc ) );
+        }
+        if( c.resumo ) {
+            g.resumo = c.resumo( loc );
+        }
+        saida.push_back( g );
+    }
+    for( size_t i = inicio; i < saida.size(); ++i ) {
+        saida[i].quantidade = saida[i].maximo;
+    }
+}
+
+std::vector<entrada> juntar( const escolha_ui::config &c )
+{
+    std::vector<entrada> r;
+    avatar &u = get_avatar();
+    if( !c.so_perto ) {
+        std::vector<std::pair<std::string, std::vector<item_location>>> lugares;
+        const auto lugar = [&lugares]( const std::string & nome ) -> std::vector<item_location> & {
+            for( auto &l : lugares )
+            {
+                if( l.first == nome ) {
+                    return l.second;
+                }
+            }
+            lugares.emplace_back( nome, std::vector<item_location>() );
+            return lugares.back().second;
+        };
+        const item_location na_mao = u.get_wielded_item();
+        for( item_location &loc : u.all_items_loc() ) {
+            if( !loc || loc->is_null() ) {
+                continue;
+            }
+            std::string nome;
+            if( na_mao && loc.get_item() == na_mao.get_item() ) {
+                nome = "Na mão";
+            } else if( loc.has_parent() ) {
+                nome = "Dentro de: " + remove_color_tags( loc.parent_item()->tname( 1, false ) );
+            } else {
+                nome = "Vestindo";
+            }
+            lugar( nome ).push_back( loc );
+        }
+        // O que você veste vai para o fim: quase nunca é o que se quer jogar ou empunhar.
+        std::stable_partition( lugares.begin(), lugares.end(), []( const auto & l ) {
+            return l.first != "Vestindo";
+        } );
+        for( const auto &l : lugares ) {
+            agrupar( c, l.second, l.first, r );
+        }
+    }
+    if( c.perto || c.so_perto ) {
+        map &here = get_map();
+        const tripoint_bub_ms eu = u.pos_bub();
+        std::vector<tripoint_bub_ms> casas;
+        for( const tripoint_bub_ms &p : here.points_in_radius( eu, 1 ) ) {
+            casas.push_back( p );
+        }
+        std::stable_partition( casas.begin(), casas.end(), [&eu]( const tripoint_bub_ms & p ) {
+            return p == eu;
+        } );
+        for( const tripoint_bub_ms &p : casas ) {
+            if( !here.inbounds( p ) || !u.sees( here, p ) ) {
+                continue;
+            }
+            const std::string dir = direcao( ( p - eu ).xy() );
+            if( const optional_vpart_position vp = here.veh_at( p ) ) {
+                if( const std::optional<vpart_reference> carga = vp->cargo() ) {
+                    std::vector<item_location> itens;
+                    for( item &it : carga->vehicle().get_items( carga->part() ) ) {
+                        itens.emplace_back( vehicle_cursor( carga->vehicle(),
+                                                            static_cast<std::ptrdiff_t>( carga->part_index() ) ), &it );
+                    }
+                    agrupar( c, itens, remove_color_tags( carga->vehicle().name ) + " · " + dir, r );
+                }
+            }
+            std::vector<item_location> itens;
+            for( item &it : here.i_at( p ) ) {
+                itens.emplace_back( map_cursor( p ), &it );
+            }
+            const std::string onde = here.has_furn( p ) ? here.furnname( p ) : std::string( "Chão" );
+            agrupar( c, itens, onde + " · " + dir, r );
+        }
+    }
+    return r;
+}
+
+// Desenha a tela e devolve os índices escolhidos (vazio = cancelou).
+std::vector<size_t> executar( const escolha_ui::config &c, std::vector<entrada> &itens, bool varios )
+{
+    const ui_estilo::tema &tema = *c.tema;
+    ui_dialogos::janela_livre j( "##escolha", tema, 1100.0f, 0.86f );
+    size_t sel = 0;
+    // Começa no primeiro item que pode ser escolhido.
+    for( size_t i = 0; i < itens.size(); ++i ) {
+        if( itens[i].negado.empty() ) {
+            sel = i;
+            break;
+        }
+    }
+    bool rolar = true;
+    std::string pedido;
+    std::vector<size_t> visiveis;
+    std::string aviso;
+
+    const auto pode = [&]( size_t i ) {
+        return i < itens.size() && itens[i].negado.empty();
+    };
+
+    j.corpo = [&]() {
+        // Título e dica.
+        ImGui::PushStyleColor( ImGuiCol_Text, tema.texto_claro );
+        ImGui::SetWindowFontScale( 1.25f );
+        ImGui::TextUnformatted( c.titulo.c_str() );
+        ImGui::SetWindowFontScale( 1.0f );
+        ImGui::PopStyleColor();
+        if( !c.dica.empty() ) {
+            ui_estilo::suave( c.dica.c_str() );
+        }
+        j.desenhar_filtro();
+
+        // Itens visíveis com a busca.
+        const std::string filtro = j.get_filter();
+        visiveis.clear();
+        for( size_t i = 0; i < itens.size(); ++i ) {
+            if( filtro.empty() || lcmatch( itens[i].nome, filtro ) ) {
+                visiveis.push_back( i );
+            }
+        }
+        if( !visiveis.empty() && std::find( visiveis.begin(), visiveis.end(), sel ) == visiveis.end() ) {
+            sel = visiveis.front();
+        }
+
+        const float alt_rodape = ImGui::GetTextLineHeightWithSpacing() * 3.0f;
+        const float alt = std::max( 120.0f, ImGui::GetContentRegionAvail().y - alt_rodape );
+        const float larg = ImGui::GetContentRegionAvail().x;
+
+        // ---------- Lista ----------
+        ImGui::BeginChild( "##lista", ImVec2( std::floor( larg * 0.58f ), alt ), true );
+        if( visiveis.empty() ) {
+            ui_estilo::suave( itens.empty() ? c.vazio.c_str() : "Nenhum item com esse nome." );
+        }
+        const float alt_linha = std::max( ImGui::GetTextLineHeight() + 10.0f, 30.0f );
+        std::string lugar_atual;
+        for( const size_t i : visiveis ) {
+            entrada &g = itens[i];
+            if( g.lugar != lugar_atual ) {
+                lugar_atual = g.lugar;
+                ImGui::Spacing();
+                ImGui::PushStyleColor( ImGuiCol_Text, tema.destaque_claro );
+                ImGui::TextUnformatted( g.lugar.c_str() );
+                ImGui::PopStyleColor();
+            }
+            ImGui::PushID( static_cast<int>( i ) );
+            const ImVec2 c0 = ImGui::GetCursorScreenPos();
+            const float larg_linha = ImGui::GetContentRegionAvail().x;
+            if( ImGui::Selectable( "##l", i == sel, ImGuiSelectableFlags_AllowDoubleClick,
+                                   ImVec2( 0.0f, alt_linha ) ) ) {
+                sel = i;
+                if( varios && ImGui::GetIO().MousePos.x < c0.x + 26.0f ) {
+                    pedido = "marcar";
+                } else if( ImGui::IsMouseDoubleClicked( ImGuiMouseButton_Left ) ) {
+                    pedido = varios ? "marcar" : "confirmar";
+                }
+            }
+            if( rolar && i == sel ) {
+                ImGui::SetScrollHereY( 0.5f );
+            }
+            ImDrawList *dl = ImGui::GetWindowDrawList();
+            const bool fraco = !g.negado.empty();
+            float x = c0.x + 4.0f;
+            if( varios ) {
+                // Caixinha de marcar.
+                const ImVec2 a( x, c0.y + ( alt_linha - 16.0f ) * 0.5f );
+                const ImVec2 b( a.x + 16.0f, a.y + 16.0f );
+                dl->AddRect( a, b, ImGui::GetColorU32( fraco ? ui_estilo::cor_apagado : ui_estilo::cor_suave ), 4.0f );
+                if( g.marcado ) {
+                    dl->AddRectFilled( ImVec2( a.x + 3.0f, a.y + 3.0f ), ImVec2( b.x - 3.0f, b.y - 3.0f ),
+                                       ImGui::GetColorU32( tema.destaque_claro ), 2.0f );
+                }
+                x += 24.0f;
+            }
+            const float lado = alt_linha - 6.0f;
+            const ImVec2 centro( x + lado * 0.5f, c0.y + alt_linha * 0.5f );
+            if( !ui_estilo::sprite_do_tipo( g.tipo, g.variante, centro, lado, dl ) ) {
+                dl->AddRectFilled( ImVec2( centro.x - 5.0f, centro.y - 5.0f ), ImVec2( centro.x + 5.0f, centro.y + 5.0f ),
+                                   ImGui::GetColorU32( ui_estilo::cor_suave ), 3.0f );
+            }
+            if( fraco ) {
+                dl->AddRectFilled( ImVec2( centro.x - lado * 0.5f, centro.y - lado * 0.5f ),
+                                   ImVec2( centro.x + lado * 0.5f, centro.y + lado * 0.5f ),
+                                   ImGui::GetColorU32( ImVec4( ui_estilo::cor_cartao.x, ui_estilo::cor_cartao.y,
+                                                       ui_estilo::cor_cartao.z, 0.6f ) ), 4.0f );
+            }
+            x += lado + 8.0f;
+            const float y_txt = c0.y + ( alt_linha - ImGui::GetTextLineHeight() ) * 0.5f;
+            std::string nome = g.nome;
+            const int total = g.maximo;
+            if( varios && g.marcado && g.quantidade != total ) {
+                nome += string_format( "  (%d de %d)", g.quantidade, total );
+            } else if( total > 1 ) {
+                nome += string_format( "  ×%d", total );
+            }
+            const float larg_resumo = g.resumo.empty() ? 0.0f : ImGui::CalcTextSize( g.resumo.c_str() ).x + 12.0f;
+            const float limite = c0.x + larg_linha - larg_resumo - 6.0f;
+            dl->PushClipRect( ImVec2( x, c0.y ), ImVec2( limite, c0.y + alt_linha ), true );
+            dl->AddText( ImVec2( x, y_txt ), ImGui::GetColorU32( fraco ? ui_estilo::cor_suave : ui_estilo::cor_texto ),
+                         nome.c_str() );
+            dl->PopClipRect();
+            if( !g.resumo.empty() ) {
+                dl->AddText( ImVec2( c0.x + larg_linha - larg_resumo + 6.0f, y_txt ),
+                             ImGui::GetColorU32( fraco ? ui_estilo::cor_apagado : ui_estilo::cor_suave ), g.resumo.c_str() );
+            }
+            ImGui::PopID();
+        }
+        rolar = false;
+        ImGui::EndChild();
+
+        // ---------- Detalhes do item marcado ----------
+        ImGui::SameLine( 0.0f, 12.0f );
+        ImGui::BeginChild( "##det", ImVec2( 0.0f, alt ), false );
+        if( sel < itens.size() && !visiveis.empty() ) {
+            const entrada &g = itens[sel];
+            const item_location &loc = g.locais.front();
+            const ImVec2 c0 = ImGui::GetCursorScreenPos();
+            const float lado = 64.0f;
+            ImDrawList *dl = ImGui::GetWindowDrawList();
+            dl->AddRectFilled( c0, ImVec2( c0.x + lado + 8.0f, c0.y + lado + 8.0f ),
+                               ImGui::GetColorU32( ui_estilo::cor_cartao_claro ), 8.0f );
+            ui_estilo::sprite_do_tipo( g.tipo, g.variante, ImVec2( c0.x + 4.0f + lado * 0.5f, c0.y + 4.0f + lado * 0.5f ),
+                                       lado, dl );
+            ImGui::Dummy( ImVec2( lado + 8.0f, lado + 8.0f ) );
+            ImGui::SameLine( 0.0f, 12.0f );
+            ImGui::BeginGroup();
+            ImGui::PushTextWrapPos( 0.0f );
+            ImGui::PushStyleColor( ImGuiCol_Text, tema.texto_claro );
+            ImGui::TextUnformatted( g.nome.c_str() );
+            ImGui::PopStyleColor();
+            ui_estilo::suave( g.lugar.c_str() );
+            ImGui::TextUnformatted( string_format( "%s %s  ·  %s %s",
+                                                   format_volume( loc->volume() ), volume_units_abbr(),
+                                                   string_format( "%.2f", convert_weight( loc->weight() ) ), weight_units() ).c_str() );
+            ImGui::PopTextWrapPos();
+            ImGui::EndGroup();
+            if( !g.negado.empty() ) {
+                ImGui::Spacing();
+                ImGui::PushTextWrapPos( 0.0f );
+                ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_falta );
+                ImGui::TextUnformatted( g.negado.c_str() );
+                ImGui::PopStyleColor();
+                ImGui::PopTextWrapPos();
+            }
+            if( c.detalhes ) {
+                ImGui::Spacing();
+                for( const auto &l : c.detalhes( loc ) ) {
+                    ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
+                    ImGui::TextUnformatted( l.first.c_str() );
+                    ImGui::PopStyleColor();
+                    ImGui::SameLine( 150.0f );
+                    ImGui::TextUnformatted( l.second.c_str() );
+                }
+            }
+            const std::string desc = loc->type->description.translated();
+            if( !desc.empty() ) {
+                ImGui::Spacing();
+                ImGui::Separator();
+                ImGui::Spacing();
+                ImGui::PushTextWrapPos( 0.0f );
+                ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
+                ImGui::TextUnformatted( remove_color_tags( desc ).c_str() );
+                ImGui::PopStyleColor();
+                ImGui::PopTextWrapPos();
+            }
+        }
+        ImGui::EndChild();
+
+        // ---------- Rodapé ----------
+        size_t marcados = 0;
+        for( const entrada &g : itens ) {
+            marcados += g.marcado ? 1 : 0;
+        }
+        const bool pronto = varios ? marcados > 0 : pode( sel ) && !visiveis.empty();
+        std::string verbo = c.verbo + "  (Enter)";
+        if( varios && marcados > 0 ) {
+            verbo = string_format( "%s %d %s  (Enter)", c.verbo, static_cast<int>( marcados ),
+                                   marcados == 1 ? "item" : "itens" );
+        }
+        if( !pronto ) {
+            ImGui::PushStyleVar( ImGuiStyleVar_Alpha, 0.45f );
+        }
+        if( ui_estilo::botao_principal( verbo.c_str(), tema, ImVec2( 0.0f, 0.0f ) ) ) {
+            pedido = "confirmar";
+        }
+        if( !pronto ) {
+            ImGui::PopStyleVar();
+        }
+        ImGui::SameLine( 0.0f, 8.0f );
+        if( ui_estilo::botao_secundario( "Cancelar  (Esc)", ImVec2( 0.0f, 0.0f ) ) ) {
+            pedido = "cancelar";
+        }
+        if( !aviso.empty() ) {
+            ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_falta );
+            ImGui::TextUnformatted( aviso.c_str() );
+            ImGui::PopStyleColor();
+        } else {
+            ui_estilo::suave( varios ?
+                              "8/2 ou setas: andar  ·  Espaço ou 5: marcar  ·  4/6: quantidade  ·  f ou /: buscar  ·  Enter: confirmar  ·  Esc: cancelar" :
+                              "8/2 ou setas: andar  ·  Enter ou 5: escolher  ·  f ou /: buscar  ·  Esc: cancelar" );
+        }
+    };
+
+    const auto mover = [&]( int passo ) {
+        if( visiveis.empty() ) {
+            return;
+        }
+        auto it = std::find( visiveis.begin(), visiveis.end(), sel );
+        long k = it == visiveis.end() ? 0 : static_cast<long>( it - visiveis.begin() );
+        const long n = static_cast<long>( visiveis.size() );
+        k = ( ( k + passo ) % n + n ) % n;
+        sel = visiveis[static_cast<size_t>( k )];
+        rolar = true;
+    };
+    const auto marcar = [&]() {
+        if( !pode( sel ) ) {
+            aviso = sel < itens.size() ? itens[sel].negado : std::string();
+            return;
+        }
+        itens[sel].marcado = !itens[sel].marcado;
+        aviso.clear();
+    };
+    const auto confirmar = [&]() -> bool {
+        if( varios )
+        {
+            for( const entrada &g : itens ) {
+                if( g.marcado ) {
+                    return true;
+                }
+            }
+            if( pode( sel ) ) {
+                // Nada marcado: Enter usa o item da linha.
+                itens[sel].marcado = true;
+                return true;
+            }
+            aviso = "Marque algum item primeiro (Espaço ou 5).";
+            return false;
+        }
+        if( !pode( sel ) || visiveis.empty() )
+        {
+            aviso = sel < itens.size() ? itens[sel].negado : std::string();
+            return false;
+        }
+        return true;
+    };
+
+    while( true ) {
+        const int ch = j.proxima_tecla();
+        std::string a = j.pegar_acao();
+        if( !pedido.empty() ) {
+            a = pedido;
+            pedido.clear();
+        }
+        if( a == "cancelar" ) {
+            return {};
+        }
+        if( a == "marcar" ) {
+            marcar();
+            continue;
+        }
+        if( a == "confirmar" ) {
+            if( confirmar() ) {
+                break;
+            }
+            continue;
+        }
+        if( ch == 0 ) {
+            continue;
+        }
+        const int np = ui_dialogos::tecla_numpad( ch );
+        if( ch == KEY_ESCAPE ) {
+            return {};
+        } else if( ch == KEY_UP || np == '8' ) {
+            mover( -1 );
+        } else if( ch == KEY_DOWN || np == '2' ) {
+            mover( 1 );
+        } else if( ch == KEY_PPAGE ) {
+            mover( -10 );
+        } else if( ch == KEY_NPAGE ) {
+            mover( 10 );
+        } else if( varios && ( ch == ' ' || np == '5' ) ) {
+            marcar();
+        } else if( varios && ( ch == KEY_LEFT || np == '4' || ch == '-' ) && sel < itens.size() ) {
+            entrada &g = itens[sel];
+            g.quantidade = std::max( 1, g.quantidade - 1 );
+            g.marcado = g.negado.empty();
+        } else if( varios && ( ch == KEY_RIGHT || np == '6' || ch == '+' ) && sel < itens.size() ) {
+            entrada &g = itens[sel];
+            g.quantidade = std::min( g.maximo, g.quantidade + 1 );
+            g.marcado = g.negado.empty();
+        } else if( ch == '\n' || ch == '\r' || ( !varios && ( ch == ' ' || np == '5' ) ) ) {
+            if( confirmar() ) {
+                break;
+            }
+        }
+    }
+    std::vector<size_t> r;
+    if( varios ) {
+        for( size_t i = 0; i < itens.size(); ++i ) {
+            if( itens[i].marcado && itens[i].negado.empty() ) {
+                r.push_back( i );
+            }
+        }
+    } else {
+        r.push_back( sel );
+    }
+    return r;
+}
+
+} // namespace
+
+item_location escolha_ui::escolher( const config &c )
+{
+    std::vector<entrada> itens = juntar( c );
+    const std::vector<size_t> r = executar( c, itens, false );
+    if( r.empty() || r.front() >= itens.size() ) {
+        return item_location();
+    }
+    return itens[r.front()].locais.front();
+}
+
+drop_locations escolha_ui::escolher_varios( const config &c )
+{
+    std::vector<entrada> itens = juntar( c );
+    const std::vector<size_t> r = executar( c, itens, true );
+    drop_locations saida;
+    for( const size_t i : r ) {
+        const entrada &g = itens[i];
+        int falta = g.quantidade;
+        for( const item_location &loc : g.locais ) {
+            if( falta <= 0 ) {
+                break;
+            }
+            if( g.por_cargas ) {
+                const int n = std::min( falta, loc->charges );
+                saida.emplace_back( loc, n );
+                falta -= n;
+            } else {
+                saida.emplace_back( loc, 1 );
+                --falta;
+            }
+        }
+    }
+    return saida;
+}
+
+// ---------------------------------------------------------------------------
+// Configurações prontas
+// ---------------------------------------------------------------------------
+
+namespace
+{
+int dano_corpo_a_corpo( const item &it )
+{
+    int total = 0;
+    for( const damage_type &dt : damage_type::get_all() ) {
+        total += it.damage_melee( dt.id );
+    }
+    return total;
+}
+} // namespace
+
+item_location escolha_ui::para_empunhar()
+{
+    avatar &u = get_avatar();
+    config c;
+    c.titulo = "Empunhar";
+    c.dica = "O que segurar na mão: arma, ferramenta ou qualquer objeto. O que estava na mão vai para uma bolsa.";
+    c.tema = &ui_estilo::laranja;
+    c.verbo = "Empunhar";
+    c.perto = true;
+    c.vazio = "Você não tem nada para empunhar.";
+    c.mostrar = []( const item_location & loc ) {
+        return loc->made_of( phase_id::SOLID );
+    };
+    c.negar = [&u]( const item_location & loc ) -> std::string {
+        if( u.is_wielding( *loc ) )
+        {
+            return "Já está na sua mão.";
+        }
+        const ret_val<void> r = u.can_wield( *loc );
+        return r.success() ? std::string() : r.str();
+    };
+    c.resumo = [&u]( const item_location & loc ) {
+        const int dano = dano_corpo_a_corpo( *loc );
+        const int custo = loc.obtain_cost( u ) + ( u.is_wielding( *loc ) ? 0 : loc->on_wield_cost( u ) );
+        if( dano > 0 ) {
+            return string_format( "dano %d  ·  %d mov", dano, custo );
+        }
+        return string_format( "%d mov", custo );
+    };
+    c.detalhes = [&u]( const item_location & loc ) {
+        std::vector<std::pair<std::string, std::string>> r;
+        for( const damage_type &dt : damage_type::get_all() ) {
+            const int d = loc->damage_melee( dt.id );
+            if( d > 0 ) {
+                r.emplace_back( "Dano (" + dt.name.translated() + ")", std::to_string( d ) );
+            }
+        }
+        r.emplace_back( "Tempo do golpe", string_format( "%d mov", loc->attack_time( u ) ) );
+        r.emplace_back( "Para pegar na mão", string_format( "%d mov", loc.obtain_cost( u ) +
+                        ( u.is_wielding( *loc ) ? 0 : loc->on_wield_cost( u ) ) ) );
+        return r;
+    };
+    return escolher( c );
+}
+
+item_location escolha_ui::para_arremessar( const std::optional<tripoint_bub_ms> &alvo )
+{
+    avatar &u = get_avatar();
+    const int distancia = alvo ? rl_dist( u.pos_bub(), *alvo ) : 0;
+    config c;
+    c.titulo = alvo ? "Arremessar no alvo" : "Arremessar";
+    c.dica = alvo ? string_format( "O alvo está a %d %s. Só aparece o que você consegue jogar até lá.", distancia,
+                                   distancia == 1 ? "casa" : "casas" ) :
+             "Escolha o que jogar; depois você mira onde.";
+    c.tema = &ui_estilo::coral;
+    c.verbo = "Arremessar";
+    c.vazio = "Você não tem nada para arremessar.";
+    c.negar = [&u, alvo, distancia]( const item_location & loc ) -> std::string {
+        const ret_val<void> r = u.can_wield( *loc );
+        if( !r.success() )
+        {
+            return r.str();
+        }
+        if( u.is_wielding( *loc ) && loc->has_flag( flag_NO_UNWIELD ) )
+        {
+            return "Faz parte do seu corpo.";
+        }
+        const int alcance = u.throw_range( *loc );
+        if( alcance <= 0 )
+        {
+            return "Pesado demais para arremessar.";
+        }
+        if( alvo && alcance < distancia )
+        {
+            return string_format( "Não alcança: você joga isto a %d %s.", alcance, alcance == 1 ? "casa" : "casas" );
+        }
+        return std::string();
+    };
+    if( alvo ) {
+        // Só o que alcança (o resto só atrapalharia a escolha).
+        c.mostrar = [&u, distancia]( const item_location & loc ) {
+            return u.throw_range( *loc ) >= distancia && u.can_wield( *loc ).success();
+        };
+    }
+    c.resumo = [&u]( const item_location & loc ) {
+        const int alcance = u.throw_range( *loc );
+        return alcance > 0 ? string_format( "alcance %d", alcance ) : std::string( "pesado" );
+    };
+    c.detalhes = [&u]( const item_location & loc ) {
+        std::vector<std::pair<std::string, std::string>> r;
+        r.emplace_back( "Alcance", string_format( "%d casas", std::max( 0, u.throw_range( *loc ) ) ) );
+        if( u.is_worn( *loc ) ) {
+            r.emplace_back( "Atenção", "você está vestindo isto: vai tirar antes" );
+        }
+        return r;
+    };
+    return escolher( c );
+}
+
+item_location escolha_ui::recipiente_para_guardar()
+{
+    avatar &u = get_avatar();
+    config c;
+    c.titulo = "Guardar dentro de…";
+    c.dica = "Primeiro escolha a bolsa ou recipiente; depois, o que pôr dentro.";
+    c.tema = &ui_estilo::violeta;
+    c.verbo = "Escolher";
+    c.perto = true;
+    c.vazio = "Você não tem onde guardar coisas.";
+    c.mostrar = [&u]( const item_location & loc ) {
+        return loc->is_container() && !loc->is_corpse() && u.rate_action_insert( loc ) == hint_rating::good;
+    };
+    c.resumo = []( const item_location & loc ) {
+        return string_format( "livre %s %s", format_volume( loc->get_remaining_capacity() ), volume_units_abbr() );
+    };
+    c.detalhes = []( const item_location & loc ) {
+        std::vector<std::pair<std::string, std::string>> r;
+        r.emplace_back( "Espaço livre", string_format( "%s de %s %s", format_volume( loc->get_remaining_capacity() ),
+                        format_volume( loc->get_total_capacity() ), volume_units_abbr() ) );
+        return r;
+    };
+    return escolher( c );
+}
+
+drop_locations escolha_ui::o_que_guardar( const item_location &recipiente )
+{
+    avatar &u = get_avatar();
+    // As mesmas regras da tela antiga (o que cabe, o que não pode entrar…).
+    const std::shared_ptr<inventory_holster_preset> regras =
+        std::make_shared<inventory_holster_preset>( recipiente, &u );
+    config c;
+    c.titulo = "Guardar em: " + remove_color_tags( recipiente->tname( 1, false ) );
+    c.dica = string_format( "Espaço livre: %s %s. Marque o que guardar (Espaço ou 5) e confirme com Enter.",
+                            format_volume( recipiente->get_remaining_capacity() ), volume_units_abbr() );
+    c.tema = &ui_estilo::violeta;
+    c.verbo = "Guardar";
+    c.perto = true;
+    c.vazio = "Nada cabe aí.";
+    c.mostrar = [regras]( const item_location & loc ) {
+        return regras->is_shown( loc );
+    };
+    c.negar = [regras]( const item_location & loc ) {
+        return regras->get_denial( loc );
+    };
+    c.resumo = []( const item_location & loc ) {
+        return string_format( "%s %s", format_volume( loc->volume() ), volume_units_abbr() );
+    };
+    return escolher_varios( c );
+}

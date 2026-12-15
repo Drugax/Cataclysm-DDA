@@ -25,6 +25,7 @@ enum class escolha {
     andar,
     atacar,
     atirar,
+    arremessar,  // escolher um item e jogar direto na criatura clicada
     examinar,
     abrir_porta,
     fechar_porta,

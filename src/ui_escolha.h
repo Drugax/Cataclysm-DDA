@@ -1,0 +1,63 @@
+#pragma once
+#ifndef CATA_SRC_UI_ESCOLHA_H
+#define CATA_SRC_UI_ESCOLHA_H
+
+#include <functional>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "coords_fwd.h"
+#include "item_location.h"
+#include "ui_estilo.h"
+
+/**
+ * Nova interface: tela genérica de "escolha um item" (empunhar, arremessar,
+ * guardar dentro de uma bolsa…), no lugar das listas ASCII do inventário.
+ *
+ * Lista o que você carrega (na mão, vestindo, dentro de cada bolsa) e, se
+ * pedido, o que está no chão e nos veículos em volta, com desenho, um resumo
+ * por item (dano, alcance, espaço livre…) e, à direita, os detalhes do item
+ * marcado. Itens que não servem aparecem apagados, com o motivo.
+ * Teclado: setas ou 8/2 andam; Enter ou 5 escolhem (no modo de vários itens,
+ * Espaço ou 5 marcam, 4/6 mudam a quantidade e Enter confirma); f ou / buscam;
+ * Esc cancela.
+ */
+namespace escolha_ui
+{
+struct config {
+    std::string titulo;
+    std::string dica;                    // linha suave embaixo do título
+    const ui_estilo::tema *tema = &ui_estilo::turquesa;
+    std::string verbo = "Escolher";      // texto do botão principal
+    // Quais itens entram na lista (vazio = todos).
+    std::function<bool( const item_location & )> mostrar;
+    // Por que um item não pode ser escolhido (vazio = pode).
+    std::function<std::string( const item_location & )> negar;
+    // Resumo curto à direita da linha (ex.: "dano 12 · 95 mov").
+    std::function<std::string( const item_location & )> resumo;
+    // Linhas "rótulo: valor" extras nos detalhes do item marcado.
+    std::function<std::vector<std::pair<std::string, std::string>>( const item_location & )> detalhes;
+    bool perto = false;                  // também o chão e veículos em volta
+    bool so_perto = false;               // só o chão e veículos em volta (sem o que você carrega)
+    std::string vazio = "Nada para escolher.";
+};
+
+// Prontos para cada tela do jogo:
+// Empunhar (tecla w): o que você carrega e o que está em volta.
+item_location para_empunhar();
+// Arremessar (tecla t). Com `alvo`, mostra só o que alcança aquela casa.
+item_location para_arremessar( const std::optional<tripoint_bub_ms> &alvo );
+// Guardar (tecla v), 1º passo: em qual bolsa/recipiente.
+item_location recipiente_para_guardar();
+// Guardar, 2º passo: o que pôr dentro de `recipiente` (vários, com quantidade).
+drop_locations o_que_guardar( const item_location &recipiente );
+
+// Um item (ou nada, se cancelou).
+item_location escolher( const config &c );
+// Vários itens, com quantidade (ou vazio, se cancelou).
+drop_locations escolher_varios( const config &c );
+} // namespace escolha_ui
+
+#endif // CATA_SRC_UI_ESCOLHA_H

@@ -96,6 +96,8 @@
 #include "input.h"
 #include "ui_atalhos.h"
 #include "ui_avisos.h"
+#include "ui_dialogos.h"
+#include "ui_escolha.h"
 #include "ui_comer.h"
 #include "ui_feiticos.h"
 #include "ui_ficha.h"
@@ -2701,7 +2703,8 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
             break;
 
         case ACTION_WIELD: {
-            item_location loc = game_menus::inv::wield();
+            // Nova interface: a tela genérica de escolher item.
+            item_location loc = ui_dialogos::ativo() ? escolha_ui::para_empunhar() : game_menus::inv::wield();
             if( loc ) {
                 player_character.wield( loc );
             }
@@ -3486,6 +3489,9 @@ bool game::handle_action()
                     case escolha::atirar:
                         act = ACTION_FIRE;
                         break;
+                    case escolha::arremessar:
+                        avatar_action::arremessar_em( player_character, *mouse_target );
+                        return false;
                     case escolha::examinar:
                         act = ACTION_EXAMINE;
                         break;

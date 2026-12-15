@@ -1,4 +1,6 @@
 #include "avatar_action.h"
+#include "ui_escolha.h"
+#include "ui_dialogos.h"
 
 #include <algorithm>
 #include <climits>
@@ -978,6 +980,9 @@ void avatar_action::eat_or_use( avatar &you, item_location loc )
     }
 }
 
+// Nova interface: alvo escolhido no menu do botão direito (sem a tela de mirar).
+static std::optional<tripoint_bub_ms> alvo_direto;
+
 void avatar_action::plthrow( avatar &you, item_location loc,
                              const std::optional<tripoint_bub_ms> &blind_throw_from_pos )
 {
@@ -1010,7 +1015,9 @@ void avatar_action::plthrow( avatar &you, item_location loc,
     }
 
     if( !loc ) {
-        loc = game_menus::inv::titled_menu( you,  _( "Throw item" ),
+        // Nova interface: a tela genérica de escolher item.
+        loc = ui_dialogos::ativo() ? escolha_ui::para_arremessar( alvo_direto ) :
+              game_menus::inv::titled_menu( you,  _( "Throw item" ),
                                             _( "You don't have any items to throw." ) );
     }
 
@@ -1081,8 +1088,13 @@ void avatar_action::plthrow( avatar &you, item_location loc,
     g->temp_exit_fullscreen();
 
     item_location weapon = in_mech ? loc : you.get_wielded_item();
-    target_handler::trajectory trajectory = target_handler::mode_throw( you, *weapon,
-                                            blind_throw_from_pos.has_value() );
+    target_handler::trajectory trajectory;
+    if( alvo_direto ) {
+        // Nova interface: o alvo já foi escolhido no menu do botão direito.
+        trajectory.push_back( *alvo_direto );
+    } else {
+        trajectory = target_handler::mode_throw( you, *weapon, blind_throw_from_pos.has_value() );
+    }
 
     // If we previously shifted our position, put ourselves back now that we've picked our target.
     if( blind_throw_from_pos ) {
@@ -1105,6 +1117,13 @@ void avatar_action::plthrow( avatar &you, item_location loc,
     }
     you.throw_item( trajectory.back(), thrown, blind_throw_from_pos );
     g->reenter_fullscreen();
+}
+
+void avatar_action::arremessar_em( avatar &you, const tripoint_bub_ms &alvo )
+{
+    alvo_direto = alvo;
+    plthrow( you, item_location() );
+    alvo_direto.reset();
 }
 
 void avatar_action::plthrow_wielded( avatar &you,

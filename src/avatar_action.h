@@ -69,6 +69,9 @@ void plthrow( avatar &you, item_location loc,
               const std::optional<tripoint_bub_ms> &blind_throw_from_pos = std::nullopt );
 
 // Throw the wielded item
+// Nova interface: arremessar direto na casa `alvo` (menu do botão direito):
+// escolhe só o item, sem a tela de mirar.
+void arremessar_em( avatar &you, const tripoint_bub_ms &alvo );
 void plthrow_wielded( avatar &you,
                       const std::optional<tripoint_bub_ms> &blind_throw_from_pos = std::nullopt );
 

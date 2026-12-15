@@ -338,6 +338,9 @@ static std::vector<opcao> montar_opcoes( const tripoint_bub_ms &alvo, std::strin
         if( arma && arma->is_gun() ) {
             opcoes.push_back( { escolha::atirar, "Atirar" } );
         }
+        if( u.sees( here, *bicho ) ) {
+            opcoes.push_back( { escolha::arremessar, "Arremessar algo nele…" } );
+        }
     } else {
         titulo = remove_color_tags( here.name( alvo ) );
         // Peça de veículo (porta do carro…): o nome da peça, não o do chão embaixo dela.
