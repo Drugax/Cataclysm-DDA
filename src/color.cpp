@@ -28,6 +28,15 @@
 #include "uilist.h"
 #include "ui_manager.h"
 #include "cata_imgui.h"
+#include "input.h"
+#include "ui_dialogos.h"
+#include "ui_estilo.h"
+#if defined(TILES)
+#include "cursesport.h"
+#include "sdl_font.h"
+#include "color_loader.h"
+extern palette_array windowsPalette;
+#endif
 
 nc_color::operator ImVec4()
 {
@@ -833,7 +842,457 @@ static void draw_header( const catacurses::window &w )
     wnoutrefresh( w );
 }
 
+#if defined(TILES)
+// Nova interface: cores de frente e de fundo de um nc_color (para as amostras).
+static void cores_da_amostra( const nc_color &c, ImVec4 &frente, ImVec4 &fundo )
+{
+    const int pair_id = c.to_color_pair_index();
+    const cata_cursesport::pairs par = cata_cursesport::colorpairs[pair_id];
+    int fg = par.FG;
+    if( c.is_bold() ) {
+        fg += color_loader<SDL_Color>::COLOR_NAMES_COUNT / 2;
+    }
+    const auto conv = []( const SDL_Color & s ) {
+        return ImVec4( s.r / 255.0f, s.g / 255.0f, s.b / 255.0f, 1.0f );
+    };
+    frente = conv( windowsPalette[fg] );
+    fundo = conv( windowsPalette[par.BG] );
+}
+#endif
+
+// "c_light_red" -> "vermelho claro"; "h_red" -> "vermelho (destaque)"; "i_red" -> "vermelho (invertido)".
+static std::string nome_cor_amigavel( const std::string &id )
+{
+    static const std::vector<std::pair<std::string, std::string>> base = {
+        { "light_gray", "cinza claro" }, { "dark_gray", "cinza escuro" }, { "light_red", "vermelho claro" },
+        { "light_green", "verde claro" }, { "light_blue", "azul claro" }, { "light_cyan", "ciano claro" },
+        { "black", "preto" }, { "white", "branco" }, { "red", "vermelho" }, { "green", "verde" },
+        { "blue", "azul" }, { "cyan", "ciano" }, { "magenta", "magenta" }, { "brown", "marrom" },
+        { "pink", "rosa" }, { "yellow", "amarelo" }, { "unset", "sem cor" }
+    };
+    std::string resto = id;
+    std::string sufixo;
+    if( resto.rfind( "c_", 0 ) == 0 ) {
+        resto = resto.substr( 2 );
+    } else if( resto.rfind( "h_", 0 ) == 0 ) {
+        resto = resto.substr( 2 );
+        sufixo = " (destaque)";
+    } else if( resto.rfind( "i_", 0 ) == 0 ) {
+        resto = resto.substr( 2 );
+        sufixo = " (invertido)";
+    }
+    // Junta as partes conhecidas: "red_white" -> "vermelho sobre branco".
+    std::vector<std::string> partes;
+    while( !resto.empty() ) {
+        bool achou = false;
+        for( const auto &b : base ) {
+            if( resto.rfind( b.first, 0 ) == 0 ) {
+                partes.push_back( b.second );
+                resto = resto.substr( b.first.size() );
+                if( !resto.empty() && resto[0] == '_' ) {
+                    resto = resto.substr( 1 );
+                }
+                achou = true;
+                break;
+            }
+        }
+        if( !achou ) {
+            return id;
+        }
+    }
+    if( partes.empty() ) {
+        return id;
+    }
+    std::string r = partes[0];
+    for( size_t i = 1; i < partes.size(); ++i ) {
+        r += " sobre " + partes[i];
+    }
+    return r + sufixo;
+}
+
+static void desenhar_amostra( const nc_color &c, float largura )
+{
+    const ImVec2 a = ImGui::GetCursorScreenPos();
+    const float h = ImGui::GetFrameHeight();
+    const ImVec2 b( a.x + largura, a.y + h );
+    ImVec4 frente( 1, 1, 1, 1 );
+    ImVec4 fundo( 0, 0, 0, 1 );
+#if defined(TILES)
+    cores_da_amostra( c, frente, fundo );
+#else
+    ( void )c;
+#endif
+    ImDrawList *dl = ImGui::GetWindowDrawList();
+    dl->AddRectFilled( a, b, ImGui::GetColorU32( fundo ), 5.0f );
+    dl->AddRect( a, b, ImGui::GetColorU32( ImVec4( 1, 1, 1, 0.18f ) ), 5.0f );
+    const char *txt = "Exemplo";
+    const ImVec2 t = ImGui::CalcTextSize( txt );
+    dl->AddText( ImVec2( a.x + ( largura - t.x ) * 0.5f, a.y + ( h - t.y ) * 0.5f ), ImGui::GetColorU32( frente ), txt );
+    ImGui::Dummy( ImVec2( largura, h ) );
+}
+
 void color_manager::show_gui()
+{
+    if( ui_dialogos::ativo() ) {
+        show_gui_novo();
+        return;
+    }
+    show_gui_antigo();
+}
+
+void color_manager::show_gui_novo()
+{
+    const ui_estilo::tema &tema = ui_estilo::violeta;
+    ui_dialogos::janela_livre j( "##cores", tema, 1200.0f, 0.92f );
+    std::map<std::string, color_struct> name_color_map;
+    for( const auto &pr : name_map ) {
+        name_color_map[pr.first] = color_array[pr.second];
+    }
+    std::vector<std::string> nomes;
+    int sel = 0;
+    int coluna = 0;            // 0 normal, 1 invertida
+    int escolhendo = -1;       // >= 0: escolhendo a cor nova (índice em todos os nomes)
+    int sel_escolha = 0;
+    int colunas_grade = 1;
+    bool rolar = true;
+    int ultimo_hover = -1;
+    bool mudou = false;
+
+    const auto montar = [&]() {
+        nomes.clear();
+        const std::string f = j.get_filter();
+        for( const auto &pr : name_color_map ) {
+            if( f.empty() || lcmatch( pr.first, f ) || lcmatch( nome_cor_amigavel( pr.first ), f ) ) {
+                nomes.push_back( pr.first );
+            }
+        }
+        sel = nomes.empty() ? 0 : std::clamp( sel, 0, static_cast<int>( nomes.size() ) - 1 );
+    };
+    std::vector<std::string> todos;
+    for( const auto &pr : name_color_map ) {
+        todos.push_back( pr.first );
+    }
+
+    j.corpo = [&]() {
+        ImGui::SetWindowFontScale( 1.4f );
+        ImGui::PushStyleColor( ImGuiCol_Text, tema.texto_claro );
+        ImGui::TextUnformatted( "Cores" );
+        ImGui::PopStyleColor();
+        ImGui::SetWindowFontScale( 1.0f );
+        const float rodape = ImGui::GetFrameHeightWithSpacing() * 2.0f + 10.0f;
+        if( escolhendo >= 0 && !nomes.empty() ) {
+            // ---- Escolher a cor nova ----
+            const std::string &alvo = nomes[sel];
+            ui_estilo::suave( string_format( "Escolha a cor que vai aparecer no lugar de \"%s\" (%s).",
+                                             nome_cor_amigavel( alvo ), coluna == 0 ? "normal" : "invertida" ).c_str() );
+            ImGui::Spacing();
+            ImGui::PushStyleColor( ImGuiCol_ChildBg, ui_estilo::cor_cartao );
+            if( ImGui::BeginChild( "grade", ImVec2( 0.0f, ImGui::GetContentRegionAvail().y - rodape ),
+                                   ImGuiChildFlags_Borders, ImGuiWindowFlags_NoNavInputs ) ) {
+                const float cel = 220.0f;
+                colunas_grade = std::max( 1, static_cast<int>( ImGui::GetContentRegionAvail().x / ( cel + 8.0f ) ) );
+                for( int i = 0; i < static_cast<int>( todos.size() ); ++i ) {
+                    if( i % colunas_grade != 0 ) {
+                        ImGui::SameLine( 0.0f, 8.0f );
+                    }
+                    ImGui::PushID( i );
+                    ImGui::BeginGroup();
+                    const ImVec2 a = ImGui::GetCursorScreenPos();
+                    desenhar_amostra( name_color_map[todos[i]].color, cel );
+                    ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
+                    ImGui::TextUnformatted( nome_cor_amigavel( todos[i] ).c_str() );
+                    ImGui::PopStyleColor();
+                    ImGui::EndGroup();
+                    const ImVec2 b = ImGui::GetItemRectMax();
+                    if( i == sel_escolha ) {
+                        ImGui::GetWindowDrawList()->AddRect( ImVec2( a.x - 3, a.y - 3 ), ImVec2( b.x + 3, b.y + 3 ),
+                                                             ImGui::GetColorU32( tema.destaque_claro ), 6.0f, 0, 2.0f );
+                        if( rolar ) {
+                            ImGui::SetScrollHereY( 0.5f );
+                            rolar = false;
+                        }
+                    }
+                    if( ImGui::IsItemHovered() && ui_dialogos::mouse_mexeu() ) {
+                        sel_escolha = i;
+                    }
+                    if( ImGui::IsItemClicked( ImGuiMouseButton_Left ) ) {
+                        sel_escolha = i;
+                        j.acao = "ESCOLHER";
+                    }
+                    ImGui::PopID();
+                }
+            }
+            ImGui::EndChild();
+            ImGui::PopStyleColor();
+            ImGui::Spacing();
+            if( ui_estilo::botao_secundario( "Cancelar", ImVec2( 140.0f, 0.0f ) ) ) {
+                j.acao = "CANCELAR_ESCOLHA";
+            }
+            ImGui::SameLine( 0.0f, 8.0f );
+            if( ui_estilo::botao_principal( "Usar esta cor", tema, ImVec2( 160.0f, 0.0f ) ) ) {
+                j.acao = "ESCOLHER";
+            }
+            ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
+            ImGui::TextUnformatted( "Setas ou 8/2/4/6: escolher  ·  Enter ou 5: usar  ·  Esc: cancelar" );
+            ImGui::PopStyleColor();
+            return;
+        }
+        ui_estilo::suave( "Troque uma cor do jogo por outra (ex.: tudo o que é \"vermelho\" aparecer como \"rosa\"). "
+                          "\"Invertida\" é a versão com fundo colorido, usada em destaques." );
+        j.desenhar_filtro();
+        const float alt = ImGui::GetContentRegionAvail().y - rodape;
+        ImGui::PushStyleColor( ImGuiCol_ChildBg, ui_estilo::cor_cartao );
+        ImGui::PushStyleVar( ImGuiStyleVar_WindowPadding, ImVec2( 10.0f, 10.0f ) );
+        if( ImGui::BeginChild( "lista", ImVec2( 0.0f, alt ), ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding,
+                               ImGuiWindowFlags_NoNavInputs ) ) {
+            // Cabeçalho das colunas
+            const float w = ImGui::GetContentRegionAvail().x;
+            const float c1 = w * 0.36f;
+            const float c2 = w * 0.68f;
+            ImGui::SetCursorPosX( ImGui::GetCursorPosX() + 12.0f );
+            ui_estilo::suave( "Cor do jogo" );
+            ImGui::SameLine( c1 + 12.0f );
+            ui_estilo::suave( "Normal" );
+            ImGui::SameLine( c2 + 12.0f );
+            ui_estilo::suave( "Invertida" );
+            if( nomes.empty() ) {
+                ui_estilo::suave( "Nenhuma cor encontrada com essa busca." );
+            }
+            for( int i = 0; i < static_cast<int>( nomes.size() ); ++i ) {
+                color_struct &e = name_color_map[nomes[i]];
+                const bool eh = i == sel;
+                ImGui::PushID( i );
+                const bool h = ui_dialogos::cartao( "c", eh, tema, [&]() {
+                    ImGui::AlignTextToFramePadding();
+                    ImGui::TextUnformatted( nome_cor_amigavel( nomes[i] ).c_str() );
+                    ImGui::SameLine();
+                    ui_estilo::suave( nomes[i].c_str() );
+                    // uma coluna: amostra + botões
+                    const auto col = [&]( int k, float x, const std::string & custom, const nc_color & padrao ) {
+                        ImGui::SameLine( x );
+                        const ImVec2 a = ImGui::GetCursorScreenPos();
+                        desenhar_amostra( custom.empty() ? padrao : name_color_map[custom].color, 110.0f );
+                        if( eh && coluna == k ) {
+                            const ImVec2 b = ImGui::GetItemRectMax();
+                            ImGui::GetWindowDrawList()->AddRect( ImVec2( a.x - 3, a.y - 3 ), ImVec2( b.x + 3, b.y + 3 ),
+                                                                 ImGui::GetColorU32( tema.destaque_claro ), 6.0f, 0, 2.0f );
+                        }
+                        if( ImGui::IsItemClicked( ImGuiMouseButton_Left ) ) {
+                            sel = i;
+                            coluna = k;
+                            j.acao = "TROCAR";
+                        }
+                        ImGui::SameLine( 0.0f, 8.0f );
+                        ImGui::PushID( k );
+                        if( custom.empty() ) {
+                            ui_estilo::suave( "padrão" );
+                        } else {
+                            ImGui::AlignTextToFramePadding();
+                            ImGui::TextUnformatted( nome_cor_amigavel( custom ).c_str() );
+                            ImGui::SameLine( 0.0f, 6.0f );
+                            if( ImGui::SmallButton( "x" ) ) {
+                                sel = i;
+                                coluna = k;
+                                j.acao = "PADRAO";
+                            }
+                            if( ImGui::IsItemHovered() ) {
+                                ImGui::SetTooltip( "Voltar à cor padrão" );
+                            }
+                        }
+                        ImGui::PopID();
+                    };
+                    col( 0, c1, e.name_custom, e.color );
+                    col( 1, c2, e.name_invert_custom, e.invert );
+                } );
+                ImGui::PopID();
+                if( h && ui_dialogos::mouse_mexeu() && ultimo_hover != i ) {
+                    ultimo_hover = i;
+                    sel = i;
+                }
+                if( eh && rolar ) {
+                    ImGui::SetScrollHereY( 0.5f );
+                    rolar = false;
+                }
+                ImGui::Dummy( ImVec2( 0.0f, 1.0f ) );
+            }
+        }
+        ImGui::EndChild();
+        ImGui::PopStyleVar();
+        ImGui::PopStyleColor();
+        ImGui::Spacing();
+        if( ui_estilo::botao_secundario( "Carregar modelo de cores", ImVec2( 0.0f, 0.0f ) ) ) {
+            j.acao = "MODELO";
+        }
+        ImGui::SameLine( 0.0f, 6.0f );
+        if( ui_estilo::botao_secundario( "Carregar cores básicas", ImVec2( 0.0f, 0.0f ) ) ) {
+            j.acao = "BASE";
+        }
+        ImGui::SameLine( ImGui::GetWindowContentRegionMax().x - 120.0f );
+        if( ui_estilo::botao_principal( "Fechar", tema, ImVec2( 120.0f, 0.0f ) ) ) {
+            j.acao = "FECHAR";
+        }
+        ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
+        ImGui::TextUnformatted( "8/2: cor  ·  4/6: normal/invertida  ·  Enter ou 5 (ou clique na amostra): trocar  ·  "
+                                "Del: voltar ao padrão  ·  / ou F: buscar  ·  Esc: fechar" );
+        ImGui::PopStyleColor();
+    };
+
+    std::string filtro_visto = "\x01";
+    while( true ) {
+        if( j.get_filter() != filtro_visto ) {
+            filtro_visto = j.get_filter();
+            montar();
+            rolar = true;
+        }
+        const int ch = j.proxima_tecla();
+        std::string acao = j.pegar_acao();
+        const int total = static_cast<int>( nomes.size() );
+        const int nt = static_cast<int>( todos.size() );
+        if( acao.empty() && ch != 0 ) {
+            const int np = ui_dialogos::tecla_numpad( ch );
+            const bool cima = ch == KEY_UP || np == '8';
+            const bool baixo = ch == KEY_DOWN || np == '2';
+            const bool esq = ch == KEY_LEFT || np == '4';
+            const bool dir = ch == KEY_RIGHT || np == '6';
+            const bool ok = ch == '\n' || ch == '\r' || ch == KEY_ENTER || ch == ' ' || np == '5';
+            if( escolhendo >= 0 ) {
+                if( ch == KEY_ESCAPE ) {
+                    acao = "CANCELAR_ESCOLHA";
+                } else if( ok ) {
+                    acao = "ESCOLHER";
+                } else if( cima || baixo || esq || dir ) {
+                    const int passo = cima ? -colunas_grade : baixo ? colunas_grade : esq ? -1 : 1;
+                    sel_escolha = std::clamp( sel_escolha + passo, 0, nt - 1 );
+                    rolar = true;
+                }
+            } else {
+                if( ch == KEY_ESCAPE ) {
+                    acao = "FECHAR";
+                } else if( ch == 'f' || ch == 'F' ) {
+                    j.filtrar( true );
+                } else if( total > 0 && cima ) {
+                    sel = ( sel + total - 1 ) % total;
+                    rolar = true;
+                } else if( total > 0 && baixo ) {
+                    sel = ( sel + 1 ) % total;
+                    rolar = true;
+                } else if( ch == KEY_PPAGE || np == '9' ) {
+                    sel = std::max( 0, sel - 10 );
+                    rolar = true;
+                } else if( ch == KEY_NPAGE || np == '3' ) {
+                    sel = std::max( 0, std::min( total - 1, sel + 10 ) );
+                    rolar = true;
+                } else if( esq || dir ) {
+                    coluna = esq ? 0 : 1;
+                } else if( ok ) {
+                    acao = "TROCAR";
+                } else if( ch == KEY_DC || ch == 127 || ch == '-' ) {
+                    acao = "PADRAO";
+                }
+            }
+        }
+        if( acao.empty() ) {
+            continue;
+        }
+        if( acao == "FECHAR" ) {
+            break;
+        }
+        if( acao == "TROCAR" && total > 0 ) {
+            const color_struct &e = name_color_map[nomes[sel]];
+            const std::string &atual = coluna == 0 ? e.name_custom : e.name_invert_custom;
+            sel_escolha = 0;
+            for( int k = 0; k < nt; ++k ) {
+                if( todos[k] == ( atual.empty() ? nomes[sel] : atual ) ) {
+                    sel_escolha = k;
+                }
+            }
+            escolhendo = sel;
+            rolar = true;
+            continue;
+        }
+        if( acao == "CANCELAR_ESCOLHA" ) {
+            escolhendo = -1;
+            rolar = true;
+            continue;
+        }
+        if( acao == "ESCOLHER" && escolhendo >= 0 && total > 0 && nt > 0 ) {
+            color_struct &e = name_color_map[nomes[sel]];
+            ( coluna == 0 ? e.name_custom : e.name_invert_custom ) = todos[std::clamp( sel_escolha, 0, nt - 1 )];
+            mudou = true;
+            escolhendo = -1;
+            rolar = true;
+            finalize();
+            continue;
+        }
+        if( acao == "PADRAO" && total > 0 ) {
+            color_struct &e = name_color_map[nomes[sel]];
+            std::string &alvo = coluna == 0 ? e.name_custom : e.name_invert_custom;
+            if( !alvo.empty() ) {
+                alvo.clear();
+                mudou = true;
+                finalize();
+            }
+            continue;
+        }
+        const ui_dialogos::oculta_livre o( j );
+        if( acao == "MODELO" ) {
+            auto vFiles = get_files_from_path( ".json", PATH_INFO::color_templates(), false, true );
+            if( vFiles.empty() ) {
+                popup( "Nenhum modelo de cores encontrado." );
+                continue;
+            }
+            uilist ui_templates;
+            ui_templates.text = _( "Color templates:" );
+            for( const cata_path &file : vFiles ) {
+                ui_templates.addentry( file.get_relative_path().filename().generic_u8string() );
+            }
+            ui_templates.query();
+            if( ui_templates.ret >= 0 && static_cast<size_t>( ui_templates.ret ) < vFiles.size() ) {
+                mudou = true;
+                clear();
+                load_default();
+                load_custom( vFiles[ui_templates.ret] );
+                name_color_map.clear();
+                for( const auto &pr : name_map ) {
+                    name_color_map[pr.first] = color_array[pr.second];
+                }
+                montar();
+            }
+            finalize();
+        } else if( acao == "BASE" ) {
+            auto vFiles = get_files_from_path( ".json", PATH_INFO::color_themes(), false, true );
+            if( vFiles.empty() ) {
+                popup( "Nenhum tema de cores encontrado." );
+                continue;
+            }
+            uilist ui_templates;
+            ui_templates.text = _( "Color themes:" );
+            for( const cata_path &filename : vFiles ) {
+                ui_templates.addentry( filename.get_relative_path().filename().generic_u8string() );
+            }
+            ui_templates.query();
+            if( ui_templates.ret >= 0 && static_cast<size_t>( ui_templates.ret ) < vFiles.size() ) {
+                copy_file( vFiles[ui_templates.ret], PATH_INFO::base_colors() );
+                popup( "Cores básicas trocadas. Elas valem depois de reiniciar o jogo." );
+            }
+        }
+    }
+
+    if( mudou && query_yn( _( "Save changes?" ) ) ) {
+        for( const auto &pr : name_color_map ) {
+            color_id id = name_to_id( pr.first );
+            color_array[id].name_custom = pr.second.name_custom;
+            color_array[id].name_invert_custom = pr.second.name_invert_custom;
+        }
+        finalize();
+        save_custom();
+        clear();
+        load_default();
+        load_custom( {} );
+    }
+}
+
+void color_manager::show_gui_antigo()
 {
     const int iHeaderHeight = 4;
     int iContentHeight = 0;

@@ -477,6 +477,8 @@ class color_manager
         void load_custom( const cata_path &sPath );
 
         void show_gui();
+        void show_gui_novo();
+        void show_gui_antigo();
 
         void serialize( JsonOut &json ) const;
         void deserialize( const JsonArray &ja );
