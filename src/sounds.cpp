@@ -555,6 +555,38 @@ static bool describe_sound( sounds::sound_t category, bool from_player_position 
     return true;
 }
 
+static std::vector<sounds::som_ouvido> &lista_sons_ouvidos()
+{
+    static std::vector<sounds::som_ouvido> lista;
+    return lista;
+}
+
+const std::vector<sounds::som_ouvido> &sounds::sons_ouvidos()
+{
+    return lista_sons_ouvidos();
+}
+
+// Guarda um som ouvido; o mesmo som, vindo do mesmo lado em pouco tempo, vira um só (×N).
+static void guardar_som_ouvido( const std::string &descricao, const tripoint_abs_ms &onde, int volume,
+                                bool alerta )
+{
+    std::vector<sounds::som_ouvido> &lista = lista_sons_ouvidos();
+    for( auto it = lista.rbegin(); it != lista.rend() && it - lista.rbegin() < 8; ++it ) {
+        if( it->descricao == descricao && calendar::turn - it->quando <= 30_turns &&
+            rl_dist( it->onde, onde ) <= 6 ) {
+            it->onde = onde;
+            it->quando = calendar::turn;
+            it->volume = std::max( it->volume, volume );
+            it->vezes++;
+            return;
+        }
+    }
+    lista.push_back( { descricao, onde, calendar::turn, volume, alerta, 1 } );
+    if( lista.size() > 40 ) {
+        lista.erase( lista.begin(), lista.begin() + ( lista.size() - 40 ) );
+    }
+}
+
 void sounds::process_sound_markers( Character *you )
 {
     const map &here = get_map();
@@ -672,6 +704,11 @@ void sounds::process_sound_markers( Character *you )
         // skip some sounds to avoid message spam
         const bool from_player = pos == you->pos_bub() || ( sound.category == sound_t::movement &&
                                  distance_to_sound <= 1 );
+        // Nova interface: guarda para o cartão "Sons" (menos os seus próprios e os de fundo).
+        if( !from_player && !sound.ambient && !sound.description.empty() ) {
+            guardar_som_ouvido( description, here.get_abs( pos ), heard_volume,
+                                sound.category == sound_t::combat || sound.category == sound_t::alarm );
+        }
         if( describe_sound( sound.category, from_player ) ) {
             game_message_type severity = m_info;
             if( sound.category == sound_t::combat || sound.category == sound_t::alarm ) {

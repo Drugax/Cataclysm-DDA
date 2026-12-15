@@ -7,6 +7,8 @@
 #include <utility>
 #include <vector>
 
+#include "calendar.h"
+#include "coordinates.h"
 #include "coords_fwd.h"
 #include "units_fwd.h"
 
@@ -75,6 +77,17 @@ void reset_markers();
 void process_sounds();
 // process_sound_markers applies sound events to the player and records them for display.
 void process_sound_markers( Character *you );
+
+// Nova interface: sons que o jogador ouviu recentemente (para o cartão "Sons").
+struct som_ouvido {
+    std::string descricao;
+    tripoint_abs_ms onde;
+    time_point quando;
+    int volume = 0;
+    bool alerta = false;   // combate ou alarme
+    int vezes = 1;
+};
+const std::vector<som_ouvido> &sons_ouvidos();
 
 // Return list of points that have sound events the player can hear.
 std::vector<tripoint_bub_ms> get_footstep_markers();

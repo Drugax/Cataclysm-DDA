@@ -33,6 +33,7 @@
 #include "overmapbuffer.h"
 #include "panels.h"
 #include "path_info.h"
+#include "sounds.h"
 #include "string_formatter.h"
 #include "ui_estilo.h"
 #include "ui_manager.h"
@@ -58,7 +59,7 @@ struct def_cartao {
     bool tem_importa;   // "só quando importa" faz sentido para este cartão?
 };
 
-const std::array<def_cartao, 9> cartoes = { {
+const std::array<def_cartao, 10> cartoes = { {
         { "alertas", "Alertas (fome, sede, dor, frio…)", modo_cartao::importa, true },
         { "corpo", "Corpo, vigor e humor", modo_cartao::sempre, true },
         { "movimento", "Postura e movimento", modo_cartao::sempre, true },
@@ -66,6 +67,7 @@ const std::array<def_cartao, 9> cartoes = { {
         { "ambiente", "Hora, clima e lugar", modo_cartao::sempre, false },
         { "atributos", "Atributos (Força, Destreza, Inteligência, Percepção)", modo_cartao::importa, true },
         { "inimigos", "Inimigos à vista", modo_cartao::importa, true },
+        { "sons", "Sons ouvidos (com a direção)", modo_cartao::importa, true },
         { "minimapa", "Minimapa", modo_cartao::sempre, false },
         { "mensagens", "Mensagens", modo_cartao::sempre, false },
     }
@@ -748,6 +750,78 @@ float cartao_minimapa( ImDrawList *dl, const ImVec2 &p, float largura, const ava
     return total;
 }
 
+// Sons ouvidos há pouco, com uma setinha apontando de onde vieram.
+std::vector<const sounds::som_ouvido *> sons_recentes( const avatar &u )
+{
+    std::vector<const sounds::som_ouvido *> r;
+    const std::vector<sounds::som_ouvido> &todos = sounds::sons_ouvidos();
+    for( auto it = todos.rbegin(); it != todos.rend() && r.size() < 5; ++it ) {
+        if( calendar::turn - it->quando <= 5_minutes && it->onde.z() == u.pos_abs().z() ) {
+            r.push_back( &*it );
+        }
+    }
+    return r;
+}
+
+float cartao_sons( ImDrawList *dl, const ImVec2 &p, float largura, const avatar &u )
+{
+    const std::vector<const sounds::som_ouvido *> lista = sons_recentes( u );
+    if( lista.empty() ) {
+        texto( dl, p, ui_estilo::cor_suave, "Nenhum som por perto.", largura );
+        return ImGui::GetTextLineHeight();
+    }
+    float y = p.y;
+    texto( dl, ImVec2( p.x, y ), ui_estilo::cor_suave, "Sons", largura );
+    y += ImGui::GetTextLineHeight() + 4.0f;
+    const float lh = ImGui::GetTextLineHeight();
+    for( const sounds::som_ouvido *s : lista ) {
+        const tripoint_abs_ms eu = u.pos_abs();
+        const float dx = static_cast<float>( s->onde.x() - eu.x() );
+        const float dy = static_cast<float>( s->onde.y() - eu.y() );
+        const int dist = rl_dist( eu, s->onde );
+        const int idade = to_turns<int>( calendar::turn - s->quando );
+        // Recentes em destaque; os antigos vão apagando.
+        const float forca = idade <= 2 ? 1.0f : idade <= 30 ? 0.8f : 0.55f;
+        const ImVec4 cor_base = s->alerta ? ImVec4( 1.0f, 0.62f, 0.35f, 1.0f ) : ui_estilo::cor_texto;
+        const ImVec4 cor( cor_base.x, cor_base.y, cor_base.z, forca );
+        // Bússola: círculo com a seta para o lado do som.
+        const float r = lh * 0.55f;
+        const ImVec2 c( p.x + r + 1.0f, y + lh * 0.5f + 1.0f );
+        dl->AddCircleFilled( c, r, u32( ui_estilo::cor_cartao_claro ) );
+        if( dist > 0 ) {
+            const float len = std::sqrt( dx * dx + dy * dy );
+            const ImVec2 d( dx / len, dy / len );
+            const ImVec2 n( -d.y, d.x );
+            const ImVec2 ponta( c.x + d.x * r * 0.85f, c.y + d.y * r * 0.85f );
+            const ImVec2 base( c.x - d.x * r * 0.45f, c.y - d.y * r * 0.45f );
+            dl->AddTriangleFilled( ponta, ImVec2( base.x + n.x * r * 0.5f, base.y + n.y * r * 0.5f ),
+                                   ImVec2( base.x - n.x * r * 0.5f, base.y - n.y * r * 0.5f ), u32( cor ) );
+        } else {
+            dl->AddCircleFilled( c, r * 0.3f, u32( cor ) );
+        }
+        const float tx = p.x + r * 2.0f + 8.0f;
+        std::string desc = remove_color_tags( s->descricao );
+        while( !desc.empty() && ( desc.back() == '.' || desc.back() == '!' ) ) {
+            desc.pop_back();
+        }
+        if( !desc.empty() ) {
+            desc = uppercase_first_letter( desc );
+        }
+        if( s->vezes > 1 ) {
+            desc += string_format( "  ×%d", s->vezes );
+        }
+        const float h1 = texto( dl, ImVec2( tx, y ), cor, desc, largura - ( tx - p.x ) );
+        std::string quando = idade <= 1 ? std::string( "agora" ) : idade < 60 ? string_format( "há %ds", idade ) :
+                             string_format( "há %d min", idade / 60 );
+        std::string onde = dist == 0 ? std::string( "aqui" ) : string_format( "%d casas, %s", dist,
+                           direction_name( direction_from( eu.raw(), s->onde.raw() ) ) );
+        const float h2 = texto( dl, ImVec2( tx, y + h1 ), ui_estilo::cor_suave, onde + "  ·  " + quando,
+                                largura - ( tx - p.x ) );
+        y += h1 + h2 + 4.0f;
+    }
+    return y - p.y;
+}
+
 // Mensagens recentes (as repetidas viram uma só, com ×N), de baixo para cima.
 float cartao_mensagens( ImDrawList *dl, const ImVec2 &p, float largura, float altura_max )
 {
@@ -1008,6 +1082,18 @@ void coluna_ui::desenhar()
         y += cartao( dl, x, y, w, [&]( const ImVec2 & p, float lw ) {
             return cartao_minimapa( dl, p, lw, u );
         } ) + vao;
+    }
+    // Sons ouvidos (setinha para o lado de onde vieram).
+    {
+        bool som_recente = false;
+        for( const sounds::som_ouvido *so : sons_recentes( u ) ) {
+            som_recente = som_recente || calendar::turn - so->quando <= 1_minutes;
+        }
+        if( mostrar( "sons", som_recente ) ) {
+            y += cartao( dl, x, y, w, [&]( const ImVec2 & p, float lw ) {
+                return cartao_sons( dl, p, lw, u );
+            } ) + vao;
+        }
     }
     // Inimigos logo acima das mensagens: quando o cartão aparece ou cresce, só as
     // mensagens encolhem; os cartões de cima não saem do lugar.
