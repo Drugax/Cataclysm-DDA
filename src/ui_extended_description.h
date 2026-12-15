@@ -27,6 +27,7 @@ class extended_description_window : public cataimgui::window
         explicit extended_description_window( tripoint_bub_ms &p );
 
         void show();
+        void draw() override;   // visual da nova interface
 
     protected:
         void draw_controls() override;
@@ -48,6 +49,11 @@ class extended_description_window : public cataimgui::window
         std::vector<std::string> furniture_description;
         std::vector<std::string> terrain_description;
         std::vector<std::string> veh_app_description;
+
+        // Nova interface
+        void draw_controls_novo();
+        bool fechar = false;
+        bool novo = false;
 };
 
 #endif // CATA_SRC_UI_EXTENDED_DESCRIPTION_H
