@@ -311,6 +311,79 @@ bool desenhar_textura( const texture *t, const ImVec2 &centro, float lado, ImDra
 } // namespace
 #endif
 
+bool sprite_do_personagem( bool male, const std::vector<std::pair<std::string, std::string>> &camadas,
+                           const ImVec2 &centro, float lado, ImDrawList *dl )
+{
+#if defined(TILES)
+    if( !use_tiles || !tilecontext ) {
+        return false;
+    }
+    const std::vector<const texture *> ts = tilecontext->sprites_do_personagem( male, camadas );
+    if( ts.empty() || ts.front()->source_rect().w <= 0 ) {
+        return false;
+    }
+    // Caixa visível juntando todas as camadas (relativa ao quadro do sprite), para
+    // o personagem preencher a prévia sem as margens transparentes do tileset.
+    int ux0 = 1 << 20;
+    int uy0 = 1 << 20;
+    int ux1 = -( 1 << 20 );
+    int uy1 = -( 1 << 20 );
+    for( const texture *t : ts ) {
+        if( t == nullptr || t->sdl_texture() == nullptr || t->source_rect().w <= 0 ) {
+            continue;
+        }
+        const SDL_Rect &q = t->source_rect();
+        const SDL_Rect v = parte_visivel( t->sdl_texture(), q );
+        ux0 = std::min( ux0, v.x - q.x );
+        uy0 = std::min( uy0, v.y - q.y );
+        ux1 = std::max( ux1, v.x - q.x + v.w );
+        uy1 = std::max( uy1, v.y - q.y + v.h );
+    }
+    if( ux1 <= ux0 || uy1 <= uy0 ) {
+        return false;
+    }
+    const float escala = lado / static_cast<float>( std::max( ux1 - ux0, uy1 - uy0 ) );
+    const float larg_total = ( ux1 - ux0 ) * escala;
+    const float alt_total = ( uy1 - uy0 ) * escala;
+    const ImVec2 origem( centro.x - larg_total * 0.5f, centro.y - alt_total * 0.5f );
+    ImDrawList *d = dl != nullptr ? dl : ImGui::GetWindowDrawList();
+    for( const texture *t : ts ) {
+        if( t == nullptr || t->sdl_texture() == nullptr ) {
+            continue;
+        }
+        int largura = 0;
+        int altura = 0;
+        if( SDL_QueryTexture( t->sdl_texture(), nullptr, nullptr, &largura, &altura ) != 0 || largura <= 0 ||
+            altura <= 0 ) {
+            continue;
+        }
+        const SDL_Rect &q = t->source_rect();
+        // recorte [ux0,ux1) x [uy0,uy1) dentro deste quadro (limitado ao quadro)
+        const int cx0 = std::max( 0, ux0 );
+        const int cy0 = std::max( 0, uy0 );
+        const int cx1 = std::min( q.w, ux1 );
+        const int cy1 = std::min( q.h, uy1 );
+        if( cx1 <= cx0 || cy1 <= cy0 ) {
+            continue;
+        }
+        const float lw = static_cast<float>( largura );
+        const float lh = static_cast<float>( altura );
+        const ImVec2 a( origem.x + ( cx0 - ux0 ) * escala, origem.y + ( cy0 - uy0 ) * escala );
+        const ImVec2 b( a.x + ( cx1 - cx0 ) * escala, a.y + ( cy1 - cy0 ) * escala );
+        d->AddImage( static_cast<ImTextureID>( reinterpret_cast<std::uintptr_t>( t->sdl_texture() ) ), a, b,
+                     ImVec2( ( q.x + cx0 ) / lw, ( q.y + cy0 ) / lh ), ImVec2( ( q.x + cx1 ) / lw, ( q.y + cy1 ) / lh ) );
+    }
+    return true;
+#else
+    ( void )male;
+    ( void )camadas;
+    ( void )centro;
+    ( void )lado;
+    ( void )dl;
+    return false;
+#endif
+}
+
 bool sprite_do_tipo( const std::string &id, const std::string &variante, const ImVec2 &centro,
                      float lado, ImDrawList *dl )
 {

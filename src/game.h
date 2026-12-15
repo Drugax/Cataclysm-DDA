@@ -991,6 +991,10 @@ class game
 
         void chat(); // Talk to a nearby NPC  'C'
 
+        // Nova interface: painel do "Olhar" em ImGui (game.cpp).
+        void painel_olhar_novo( const tripoint_bub_ms &lp, const visibility_variables &cache,
+                                const input_context &ctxt, bool fast_scroll );
+        int painel_olhar_largura = 0;
         // Internal methods to show "look around" info
         void print_fields_info( const tripoint_bub_ms &lp, const catacurses::window &w_look, int column,
                                 int &line );

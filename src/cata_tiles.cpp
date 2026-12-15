@@ -2328,6 +2328,41 @@ const texture *cata_tiles::sprite_de_item( const std::string &id, const std::str
     return tileset_ptr->get_tile( static_cast<size_t>( sprites.front() ) );
 }
 
+std::vector<const texture *> cata_tiles::sprites_do_personagem( bool male,
+        const std::vector<std::pair<std::string, std::string>> &overlays )
+{
+    std::vector<const texture *> r;
+    if( !tileset_ptr ) {
+        return r;
+    }
+    const auto primeiro = [&]( const std::string & id, const std::string & variante ) -> const texture * {
+        std::optional<tile_lookup_res> res = find_tile_looks_like( id, TILE_CATEGORY::NONE, variante );
+        if( !res )
+        {
+            return nullptr;
+        }
+        const tile_type &tipo = res->tile();
+        const auto &camada = !tipo.fg.empty() ? tipo.fg : tipo.bg;
+        if( camada.empty() || camada.begin()->obj.empty() || camada.begin()->obj.front() < 0 )
+        {
+            return nullptr;
+        }
+        return tileset_ptr->get_tile( static_cast<size_t>( camada.begin()->obj.front() ) );
+    };
+    if( const texture *corpo = primeiro( male ? "player_male" : "player_female", "" ) ) {
+        r.push_back( corpo );
+    }
+    for( const std::pair<std::string, std::string> &ov : overlays ) {
+        std::string draw_id = ov.first;
+        if( find_overlay_looks_like( male, ov.first, ov.second, draw_id ) ) {
+            if( const texture *t = primeiro( draw_id, "" ) ) {
+                r.push_back( t );
+            }
+        }
+    }
+    return r;
+}
+
 const texture *cata_tiles::sprite_do_mapa_mundi( const tripoint_abs_omt &omp, float &angulo )
 {
     angulo = 0.0f;

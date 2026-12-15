@@ -5241,6 +5241,65 @@ static bool mouse_mexeu()
 namespace nova_criacao
 {
 
+// Camadas do desenho do personagem para a prévia: aparência (traços) e as roupas
+// da profissão `p` (as roupas só são vestidas de verdade quando o jogo começa).
+static std::vector<std::pair<std::string, std::string>> camadas_previa( const avatar &u, const profession *p )
+{
+    static std::string chave_guardada;
+    static std::vector<std::pair<std::string, std::string>> guardadas;
+    std::vector<std::pair<std::string, std::string>> r = u.get_overlay_ids();
+    std::string chave = ( p ? p->ident().str() : std::string() ) + ( outfit ? "|m|" : "|f|" ) + ( u.male ? "M" : "F" );
+    for( const auto &c : r ) {
+        chave += "|" + c.first + ":" + c.second;
+    }
+    if( chave != chave_guardada ) {
+        chave_guardada = chave;
+        guardadas.clear();
+        if( p != nullptr ) {
+            std::list<item> itens = p->items( outfit, u.get_mutations() );
+            std::vector<const item *> roupas;
+            for( const item &it : itens ) {
+                if( it.is_armor() ) {
+                    roupas.push_back( &it );
+                }
+            }
+            const auto camada = []( const item * it ) {
+                const std::vector<layer_level> l = it->get_layer();
+                return l.empty() ? layer_level::NUM_LAYER_LEVELS : *std::min_element( l.begin(), l.end() );
+            };
+            std::stable_sort( roupas.begin(), roupas.end(), [&]( const item * a, const item * b ) {
+                return camada( a ) < camada( b );
+            } );
+            for( const item *it : roupas ) {
+                guardadas.emplace_back( "worn_" + it->typeId().str(), it->has_itype_variant() ? it->itype_variant().id : "" );
+            }
+        }
+    }
+    r.insert( r.end(), guardadas.begin(), guardadas.end() );
+    return r;
+}
+
+// Caixinha com o desenho do personagem, no canto de cima à direita da área atual.
+// Devolve a largura ocupada (para o texto não passar por cima).
+static float previa_no_canto( const avatar &u, const profession *p, float lado )
+{
+    const ImVec2 w0 = ImGui::GetWindowPos();
+    const float x = w0.x + ImGui::GetWindowContentRegionMax().x - lado;
+    const float y = w0.y + ImGui::GetWindowContentRegionMin().y;
+    ImDrawList *dl = ImGui::GetWindowDrawList();
+    dl->AddRectFilled( ImVec2( x, y ), ImVec2( x + lado, y + lado + 18.0f ), ImGui::GetColorU32( ui_estilo::cor_cartao_claro ),
+                       10.0f );
+    if( !ui_estilo::sprite_do_personagem( u.male, camadas_previa( u, p ), ImVec2( x + lado * 0.5f, y + lado * 0.5f + 2.0f ),
+                                          lado - 12.0f, dl ) ) {
+        return 0.0f;
+    }
+    const char *t = "prévia";
+    const ImVec2 ts = ImGui::CalcTextSize( t );
+    dl->AddText( ImVec2( x + ( lado - ts.x ) * 0.5f, y + lado + 1.0f ), ImGui::GetColorU32( ui_estilo::cor_suave ), t );
+    return lado + 12.0f;
+}
+
+
 const ui_estilo::tema &tema = ui_estilo::laranja;
 
 struct item_lista {
@@ -5290,6 +5349,7 @@ class janela_lista : public cataimgui::window
         bool filtrando_antes = false;
         std::string acao;                      // ação pedida pela janela
         std::function<void()> detalhe;         // desenha o painel da direita
+        std::function<const profession *()> previa;  // se definido: prévia do personagem no painel da direita
         std::function<void()> extras_cabecalho; // botões a mais no cabeçalho (opcional)
         // Telas com várias colunas (características): o corpo é desenhado por fora,
         // e as setas viram ações ("UP", "DOWN", "COL_ESQ", "COL_DIR", "PGUP", "PGDN").
@@ -5424,8 +5484,18 @@ class janela_lista : public cataimgui::window
             ImGui::PushStyleVar( ImGuiStyleVar_WindowPadding, ImVec2( 20.0f, 16.0f ) );
             if( ImGui::BeginChild( "detalhe", ImVec2( 0.0f, alt ), ImGuiChildFlags_Borders |
                                    ImGuiChildFlags_AlwaysUseWindowPadding ) ) {
+                float reserva = 0.0f;
+                if( previa ) {
+                    reserva = previa_no_canto( u, previa(), 120.0f );
+                }
+                if( reserva > 0.0f ) {
+                    ImGui::PushTextWrapPos( ImGui::GetWindowContentRegionMax().x - reserva );
+                }
                 if( detalhe ) {
                     detalhe();
+                }
+                if( reserva > 0.0f ) {
+                    ImGui::PopTextWrapPos();
                 }
             }
             ImGui::EndChild();
@@ -5785,6 +5855,9 @@ static void set_scenario_novo( tab_manager &tabs, avatar &u, pool_type pool )
         j.rolar = true;
     };
 
+    j.previa = [&]() -> const profession * {
+        return u.prof;
+    };
     j.detalhe = [&]() {
         if( lista.empty() ) {
             ui_estilo::suave( "Nenhum cenário encontrado com essa busca." );
@@ -6051,6 +6124,9 @@ static void set_profession_novo( tab_manager &tabs, avatar &u, pool_type pool )
         j.rolar = true;
     };
 
+    j.previa = [&]() -> const profession * {
+        return lista.empty() ? u.prof : &lista[std::clamp( j.marcada, 0, static_cast<int>( lista.size() ) - 1 )].obj();
+    };
     j.detalhe = [&]() {
         if( lista.empty() ) {
             ui_estilo::suave( "Nenhuma profissão encontrada com essa busca." );
@@ -6810,6 +6886,11 @@ static void set_traits_novo( tab_manager &tabs, avatar &u, pool_type pool )
         ImGui::PushStyleVar( ImGuiStyleVar_WindowPadding, ImVec2( 18.0f, 12.0f ) );
         if( ImGui::BeginChild( "det", ImVec2( 0.0f, alt_det ), ImGuiChildFlags_Borders |
                                ImGuiChildFlags_AlwaysUseWindowPadding ) ) {
+            // Prévia do personagem (vê na hora a aparência escolhida).
+            const float reserva_previa = previa_no_canto( u, u.prof, std::min( 120.0f, alt_det - 40.0f ) );
+            if( reserva_previa > 0.0f ) {
+                ImGui::PushTextWrapPos( ImGui::GetWindowContentRegionMax().x - reserva_previa );
+            }
             if( !visiveis[coluna].empty() ) {
                 const int li = std::clamp( linha[coluna], 0, static_cast<int>( visiveis[coluna].size() ) - 1 );
                 const trait_id &t = visiveis[coluna][li];
@@ -6845,13 +6926,21 @@ static void set_traits_novo( tab_manager &tabs, avatar &u, pool_type pool )
                         for( const trait_id &c : conf ) {
                             nomes.push_back( u.mutation_name( c ) );
                         }
-                        texto( "Não combina com o que você já escolheu: " + enumerate_as_string( nomes ), ui_estilo::cor_falta );
+                        if( coluna == 2 ) {
+                            // Aparência: escolher troca sozinho (tira a opção antiga do mesmo grupo).
+                            texto( "Ao escolher, troca: " + enumerate_as_string( nomes ), ui_estilo::cor_suave );
+                        } else {
+                            texto( "Não combina com o que você já escolheu: " + enumerate_as_string( nomes ), ui_estilo::cor_falta );
+                        }
                     } else if( get_scenario()->is_forbidden_trait( t ) ) {
                         texto( "O cenário escolhido não permite esta característica.", ui_estilo::cor_falta );
                     } else if( u.prof->is_forbidden_trait( t ) ) {
                         texto( "A profissão escolhida não permite esta característica.", ui_estilo::cor_falta );
                     }
                 }
+            }
+            if( reserva_previa > 0.0f ) {
+                ImGui::PopTextWrapPos();
             }
         }
         ImGui::EndChild();
@@ -7575,6 +7664,9 @@ static void set_hobbies_novo( tab_manager &tabs, avatar &u, pool_type pool )
                                          "%d passados escolhidos (pode escolher vários)", static_cast<int>( u.hobbies.size() ) ).c_str() );
     };
 
+    j.previa = [&]() -> const profession * {
+        return u.prof;
+    };
     j.detalhe = [&]() {
         if( lista.empty() ) {
             ui_estilo::suave( "Nenhum passado encontrado com essa busca." );
@@ -7936,6 +8028,22 @@ static void set_description_novo( tab_manager &tabs, avatar &you, const bool all
         ImGui::EndChild();
         ImGui::SameLine( 0.0f, 12.0f );
         if( ImGui::BeginChild( "resumo", ImVec2( 0.0f, alt ), ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding ) ) {
+            // Prévia grande do personagem, como vai aparecer no jogo.
+            {
+                const float lado = std::min( 170.0f, alt * 0.3f );
+                const ImVec2 p = ImGui::GetCursorScreenPos();
+                const float w = ImGui::GetContentRegionAvail().x;
+                ImDrawList *dl = ImGui::GetWindowDrawList();
+                const ImVec2 a( p.x + ( w - lado ) * 0.5f, p.y );
+                dl->AddRectFilled( a, ImVec2( a.x + lado, a.y + lado ), ImGui::GetColorU32( ui_estilo::cor_cartao_claro ), 12.0f );
+                if( ui_estilo::sprite_do_personagem( you.male, nova_criacao::camadas_previa( you, you.prof ),
+                                                     ImVec2( a.x + lado * 0.5f, a.y + lado * 0.5f ), lado - 16.0f, dl ) ) {
+                    ImGui::Dummy( ImVec2( w, lado + 4.0f ) );
+                    const char *t = "Como você vai aparecer no jogo";
+                    ImGui::SetCursorPosX( ImGui::GetCursorPosX() + ( w - ImGui::CalcTextSize( t ).x ) * 0.5f );
+                    ui_estilo::suave( t );
+                }
+            }
             secao( "Resumo" );
             texto( string_format( "Cenário: %s", get_scenario()->gender_appropriate_name( you.male ) ) );
             texto( string_format( "Profissão: %s", you.prof->gender_appropriate_name( you.male ) ) );

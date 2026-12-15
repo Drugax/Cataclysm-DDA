@@ -4,6 +4,8 @@
 
 #include <imgui/imgui.h>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "coords_fwd.h"
 
@@ -83,6 +85,10 @@ void terminar_cartao();
 // em `centro`, mantendo a proporção. Devolve false se não houver tileset ou sprite.
 bool sprite_do_tipo( const std::string &id, const std::string &variante, const ImVec2 &centro,
                      float lado, ImDrawList *dl = nullptr );
+// Desenha um personagem (corpo + camadas: cabelo, pele, roupas...) do tileset,
+// numa caixa quadrada de lado `lado`. Devolve false se não houver tileset/desenho.
+bool sprite_do_personagem( bool male, const std::vector<std::pair<std::string, std::string>> &camadas,
+                           const ImVec2 &centro, float lado, ImDrawList *dl = nullptr );
 // O mesmo, para um terreno (`movel` = false) ou móvel (`movel` = true) do mapa:
 // ex.: "t_wall_wood" ou "f_bed".
 bool sprite_do_mapa( const std::string &id, bool movel, const ImVec2 &centro, float lado,

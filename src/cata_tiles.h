@@ -465,6 +465,10 @@ class cata_tiles
          *  escolhido pela rotação/encaixe (estradas, rios…). `angulo` recebe a rotação
          *  em graus a aplicar ao desenhar (0, 90, -90 ou 180). nullptr se não houver. */
         const texture *sprite_do_mapa_mundi( const tripoint_abs_omt &omp, float &angulo );
+        /** Nova interface: camadas do desenho de um personagem (corpo + sobreposições
+         *  como cabelo, pele, roupas), na ordem de desenho. Vazio se não houver tileset. */
+        std::vector<const texture *> sprites_do_personagem( bool male,
+                const std::vector<std::pair<std::string, std::string>> &overlays );
 
         /** Draw to screen */
         void draw( const point &dest, const tripoint_bub_ms &center, int width, int height,

@@ -1,4 +1,6 @@
 #include "game.h"
+#include "ui_dialogos.h"
+#include "ui_item.h"
 
 #include <algorithm>
 #include <bitset>
@@ -184,6 +186,10 @@
 #include "scent_map.h"
 #include "scores_ui.h"
 #include "sdltiles.h" // IWYU pragma: keep
+#if defined(TILES)
+#include "sdl_font.h"
+#endif
+#include "ui_estilo.h"
 #include "sounds.h"
 #include "start_location.h"
 #include "stats_tracker.h"
@@ -2385,7 +2391,22 @@ int game::inventory_item_menu( item_location locThisItem,
             }
 
             const int prev_selected = action_menu.selected;
-            ui_impl = action_menu.query( false );
+            if( ui_dialogos::ativo() ) {
+                // Nova interface: ficha do item (descrição + ações) numa janela só.
+                ui = nullptr;
+                std::vector<ui_item::opcao> opcoes;
+                for( const uilist_entry &e : action_menu.entries ) {
+                    const int dica = e.text_color == c_light_gray ? 0 : e.text_color == c_light_red ? 1 : 2;
+                    opcoes.push_back( { e.retval, remove_color_tags( e.txt ), dica } );
+                }
+                const int r = ui_item::ficha( oThisItem.tname(), oThisItem.type_name(), oThisItem.typeId().str(),
+                                              oThisItem.has_itype_variant() ? oThisItem.itype_variant().id : std::string(),
+                                              vThisItem, opcoes );
+                action_menu.ret = r >= 0 ? r : UILIST_CANCEL;
+                action_menu.ret_act.clear();
+            } else {
+                ui_impl = action_menu.query( false );
+            }
             if( action_menu.ret >= 0 ) {
                 cMenu = action_menu.ret; /* Remember: hotkey == retval, see addentry above. */
             } else if( action_menu.ret == UILIST_UNBOUND && action_menu.ret_act == "RIGHT" ) {
@@ -7970,6 +7991,262 @@ std::optional<tripoint_bub_ms> game::look_around()
     return result.position;
 }
 
+// ===========================================================================
+// Nova interface: painel do "Olhar" (x) em ImGui.
+// As funções antigas (print_terrain_info etc.) escrevem numa janela de texto
+// invisível; o painel lê esse texto (com as cores) e mostra em cartões.
+// ===========================================================================
+#if defined(TILES)
+extern palette_array windowsPalette;
+
+// Desenha as linhas [0, linhas) de uma janela de texto do jogo, com as cores.
+static void desenhar_texto_da_janela( const catacurses::window &w, int linhas )
+{
+    cata_cursesport::WINDOW *win = w.get<cata_cursesport::WINDOW>();
+    if( win == nullptr ) {
+        return;
+    }
+    linhas = std::min( linhas, static_cast<int>( win->line.size() ) );
+    int brancas = 0;
+    for( int y = 0; y < linhas; ++y ) {
+        const std::vector<cata_cursesport::cursecell> &cel = win->line[y].chars;
+        int fim = static_cast<int>( cel.size() );
+        while( fim > 0 && ( cel[fim - 1].ch.empty() || cel[fim - 1].ch == " " ) ) {
+            --fim;
+        }
+        int ini = 0;
+        while( ini < fim && ( cel[ini].ch.empty() || cel[ini].ch == " " ) ) {
+            ++ini;
+        }
+        if( fim <= ini ) {
+            brancas++;
+            continue;
+        }
+        if( brancas > 0 && y > 0 ) {
+            ImGui::Dummy( ImVec2( 1.0f, 4.0f ) );
+        }
+        brancas = 0;
+        bool primeiro = true;
+        std::string pedaco;
+        int fg = cel[ini].FG;
+        const auto soltar = [&]() {
+            if( pedaco.empty() ) {
+                return;
+            }
+            if( !primeiro ) {
+                ImGui::SameLine( 0.0f, 0.0f );
+            }
+            const SDL_Color &c = windowsPalette[std::clamp( fg, 0, static_cast<int>( windowsPalette.size() ) - 1 )];
+            ImVec4 cor( c.r / 255.0f, c.g / 255.0f, c.b / 255.0f, 1.0f );
+            // o cinza-claro "normal" do jogo fica um pouco mais suave aqui
+            if( c.r == c.g && c.g == c.b && c.r > 150 && c.r < 230 ) {
+                cor = ui_estilo::cor_texto;
+            }
+            ImGui::PushStyleColor( ImGuiCol_Text, cor );
+            ImGui::TextUnformatted( pedaco.c_str() );
+            ImGui::PopStyleColor();
+            primeiro = false;
+            pedaco.clear();
+        };
+        for( int x = ini; x < fim; ++x ) {
+            if( cel[x].FG != fg ) {
+                soltar();
+                fg = cel[x].FG;
+            }
+            pedaco += cel[x].ch;
+        }
+        soltar();
+    }
+}
+
+namespace
+{
+class janela_olhar : public cataimgui::window
+{
+    public:
+        janela_olhar() : cataimgui::window( "##olhar", ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove |
+                                                ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoNavInputs |
+                                                ImGuiWindowFlags_NoNavFocus | ImGuiWindowFlags_NoSavedSettings |
+                                                ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoBringToFrontOnFocus ) {}
+        catacurses::window *base = nullptr;
+        std::function<void()> corpo;
+        void draw() override {
+            const ui_estilo::escopo estilo( ui_estilo::anil );
+            cataimgui::window::draw();
+        }
+    protected:
+        cataimgui::bounds get_bounds() override {
+            if( base == nullptr || !*base ) {
+                return { 0.0f, 0.0f, 300.0f, 300.0f };
+            }
+            const window_dimensions d = get_window_dimensions( *base );
+            return { static_cast<float>( d.window_pos_pixel.x ), static_cast<float>( d.window_pos_pixel.y ),
+                     static_cast<float>( d.window_size_pixel.x ), static_cast<float>( d.window_size_pixel.y ) };
+        }
+        void draw_controls() override {
+            if( corpo ) {
+                corpo();
+            }
+        }
+};
+} // namespace
+#endif
+
+void game::painel_olhar_novo( const tripoint_bub_ms &lp, const visibility_variables &cache,
+                              const input_context &ctxt, bool fast_scroll )
+{
+#if defined(TILES)
+    map &here = get_map();
+    // Janelas de texto invisíveis onde as funções antigas escrevem.
+    static catacurses::window rascunho;
+    const int largura = std::max( 30, painel_olhar_largura - 2 );
+    if( !rascunho || getmaxx( rascunho ) != largura ) {
+        rascunho = catacurses::newwin( 300, largura, point::zero );
+    }
+    const auto secao = [&]( const char *titulo, const std::function<int( const catacurses::window & )> &escrever ) {
+        werase( rascunho );
+        const int linhas = escrever( rascunho );
+        // Sem nada escrito (ex.: itens que você não vê daqui): não mostra o cartão.
+        bool tem_texto = false;
+        if( cata_cursesport::WINDOW *win = rascunho.get<cata_cursesport::WINDOW>() ) {
+            for( int y = 0; y < std::min( linhas, static_cast<int>( win->line.size() ) ) && !tem_texto; ++y ) {
+                for( const cata_cursesport::cursecell &c : win->line[y].chars ) {
+                    if( !c.ch.empty() && c.ch != " " ) {
+                        tem_texto = true;
+                        break;
+                    }
+                }
+            }
+        }
+        if( linhas <= 0 || !tem_texto ) {
+            return;
+        }
+        ImGui::Spacing();
+        ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::anil.destaque_claro );
+        ImGui::TextUnformatted( titulo );
+        ImGui::PopStyleColor();
+        ui_estilo::comecar_cartao( titulo, false, ui_estilo::anil );
+        desenhar_texto_da_janela( rascunho, linhas );
+        ui_estilo::terminar_cartao();
+    };
+
+    ImGui::SetWindowFontScale( 1.25f );
+    ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::anil.texto_claro );
+    ImGui::TextUnformatted( "Olhar" );
+    ImGui::PopStyleColor();
+    ImGui::SetWindowFontScale( 1.0f );
+
+    const float rodape = ImGui::GetTextLineHeightWithSpacing() * 4.0f + 8.0f;
+    if( ImGui::BeginChild( "conteudo", ImVec2( 0.0f, ImGui::GetContentRegionAvail().y - rodape ), ImGuiChildFlags_None,
+                           ImGuiWindowFlags_NoNavInputs ) ) {
+        const tripoint_abs_omt omp( coords::project_to<coords::omt>( here.get_abs( lp ) ) );
+        const std::string area_name = overmap_buffer.ter( omp )->get_name( overmap_buffer.seen( omp ) );
+        visibility_type visibility = visibility_type::HIDDEN;
+        const bool inbounds = here.inbounds( lp );
+        if( inbounds ) {
+            visibility = here.get_visibility( here.apparent_light_at( lp, cache ), cache );
+        }
+        const Creature *creature = get_creature_tracker().creature_at( lp, true );
+        if( visibility == visibility_type::CLEAR ) {
+            // Lugar: desenho do chão (e do móvel) + texto do jogo.
+            {
+                const float lado = 44.0f;
+                const ImVec2 p = ImGui::GetCursorScreenPos();
+                ImDrawList *dl = ImGui::GetWindowDrawList();
+                const bool tem_ter = ui_estilo::sprite_do_mapa( here.ter( lp ).id().str(), false,
+                                     ImVec2( p.x + lado * 0.5f, p.y + lado * 0.5f ), lado, dl );
+                if( here.has_furn( lp ) ) {
+                    ui_estilo::sprite_do_mapa( here.furn( lp ).id().str(), true,
+                                               ImVec2( p.x + lado * 0.5f, p.y + lado * 0.5f ), lado, dl );
+                }
+                if( tem_ter ) {
+                    ImGui::Dummy( ImVec2( lado, lado ) );
+                    ImGui::SameLine( 0.0f, 10.0f );
+                }
+                ImGui::BeginGroup();
+                ImGui::PushStyleColor( ImGuiCol_Text, ImVec4( 0.95f, 0.85f, 0.45f, 1.0f ) );
+                ImGui::TextWrapped( "%s", uppercase_first_letter( area_name ).c_str() );
+                ImGui::PopStyleColor();
+                ImGui::EndGroup();
+            }
+            secao( "Lugar", [&]( const catacurses::window & w ) {
+                int line = 0;
+                const std::string vazio;
+                print_terrain_info( lp, w, vazio, 0, line );
+                print_fields_info( lp, w, 0, line );
+                print_trap_info( lp, w, 0, line );
+                print_part_con_info( lp, w, 0, line );
+                return line + 1;
+            } );
+            if( creature != nullptr && u.sees( here, *creature ) ) {
+                secao( "Criatura", [&]( const catacurses::window & w ) {
+                    int line = 0;
+                    print_creature_info( creature, w, 0, line, 290 );
+                    return line + 1;
+                } );
+            }
+            const optional_vpart_position vp = here.veh_at( lp );
+            if( vp ) {
+                secao( "Veículo", [&]( const catacurses::window & w ) {
+                    int line = 0;
+                    print_vehicle_info( veh_pointer_or_null( vp ), vp->part_index(), w, 0, line, 290 );
+                    return line + 1;
+                } );
+            }
+            if( here.has_items( lp ) ) {
+                secao( "Itens", [&]( const catacurses::window & w ) {
+                    int line = 0;
+                    print_items_info( lp, w, 0, line, 290 );
+                    return line + 1;
+                } );
+            }
+            if( here.has_graffiti_at( lp ) ) {
+                secao( "Escrito aqui", [&]( const catacurses::window & w ) {
+                    int line = 0;
+                    print_graffiti_info( lp, w, 0, line, 290 );
+                    return line + 1;
+                } );
+            }
+        } else {
+            secao( "Visibilidade", [&]( const catacurses::window & w ) {
+                int line = 0;
+                print_visibility_info( w, 0, line, visibility );
+                return line + 1;
+            } );
+        }
+        if( inbounds ) {
+            std::string som = sounds::sound_at( lp );
+            if( !som.empty() ) {
+                ImGui::Spacing();
+                ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::anil.destaque_claro );
+                ImGui::TextUnformatted( "Som" );
+                ImGui::PopStyleColor();
+                ImGui::TextWrapped( "Daqui você ouviu %s", remove_color_tags( som ).c_str() );
+            }
+        }
+    }
+    ImGui::EndChild();
+    // Rodapé: teclas
+    ImGui::Separator();
+    const auto dica = [&]( const char *acao, const ImVec4 & cor ) {
+        ImGui::PushStyleColor( ImGuiCol_Text, cor );
+        ImGui::TextWrapped( "%s: %s", ctxt.get_desc( acao ).c_str(), ctxt.get_action_name( acao ).c_str() );
+        ImGui::PopStyleColor();
+    };
+    const monster *mon = get_creature_tracker().creature_at<monster>( lp, true );
+    if( mon && u.sees( here, *mon ) ) {
+        dica( "CHANGE_MONSTER_NAME", ui_estilo::cor_suave );
+    }
+    dica( "EXTENDED_DESCRIPTION", ui_estilo::cor_suave );
+    dica( "TOGGLE_FAST_SCROLL", fast_scroll ? ImVec4( 0.5f, 0.9f, 0.5f, 1.0f ) : ui_estilo::cor_suave );
+#else
+    ( void )lp;
+    ( void )cache;
+    ( void )ctxt;
+    ( void )fast_scroll;
+#endif
+}
+
 look_around_result game::look_around(
     const bool show_window, tripoint_bub_ms &center, const tripoint_bub_ms &start_point,
     bool has_first_point,
@@ -8018,6 +8295,7 @@ look_around_result game::look_around(
             }
             int la_h = height;
             int la_w = panel_width;
+            painel_olhar_largura = la_w;
             w_info = catacurses::newwin( la_h, la_w, point( la_x, la_y ) );
 
             ui.position_from_window( w_info );
@@ -8080,9 +8358,26 @@ look_around_result game::look_around(
 
     shared_ptr_fast<draw_callback_t> ter_indicator_cb;
 
+#if defined(TILES)
+    // Nova interface: o painel em ImGui por cima da área do painel antigo.
+    std::unique_ptr<janela_olhar> olhar_novo;
+    if( show_window && ui && ui_dialogos::ativo() ) {
+        olhar_novo = std::make_unique<janela_olhar>();
+        olhar_novo->base = &w_info;
+        olhar_novo->corpo = [&]() {
+            painel_olhar_novo( lp, cache, ctxt, fast_scroll );
+        };
+    }
+#endif
     if( show_window && ui ) {
         ui->on_redraw( [&]( const ui_adaptor & ) {
             werase( w_info );
+#if defined(TILES)
+            if( olhar_novo ) {
+                wnoutrefresh( w_info );
+                return;
+            }
+#endif
             draw_border( w_info );
 
             center_print( w_info, 0, c_white, string_format( _( "< <color_green>Look around</color> >" ) ) );
