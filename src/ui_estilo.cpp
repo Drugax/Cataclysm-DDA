@@ -311,6 +311,22 @@ bool desenhar_textura( const texture *t, const ImVec2 &centro, float lado, ImDra
 } // namespace
 #endif
 
+bool sprite_do_monstro( const std::string &id, const ImVec2 &centro, float lado, ImDrawList *dl )
+{
+#if defined(TILES)
+    if( !use_tiles || !tilecontext ) {
+        return false;
+    }
+    return desenhar_textura( tilecontext->sprite_de_item( id, "", TILE_CATEGORY::MONSTER ), centro, lado, dl );
+#else
+    ( void )id;
+    ( void )centro;
+    ( void )lado;
+    ( void )dl;
+    return false;
+#endif
+}
+
 bool sprite_do_personagem( bool male, const std::vector<std::pair<std::string, std::string>> &camadas,
                            const ImVec2 &centro, float lado, ImDrawList *dl )
 {

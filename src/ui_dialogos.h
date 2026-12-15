@@ -32,6 +32,9 @@ std::optional<std::string> digitar( const std::string &titulo, const std::string
                                     const std::string &inicial, int max_largura, bool so_digitos,
                                     const std::string &proibidos = std::string() );
 
+// Texto longo com rolagem (epílogos, histórias...). Fecha com Esc/Enter ou o botão.
+void texto_longo( const std::string &titulo, const std::string &texto );
+
 struct item_mundo {
     std::string nome;
     int personagens = 0;

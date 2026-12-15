@@ -1,4 +1,5 @@
 #include "output.h"
+#include "ui_dialogos.h"
 
 #include <cctype>
 // IWYU pragma: no_include <sys/errno.h>
@@ -435,6 +436,10 @@ int fold_and_print_from( const catacurses::window &w, const point &begin, int wi
 void scrollable_text( const std::function<catacurses::window()> &init_window,
                       const std::string &title, const std::string &text )
 {
+    if( ui_dialogos::ativo() ) {
+        ui_dialogos::texto_longo( title, text );
+        return;
+    }
     // NOLINTNEXTLINE(cata-use-named-point-constants)
     constexpr point text2( 1, 1 );
 

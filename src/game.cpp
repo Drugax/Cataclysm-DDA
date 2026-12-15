@@ -1,6 +1,7 @@
 #include "game.h"
 #include "ui_dialogos.h"
 #include "ui_item.h"
+#include "ui_morte.h"
 
 #include <algorithm>
 #include <bitset>
@@ -3077,10 +3078,29 @@ class end_screen_ui_impl : public cataimgui::window
 {
     public:
         std::string text;
-        explicit end_screen_ui_impl() : cataimgui::window( _( "The End" ) ) {
+        explicit end_screen_ui_impl() : cataimgui::window( _( "The End" ),
+                    ui_dialogos::ativo() ? ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize |
+                    ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings : 0 ) {
+        }
+        bool pronto = false;
+        bool focado = false;
+        // Nova interface: a lápide (a arte do jogo) num cartão, com o campo das últimas palavras.
+        void draw() override {
+            if( ui_dialogos::ativo() ) {
+                const ui_estilo::escopo estilo( ui_estilo::coral );
+                cataimgui::window::draw();
+            } else {
+                cataimgui::window::draw();
+            }
         }
     protected:
         void draw_controls() override;
+        cataimgui::bounds get_bounds() override {
+            if( ui_dialogos::ativo() ) {
+                return { -1.0f, -1.0f, -1.0f, -1.0f };
+            }
+            return cataimgui::window::get_bounds();
+        }
 };
 
 void end_screen_data::draw_end_screen_ui()
@@ -3091,11 +3111,19 @@ void end_screen_data::draw_end_screen_ui()
     ctxt.set_timeout( 50 );
 #endif
     end_screen_ui_impl p_impl;
+    if( ui_dialogos::ativo() ) {
+        ctxt.register_action( "SELECT" );
+        ctxt.register_action( "MOUSE_MOVE" );
+    }
 
     while( true ) {
-        ui_manager::redraw_invalidated();
+        if( ui_dialogos::ativo() ) {
+            ui_manager::redraw();
+        } else {
+            ui_manager::redraw_invalidated();
+        }
         std::string action = ctxt.handle_input();
-        if( action == "TEXT.CONFIRM" || !p_impl.get_is_open() ) {
+        if( action == "TEXT.CONFIRM" || !p_impl.get_is_open() || p_impl.pronto ) {
             break;
         }
     }
@@ -3133,6 +3161,19 @@ void end_screen_ui_impl::draw_controls()
         }
     }
 
+    const bool novo = ui_dialogos::ativo();
+    if( novo ) {
+        ImGui::SetWindowFontScale( 1.4f );
+        ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::coral.texto_claro );
+        ImGui::TextUnformatted( string_format( "Fim da jornada de %s", u.get_name() ).c_str() );
+        ImGui::PopStyleColor();
+        ImGui::SetWindowFontScale( 1.0f );
+        ImGui::Spacing();
+        ImGui::PushStyleColor( ImGuiCol_ChildBg, ui_estilo::cor_cartao );
+        ImGui::PushStyleVar( ImGuiStyleVar_WindowPadding, ImVec2( 18.0f, 14.0f ) );
+        ImGui::BeginChild( "lapide", ImVec2( 0.0f, 0.0f ), ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding |
+                           ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY );
+    }
     if( art.is_valid() ) {
         cataimgui::PushMonoFont();
         int row = 1;
@@ -3149,6 +3190,34 @@ void end_screen_ui_impl::draw_controls()
             row++;
         }
         ImGui::PopFont();
+    }
+    if( novo ) {
+        ImGui::EndChild();
+        ImGui::PopStyleVar();
+        ImGui::PopStyleColor();
+        ImGui::Spacing();
+        if( !input_label.empty() ) {
+            ui_estilo::suave( "Últimas palavras (opcional; ficam gravadas no memorial):" );
+            ImGui::SetNextItemWidth( -FLT_MIN );
+            ImGui::PushStyleVar( ImGuiStyleVar_FramePadding, ImVec2( 12.0f, 9.0f ) );
+            ImGui::InputText( "##LAST_WORD_BOX", &text );
+            ImGui::PopStyleVar();
+            // Foco no campo só no começo (focar a cada quadro "roubava" o clique do botão).
+            if( !focado ) {
+                ImGui::SetKeyboardFocusHere( -1 );
+                focado = true;
+            }
+            ImGui::Spacing();
+        }
+        ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted( "Enter: continuar" );
+        ImGui::PopStyleColor();
+        ImGui::SameLine( ImGui::GetWindowContentRegionMax().x - 140.0f );
+        if( ui_estilo::botao_principal( "Continuar", ui_estilo::coral, ImVec2( 140.0f, 0.0f ) ) ) {
+            pronto = true;
+        }
+        return;
     }
 
     if( !input_label.empty() ) {
@@ -3177,9 +3246,15 @@ void game::bury_screen() const
 void game::death_screen()
 {
     gamemode->game_over();
-    Messages::display_messages();
-    u.get_avatar_diary()->death_entry();
-    show_scores_ui();
+    if( ui_dialogos::ativo() ) {
+        // Nova interface: um resumo da jornada (com atalhos para as mensagens e a pontuação).
+        u.get_avatar_diary()->death_entry();
+        ui_morte::resumo( u );
+    } else {
+        Messages::display_messages();
+        u.get_avatar_diary()->death_entry();
+        show_scores_ui();
+    }
     disp_NPC_epilogues();
     follower_ids.clear();
     display_faction_epilogues();

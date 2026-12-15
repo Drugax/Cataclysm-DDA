@@ -85,6 +85,8 @@ void terminar_cartao();
 // em `centro`, mantendo a proporção. Devolve false se não houver tileset ou sprite.
 bool sprite_do_tipo( const std::string &id, const std::string &variante, const ImVec2 &centro,
                      float lado, ImDrawList *dl = nullptr );
+// Desenha o sprite de um monstro (id do tipo, ex.: "mon_zombie") do tileset.
+bool sprite_do_monstro( const std::string &id, const ImVec2 &centro, float lado, ImDrawList *dl = nullptr );
 // Desenha um personagem (corpo + camadas: cabelo, pele, roupas...) do tileset,
 // numa caixa quadrada de lado `lado`. Devolve false se não houver tileset/desenho.
 bool sprite_do_personagem( bool male, const std::vector<std::pair<std::string, std::string>> &camadas,

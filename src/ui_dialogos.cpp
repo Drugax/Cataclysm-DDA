@@ -6,6 +6,7 @@
 #include <cfloat>
 
 #include "cata_imgui.h"
+#include "cata_utility.h"
 #include "catacharset.h"
 #include "color.h"
 #include "input.h"
@@ -232,7 +233,7 @@ class janela_mundos : public cataimgui::window
             const float w = std::min( 620.0f, t.x - 40.0f );
             const float lin = 64.0f;
             const float h = std::min( t.y * 0.8f, 170.0f + lin * static_cast<float>( mundos.size() ) );
-            return { ( t.x - w ) * 0.5f, ( t.y - h ) * 0.5f, w, h };
+            return { -1.0f, -1.0f, w, h };   // centraliza no mapa (sem cobrir a coluna)
         }
         void draw_controls() override {
             const ui_estilo::tema &tema = ui_estilo::laranja;
@@ -419,7 +420,7 @@ class janela_livre_imgui : public cataimgui::window
             const ImVec2 t = ImGui::GetMainViewport()->Size;
             const float w = std::min( larg, t.x - 24.0f );
             const float h = alt <= 1.0f ? t.y * alt : std::min( alt, t.y - 24.0f );
-            return { ( t.x - w ) * 0.5f, ( t.y - h ) * 0.5f, w, h };
+            return { -1.0f, -1.0f, w, h };   // centraliza no mapa (sem cobrir a coluna)
         }
         void draw_controls() override {
             hide_if_hidden();
@@ -526,6 +527,68 @@ int janela_livre::proxima_tecla()
         return ctxt.get_raw_input().get_first_input();
     }
     return 0;
+}
+
+void texto_longo( const std::string &titulo, const std::string &texto )
+{
+    const ui_estilo::tema &tema = ui_estilo::neutro;
+    janela_livre j( "##texto_longo", tema, 820.0f, 0.8f );
+    bool fechar = false;
+    float rolar = 0.0f;
+    j.corpo = [&]() {
+        ImGui::SetWindowFontScale( 1.35f );
+        ImGui::PushStyleColor( ImGuiCol_Text, ImVec4( 0.95f, 0.85f, 0.6f, 1.0f ) );
+        ImGui::TextUnformatted( remove_color_tags( titulo ).c_str() );
+        ImGui::PopStyleColor();
+        ImGui::SetWindowFontScale( 1.0f );
+        ImGui::Spacing();
+        const float rodape = ImGui::GetFrameHeightWithSpacing() + 8.0f;
+        ImGui::PushStyleColor( ImGuiCol_ChildBg, ui_estilo::cor_cartao );
+        ImGui::PushStyleVar( ImGuiStyleVar_WindowPadding, ImVec2( 22.0f, 18.0f ) );
+        if( ImGui::BeginChild( "t", ImVec2( 0.0f, ImGui::GetContentRegionAvail().y - rodape ),
+                               ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding ) ) {
+            if( rolar != 0.0f ) {
+                ImGui::SetScrollY( std::max( 0.0f, ImGui::GetScrollY() + rolar ) );
+                rolar = 0.0f;
+            }
+            const float lw = largura_dobra( ImGui::GetContentRegionAvail().x );
+            for( const std::string &par : string_split( texto, '\n' ) ) {
+                if( par.empty() ) {
+                    ImGui::Spacing();
+                } else {
+                    cataimgui::draw_colored_text( par, c_light_gray, lw );
+                }
+            }
+        }
+        ImGui::EndChild();
+        ImGui::PopStyleVar();
+        ImGui::PopStyleColor();
+        ImGui::Spacing();
+        ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted( "8/2 ou PgUp/PgDn: rolar  ·  Esc ou Enter: continuar" );
+        ImGui::PopStyleColor();
+        ImGui::SameLine( ImGui::GetWindowContentRegionMax().x - 140.0f );
+        if( ui_estilo::botao_principal( "Continuar", tema, ImVec2( 140.0f, 0.0f ) ) ) {
+            fechar = true;
+        }
+    };
+    while( !fechar ) {
+        const int ch = j.proxima_tecla();
+        j.pegar_acao();
+        const int np = tecla_numpad( ch );
+        if( ch == KEY_ESCAPE || ch == '\n' || ch == '\r' || ch == KEY_ENTER || ch == ' ' || np == '5' ) {
+            fechar = true;
+        } else if( ch == KEY_UP || np == '8' ) {
+            rolar = -40.0f;
+        } else if( ch == KEY_DOWN || np == '2' ) {
+            rolar = 40.0f;
+        } else if( ch == KEY_PPAGE || np == '9' ) {
+            rolar = -300.0f;
+        } else if( ch == KEY_NPAGE || np == '3' ) {
+            rolar = 300.0f;
+        }
+    }
 }
 
 bool cartao( const char *id, bool marcado, const ui_estilo::tema &tema, const std::function<void()> &conteudo )

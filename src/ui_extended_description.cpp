@@ -372,7 +372,7 @@ cataimgui::bounds extended_description_window::get_bounds()
         const ImVec2 t = ImGui::GetMainViewport()->Size;
         const float w = std::min( 1000.0f, t.x - 40.0f );
         const float h = t.y * 0.85f;
-        return { ( t.x - w ) * 0.5f, ( t.y - h ) * 0.5f, w, h };
+        return { -1.0f, -1.0f, w, h };   // centraliza no mapa (sem cobrir a coluna)
     }
     return bounds;
 }

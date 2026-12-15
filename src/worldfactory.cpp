@@ -2644,7 +2644,7 @@ class janela_mundo : public cataimgui::window
             const ImVec2 t = ImGui::GetMainViewport()->Size;
             const float w = std::min( larg, t.x - 24.0f );
             const float h = alt <= 1.0f ? t.y * alt : std::min( alt, t.y - 24.0f );
-            return { ( t.x - w ) * 0.5f, ( t.y - h ) * 0.5f, w, h };
+            return { -1.0f, -1.0f, w, h };   // centraliza no mapa (sem cobrir a coluna)
         }
         void draw_controls() override {
             hide_if_hidden();
