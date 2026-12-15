@@ -9,10 +9,27 @@
 #include "catacharset.h"
 #include "color.h"
 #include "imgui/imgui.h"
+#include "input.h"
 #include "input_context.h"
 #include "output.h"
 #include "string_formatter.h"
 #include "ui_manager.h"
+#include "options.h"
+#include "ui_estilo.h"
+
+#if defined(TILES)
+extern int nova_interface_ultima_tecla;
+#endif
+
+// Visual novo (cartão arredondado, botões em pílula) quando não é leitor de tela.
+static bool popup_estilo_novo()
+{
+#if defined(TILES)
+    return !get_option<bool>( "SCREEN_READER_MODE" );
+#else
+    return false;
+#endif
+}
 
 class query_popup_impl : public cataimgui::window
 {
@@ -41,6 +58,14 @@ class query_popup_impl : public cataimgui::window
         }
 
         void on_resized() override;
+        void draw() override {
+            if( popup_estilo_novo() ) {
+                const ui_estilo::escopo estilo( ui_estilo::laranja );
+                cataimgui::window::draw();
+            } else {
+                cataimgui::window::draw();
+            }
+        }
 
         int get_mouse_selected_option() const {
             return mouse_selected_option;
@@ -54,6 +79,59 @@ class query_popup_impl : public cataimgui::window
 
 void query_popup_impl::draw_controls()
 {
+    if( popup_estilo_novo() ) {
+        // Mensagem: o vermelho-claro antigo de "query_yn" vira texto claro normal.
+        ImGui::Dummy( ImVec2( 360.0f, 0.0f ) );
+        const nc_color cor = parent->default_text_color == c_light_red ? c_white : parent->default_text_color;
+        for( const std::string &line : parent->folded_msg ) {
+            cataimgui::draw_colored_text( line, cor );
+        }
+        mouse_selected_option = -1;
+        if( parent->buttons.empty() ) {
+            return;
+        }
+        ImGui::Spacing();
+        ImGui::Spacing();
+        // Botões em pílula, alinhados à direita (quebram a linha se não couberem).
+        const float esp = 8.0f;
+        std::vector<float> larg;
+        float total = 0.0f;
+        for( const query_popup::button &b : parent->buttons ) {
+            larg.push_back( ImGui::CalcTextSize( remove_color_tags( b.text ).c_str() ).x + 32.0f );
+            total += larg.back() + esp;
+        }
+        total -= esp;
+        const float x0 = ImGui::GetCursorPosX();
+        const float largura = std::max( ImGui::GetContentRegionAvail().x, 360.0f );
+        float x = x0 + std::max( 0.0f, largura - total );
+        for( size_t ind = 0; ind < parent->buttons.size(); ++ind ) {
+            if( ind > 0 ) {
+                if( x + larg[ind] > x0 + largura + 1.0f ) {
+                    x = x0;
+                } else {
+                    ImGui::SameLine();
+                }
+            }
+            ImGui::SetCursorPosX( x );
+            ImGui::PushID( static_cast<int>( ind ) );
+            const std::string t = remove_color_tags( parent->buttons[ind].text );
+            if( keyboard_selected_option == short( ind ) ) {
+                ui_estilo::botao_principal( t.c_str(), ui_estilo::laranja, ImVec2( larg[ind], 0.0f ) );
+            } else {
+                ui_estilo::botao_secundario( t.c_str(), ImVec2( larg[ind], 0.0f ) );
+            }
+            ImGui::PopID();
+            if( ImGui::IsItemHovered() ) {
+                mouse_selected_option = ind;
+                const ImVec2 d = ImGui::GetIO().MouseDelta;
+                if( d.x != 0.0f || d.y != 0.0f ) {
+                    keyboard_selected_option = short( ind );
+                }
+            }
+            x += larg[ind] + esp;
+        }
+        return;
+    }
     ImGui::SetNavCursorVisible( true );
     mouse_selected_option = -1;
 
@@ -325,6 +403,35 @@ query_popup::result query_popup::query_once()
         ui_manager::redraw();
         res.action = ctxt.handle_input( 50 );
         res.evt = ctxt.get_raw_input();
+#if defined(TILES)
+        // Teclado numérico: 4/6 trocam o botão, 5 confirma. Espaço também confirma.
+        if( !options.empty() && popup_estilo_novo() && !res.evt.sequence.empty() &&
+            ( res.evt.type == input_event_t::keyboard_char || res.evt.type == input_event_t::keyboard_code ) ) {
+            int ch = res.evt.get_first_input();
+            bool numpad = false;
+            if( res.evt.type == input_event_t::keyboard_code ) {
+                if( ch >= keycode::kp_1 && ch <= keycode::kp_1 + 8 ) {
+                    ch = '1' + ( ch - keycode::kp_1 );
+                    numpad = true;
+                }
+            } else {
+                numpad = ch >= '1' && ch <= '9' && nova_interface_ultima_tecla == keycode::kp_1 + ( ch - '1' );
+            }
+            bool tecla_de_opcao = false;
+            for( const query_popup::query_option &opt : options ) {
+                tecla_de_opcao = tecla_de_opcao || res.action == opt.action;
+            }
+            if( !tecla_de_opcao ) {
+                if( numpad && ch == '4' ) {
+                    res.action = "LEFT";
+                } else if( numpad && ch == '6' ) {
+                    res.action = "RIGHT";
+                } else if( ( numpad && ch == '5' ) || ch == ' ' ) {
+                    res.action = "CONFIRM";
+                }
+            }
+        }
+#endif
 
         // If we're tracking mouse movement
         if( !options.empty() && res.action == "SELECT" && impl->get_mouse_selected_option() != -1 ) {

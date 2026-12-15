@@ -55,6 +55,7 @@ class input_popup : public cataimgui::window
 
     protected:
         virtual void draw_input_control() = 0;
+        void draw() override;   // visual da nova interface
         void draw_controls() override;
         cataimgui::bounds get_bounds() override;
 

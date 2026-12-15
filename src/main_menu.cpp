@@ -64,6 +64,7 @@
 #include "cata_imgui.h"
 #include "input.h"
 #include "ui_estilo.h"
+#include "ui_dialogos.h"
 #include <imgui/imgui.h>
 #include <imgui/imgui_internal.h>
 
@@ -618,6 +619,16 @@ std::string sem_marcas( const std::string &t )
 
 enum class icone_menu { continuar, novo, carregar, mundo, tutorial, config, ajuda, novidades, creditos, sair };
 
+// Lixeira simples (tampa, alça e corpo com listras).
+static void desenhar_lixeira( ImDrawList *dl, const ImVec2 &c, float r, ImU32 cor )
+{
+    dl->AddLine( ImVec2( c.x - r, c.y - r * 0.7f ), ImVec2( c.x + r, c.y - r * 0.7f ), cor, 2.0f );
+    dl->AddRect( ImVec2( c.x - r * 0.35f, c.y - r * 1.05f ), ImVec2( c.x + r * 0.35f, c.y - r * 0.7f ), cor, 1.0f, 0, 1.5f );
+    dl->AddRect( ImVec2( c.x - r * 0.75f, c.y - r * 0.55f ), ImVec2( c.x + r * 0.75f, c.y + r ), cor, 2.0f, 0, 1.8f );
+    dl->AddLine( ImVec2( c.x - r * 0.3f, c.y - r * 0.3f ), ImVec2( c.x - r * 0.3f, c.y + r * 0.75f ), cor, 1.5f );
+    dl->AddLine( ImVec2( c.x + r * 0.3f, c.y - r * 0.3f ), ImVec2( c.x + r * 0.3f, c.y + r * 0.75f ), cor, 1.5f );
+}
+
 void desenhar_icone( ImDrawList *dl, icone_menu ic, const ImVec2 &c, float r, ImU32 cor )
 {
     const float g = std::max( 1.5f, r * 0.14f );
@@ -723,6 +734,7 @@ class menu_principal_novo : public cataimgui::window
         int foco = 0;               // 0 = botões da esquerda, 1 = submenu da direita
         bool confirmar = false;     // pedir "CONFIRM" com sel1/sel2 atuais
         bool continuar = false;     // carregar o último jogo
+        std::string apagar_mundo;   // pedido de apagar este mundo (lixeira no cartão)
         std::string continuar_mundo;
         std::string continuar_personagem;
 
@@ -877,12 +889,18 @@ class menu_principal_novo : public cataimgui::window
         // O logo original do jogo, em letras ASCII (data/title), desenhado na área
         // livre do lado direito: uma homenagem à comunidade que mantém o jogo.
         // Cada caractere vai numa "casa" de largura fixa, como num terminal.
+        // O título do jogo (com as versões de época do próprio jogo: Natal, Halloween...).
+        std::vector<std::string> titulo_normal;
+
         void desenhar_logo_ascii() {
-            if( mm.mmenu_title.empty() ) {
+            if( titulo_normal.empty() ) {
+                titulo_normal = mm.mmenu_title;
+            }
+            if( titulo_normal.empty() ) {
                 return;
             }
             size_t colunas = 0;
-            for( const std::string &l : mm.mmenu_title ) {
+            for( const std::string &l : titulo_normal ) {
                 colunas = std::max( colunas, static_cast<size_t>( utf8_width( remove_color_tags( l ) ) ) );
             }
             if( colunas == 0 ) {
@@ -892,7 +910,7 @@ class menu_principal_novo : public cataimgui::window
             const ImVec2 inicio = ImGui::GetCursorScreenPos();
             const float larg = ImGui::GetContentRegionAvail().x;
             const float livre = ImGui::GetWindowPos().y + ImGui::GetWindowSize().y - inicio.y - 24.0f - rodape;
-            const float linhas = static_cast<float>( mm.mmenu_title.size() );
+            const float linhas = static_cast<float>( titulo_normal.size() );
             // Tamanho da letra: o maior que cabe na largura e na altura livres.
             float tam = std::min( { 22.0f, larg * 0.9f / ( colunas * 0.62f ), livre / ( linhas * 1.12f ) } );
             if( tam < 7.0f ) {
@@ -911,7 +929,7 @@ class menu_principal_novo : public cataimgui::window
                                IM_COL32( 10, 10, 12, 215 ), 12.0f );
             ImFont *fonte = ImGui::GetFont();
             float y = origem.y;
-            for( const std::string &linha : mm.mmenu_title ) {
+            for( const std::string &linha : titulo_normal ) {
                 std::vector<nc_color> pilha = { c_white };
                 float x = origem.x;
                 for( size_t i = 0; i < linha.size(); ) {
@@ -1151,7 +1169,8 @@ class menu_principal_novo : public cataimgui::window
         }
 
         // Um cartão clicável do submenu. Devolve true se clicado.
-        bool cartao( int indice, const std::string &titulo, const std::string &texto, const std::string &direita = "" ) {
+        bool cartao( int indice, const std::string &titulo, const std::string &texto, const std::string &direita = "",
+                     const std::string &lixeira_mundo = "" ) {
             const ui_estilo::tema &t = ui_estilo::laranja;
             ImDrawList *dl = ImGui::GetWindowDrawList();
             const float largura = ImGui::GetContentRegionAvail().x;
@@ -1161,6 +1180,9 @@ class menu_principal_novo : public cataimgui::window
             ImGui::PushID( indice );
             const ImVec2 a = ImGui::GetCursorScreenPos();
             const ImVec2 b( a.x + largura, a.y + alt );
+            if( !lixeira_mundo.empty() ) {
+                ImGui::SetNextItemAllowOverlap();
+            }
             ImGui::InvisibleButton( "c", ImVec2( largura, alt ) );
             if( ImGui::IsItemHovered() ) {
                 if( ultimo_hover != indice + 1000 && mouse_mexeu() ) {
@@ -1170,7 +1192,7 @@ class menu_principal_novo : public cataimgui::window
                 }
                 algum_hover = true;
             }
-            const bool clicou = ImGui::IsItemClicked( ImGuiMouseButton_Left );
+            bool clicou = ImGui::IsItemClicked( ImGuiMouseButton_Left );
             const bool eh = foco == 1 && mm.sel2 == indice;
             if( eh && rolar ) {
                 ImGui::SetScrollHereY( 0.5f );
@@ -1181,9 +1203,32 @@ class menu_principal_novo : public cataimgui::window
             dl->AddText( ImGui::GetFont(), ImGui::GetFontSize(), ImVec2( a.x + 14.0f, a.y + 11.0f ),
                          ImGui::GetColorU32( eh ? t.texto_claro : ui_estilo::cor_texto ), titulo.c_str() );
             ImGui::SetWindowFontScale( 1.0f );
+            float dir_x = b.x;
+            if( !lixeira_mundo.empty() ) {
+                // Lixeira: apagar o mundo.
+                const float lado = 30.0f;
+                const ImVec2 la( b.x - lado - 10.0f, a.y + ( alt - lado ) * 0.5f );
+                const ImVec2 cur = ImGui::GetCursorScreenPos();
+                ImGui::SetCursorScreenPos( la );
+                if( ImGui::InvisibleButton( "lixo", ImVec2( lado, lado ) ) ) {
+                    apagar_mundo = lixeira_mundo;
+                    clicou = false;
+                }
+                const bool hl = ImGui::IsItemHovered();
+                if( hl ) {
+                    ImGui::SetTooltip( "Apagar este mundo" );
+                    algum_hover = true;
+                }
+                ImGui::SetCursorScreenPos( cur );
+                dl->AddRectFilled( la, ImVec2( la.x + lado, la.y + lado ), ImGui::GetColorU32( hl ?
+                                   ImVec4( 0.55f, 0.16f, 0.14f, 1.0f ) : ui_estilo::cor_cartao_claro ), 6.0f );
+                desenhar_lixeira( dl, ImVec2( la.x + lado * 0.5f, la.y + lado * 0.5f ), lado * 0.32f,
+                                  ImGui::GetColorU32( hl ? ImVec4( 1, 0.85f, 0.85f, 1 ) : ui_estilo::cor_suave ) );
+                dir_x = la.x - 4.0f;
+            }
             if( !direita.empty() ) {
                 const ImVec2 td = ImGui::CalcTextSize( direita.c_str() );
-                dl->AddText( ImVec2( b.x - td.x - 14.0f, a.y + 13.0f ), ImGui::GetColorU32( ui_estilo::cor_suave ),
+                dl->AddText( ImVec2( dir_x - td.x - 14.0f, a.y + 13.0f ), ImGui::GetColorU32( ui_estilo::cor_suave ),
                              direita.c_str() );
             }
             if( !texto.empty() ) {
@@ -1268,7 +1313,7 @@ class menu_principal_novo : public cataimgui::window
                             }
                         }
                         cartao( static_cast<int>( i ), nome, quem,
-                                string_format( saves == 1 ? "%d personagem" : "%d personagens", saves ) );
+                                string_format( saves == 1 ? "%d personagem" : "%d personagens", saves ), nome );
                     }
                     break;
                 }
@@ -1281,7 +1326,7 @@ class menu_principal_novo : public cataimgui::window
                         WORLD *w = world_generator->get_world( nome );
                         const int mods = w ? static_cast<int>( w->active_mod_order.size() ) : 0;
                         cartao( static_cast<int>( i + 1 ), nome, "Ver mods, copiar opções, apagar ou reiniciar.",
-                                string_format( "%d mods", mods ) );
+                                string_format( "%d mods", mods ), nome );
                     }
                     break;
                 }
@@ -1399,9 +1444,15 @@ bool main_menu::opening_screen()
 #endif
 
     ui_adaptor ui;
+    // Com a nova interface, o menu antigo (ASCII) nunca aparece: nem atrás das
+    // telas abertas pelo menu (criar mundo, mods...), quando a janela nova sai da frente.
+    const bool menu_novo_ligado = novo != nullptr;
     ui.on_redraw( [&]( const ui_adaptor & ) {
-        if( !novo ) {
+        if( !menu_novo_ligado ) {
             print_menu( w_open, sel1, menu_offset, sel_line );
+        } else if( !novo ) {
+            werase( w_open );
+            wnoutrefresh( w_open );
         }
     } );
     ui.on_screen_resize( [this]( ui_adaptor & ui ) {
@@ -1449,6 +1500,31 @@ bool main_menu::opening_screen()
             } else {
                 novo = std::make_unique<menu_principal_novo>( *this );
             }
+            continue;
+        }
+        if( novo && !novo->apagar_mundo.empty() ) {
+            // Lixeira no cartão do mundo.
+            const std::string nome = novo->apagar_mundo;
+            novo->apagar_mundo.clear();
+            const int foco_antes = novo->foco;
+            const int marcado_antes = novo->marcado_esquerda;
+            novo.reset();
+            if( world_generator->get_world( nome ) != nullptr &&
+                query_yn( string_format( "Apagar o mundo \"%s\" e todos os personagens dele?  Não dá para desfazer.", nome ) ) ) {
+                const std::vector<std::string> nomes = world_generator->all_worldnames();
+                // NOLINTNEXTLINE(cata-use-localized-sorting)
+                if( last_world_pos > 0 && last_world_pos < nomes.size() && nome <= nomes[last_world_pos] ) {
+                    last_world_pos--;
+                }
+                world_generator->delete_world( nome, true );
+                savegames.clear();
+                MAPBUFFER.clear();
+                overmap_buffer.clear();
+                sel2 = 0;
+            }
+            novo = std::make_unique<menu_principal_novo>( *this );
+            novo->foco = foco_antes;
+            novo->marcado_esquerda = marcado_antes;
             continue;
         }
         if( novo && novo->confirmar ) {
@@ -1970,6 +2046,154 @@ static std::optional<std::chrono::seconds> get_playtime_from_save( const WORLD *
     return pt_seconds;
 }
 
+// Nova interface: escolher o personagem do mundo, com lixeira para apagar.
+// Apagar move os arquivos do personagem para a pasta "graveyard" (dá para recuperar à mão).
+static bool apagar_personagem( WORLD *w, const save_t &sv )
+{
+    const cata_path pasta = w->folder_path();
+    const cata_path cemiterio = PATH_INFO::graveyarddir_path() / ( "apagado-" + sv.base_path() );
+    assure_dir_exist( cemiterio );
+    bool ok = true;
+    for( const cata_path &arq : get_files_from_path( sv.base_path() + ".", pasta ) ) {
+        const cata_path destino = cemiterio / arq.get_relative_path().filename();
+        if( !rename_file( arq, destino ) && !remove_file( arq ) ) {
+            ok = false;
+        }
+    }
+    w->world_saves.erase( std::remove_if( w->world_saves.begin(), w->world_saves.end(),
+    [&]( const save_t &s ) {
+        return s.base_path() == sv.base_path();
+    } ), w->world_saves.end() );
+    return ok;
+}
+
+bool main_menu::escolher_personagem_novo( const std::string &worldname )
+{
+    WORLD *cur_world = world_generator->get_world( worldname );
+    const ui_estilo::tema &tema = ui_estilo::laranja;
+    int sel = 0;
+    bool rolar = true;
+    int ultimo_hover = -1;
+    int escolhido = -1;
+    std::string apagar;
+    ui_dialogos::janela_livre j( "##personagens", tema, 760.0f, 0.8f );
+    const auto tempo = [&]( const save_t &sv ) -> std::string {
+        std::optional<std::chrono::seconds> playtime = get_playtime_from_save( cur_world, sv );
+        if( !playtime ) {
+            return std::string();
+        }
+        const long long t = playtime->count();
+        return string_format( "jogado por %lldh%02lld", t / 3600, ( t % 3600 ) / 60 );
+    };
+    j.corpo = [&]() {
+        ImGui::SetWindowFontScale( 1.4f );
+        ImGui::PushStyleColor( ImGuiCol_Text, tema.texto_claro );
+        ImGui::TextUnformatted( "Carregar personagem" );
+        ImGui::PopStyleColor();
+        ImGui::SetWindowFontScale( 1.0f );
+        ui_estilo::suave( string_format( "Mundo: %s", worldname ).c_str() );
+        ImGui::Spacing();
+        const float rodape = ImGui::GetFrameHeightWithSpacing() * 2.0f + 6.0f;
+        if( ImGui::BeginChild( "lista", ImVec2( 0.0f, ImGui::GetContentRegionAvail().y - rodape ), ImGuiChildFlags_None,
+                               ImGuiWindowFlags_NoNavInputs ) ) {
+            if( savegames.empty() ) {
+                ui_estilo::suave( "Este mundo não tem mais personagens." );
+            }
+            for( int i = 0; i < static_cast<int>( savegames.size() ); ++i ) {
+                const save_t &sv = savegames[i];
+                const bool eh = i == sel;
+                ImGui::PushID( i );
+                const bool h = ui_dialogos::cartao( "p", eh, tema, [&]() {
+                    const float w = ImGui::GetContentRegionAvail().x;
+                    ImGui::SetWindowFontScale( 1.15f );
+                    ImGui::AlignTextToFramePadding();
+                    ImGui::TextUnformatted( sv.decoded_name().c_str() );
+                    ImGui::SetWindowFontScale( 1.0f );
+                    const std::string t = tempo( sv );
+                    if( !t.empty() ) {
+                        ImGui::SameLine( 0.0f, 14.0f );
+                        ui_estilo::suave( t.c_str() );
+                    }
+                    ImGui::SameLine( std::max( ImGui::GetCursorPosX() + 10.0f, w - 210.0f ) );
+                    if( ui_estilo::botao_principal( "Jogar", tema, ImVec2( 110.0f, 0.0f ) ) ) {
+                        escolhido = i;
+                    }
+                    ImGui::SameLine( 0.0f, 8.0f );
+                    ImGui::PushStyleColor( ImGuiCol_ButtonHovered, ImVec4( 0.55f, 0.16f, 0.14f, 1.0f ) );
+                    if( ui_estilo::botao_secundario( "Apagar", ImVec2( 80.0f, 0.0f ) ) ) {
+                        sel = i;
+                        apagar = "sim";
+                    }
+                    ImGui::PopStyleColor();
+                } );
+                ImGui::PopID();
+                if( h && ui_dialogos::mouse_mexeu() && ultimo_hover != i ) {
+                    ultimo_hover = i;
+                    sel = i;
+                }
+                if( eh && rolar ) {
+                    ImGui::SetScrollHereY( 0.5f );
+                    rolar = false;
+                }
+                ImGui::Dummy( ImVec2( 0.0f, 2.0f ) );
+            }
+        }
+        ImGui::EndChild();
+        ImGui::Spacing();
+        ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted( "8/2: escolher  ·  Enter, Espaço ou 5: jogar  ·  Del: apagar  ·  Esc: voltar" );
+        ImGui::PopStyleColor();
+        ImGui::SameLine( ImGui::GetWindowContentRegionMax().x - 120.0f );
+        if( ui_estilo::botao_secundario( "Voltar", ImVec2( 120.0f, 0.0f ) ) ) {
+            j.acao = "VOLTAR";
+        }
+    };
+    while( true ) {
+        const int ch = j.proxima_tecla();
+        const std::string acao = j.pegar_acao();
+        const int total = static_cast<int>( savegames.size() );
+        if( acao == "VOLTAR" ) {
+            return false;
+        }
+        if( ch != 0 ) {
+            const int np = ui_dialogos::tecla_numpad( ch );
+            if( ch == KEY_ESCAPE ) {
+                return false;
+            } else if( total > 0 && ( ch == KEY_UP || np == '8' ) ) {
+                sel = ( sel + total - 1 ) % total;
+                rolar = true;
+            } else if( total > 0 && ( ch == KEY_DOWN || np == '2' ) ) {
+                sel = ( sel + 1 ) % total;
+                rolar = true;
+            } else if( total > 0 && ( ch == '\n' || ch == '\r' || ch == KEY_ENTER || ch == ' ' || np == '5' ) ) {
+                escolhido = sel;
+            } else if( total > 0 && ( ch == KEY_DC || ch == 127 ) ) {
+                apagar = "sim";
+            }
+        }
+        if( escolhido >= 0 && escolhido < total ) {
+            return main_menu::load_game( worldname, savegames[escolhido] );
+        }
+        escolhido = -1;
+        if( !apagar.empty() && total > 0 ) {
+            apagar.clear();
+            const save_t sv = savegames[sel];
+            const ui_dialogos::oculta_livre o( j );
+            if( query_yn( string_format( "Apagar o personagem \"%s\"?  Os arquivos vão para a pasta \"graveyard\".",
+                                         sv.decoded_name() ) ) ) {
+                if( !apagar_personagem( cur_world, sv ) ) {
+                    popup( "Não consegui mover todos os arquivos do personagem." );
+                }
+                savegames.erase( savegames.begin() + sel );
+                sel = std::max( 0, std::min( sel, static_cast<int>( savegames.size() ) - 1 ) );
+                rolar = true;
+            }
+        }
+        apagar.clear();
+    }
+}
+
 bool main_menu::load_character_tab( const std::string &worldname )
 {
     WORLD *cur_world = world_generator->get_world( worldname );
@@ -1986,6 +2210,10 @@ bool main_menu::load_character_tab( const std::string &worldname )
         //~ %s = world name
         popup( _( "%s has no characters to load!" ), worldname );
         return false;
+    }
+
+    if( ui_dialogos::ativo() ) {
+        return escolher_personagem_novo( worldname );
     }
 
     uilist mmenu;

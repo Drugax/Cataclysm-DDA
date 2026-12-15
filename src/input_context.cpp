@@ -35,6 +35,8 @@
 #include "string_input_popup.h"
 #include "translations.h"
 #include "ui_manager.h"
+#include "ui_dialogos.h"
+#include "ui_estilo.h"
 
 enum class kb_menu_status {
     remove, reset, add, add_global, execute, show, filter
@@ -980,6 +982,301 @@ action_id input_context::display_menu( bool permit_execute_action )
     []( const std::string & a ) {
         return a == ANY_INPUT || a == COORDINATE;
     } ), org_registered_actions.end() );
+
+    // ---------------------------------------------------------------------
+    // Nova interface: lista de teclas em cartões (ImGui).
+    // ---------------------------------------------------------------------
+    if( ui_dialogos::ativo() ) {
+        const ui_estilo::tema &tema = ui_estilo::anil;
+        ui_dialogos::janela_livre j( "##teclas", tema, 1100.0f, 0.92f );
+        std::vector<std::string> lista = org_registered_actions;
+        int sel = 0;
+        bool rolar = true;
+        int ultimo_hover = -1;
+        bool fim = false;
+        const ImVec4 cor_local( 0.45f, 0.85f, 0.5f, 1.0f );
+        const ImVec4 cor_global( 0.8f, 0.8f, 0.82f, 1.0f );
+        const ImVec4 cor_sem( 1.0f, 0.5f, 0.45f, 1.0f );
+
+        struct info_acao {
+            bool local = false;
+            bool vazia = true;
+            bool mudada = false;
+        };
+        // Teclas que nenhuma ação desta tela usa (para saber o que está livre).
+        std::vector<std::string> livres;
+        const auto calcular_livres = [&]() {
+            livres.clear();
+            static const std::string candidatas =
+                "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%&*()-_=+[]{};:'\",.<>/?\\|`~^";
+            for( const char ch : candidatas ) {
+                const int c = static_cast<unsigned char>( ch );
+                bool usada = !get_conflicts( input_event( c, input_event_t::keyboard_char ), "" ).empty();
+                if( !usada ) {
+                    if( c >= 'A' && c <= 'Z' ) {
+                        usada = !get_conflicts( input_event( { keymod_t::shift }, c - 'A' + 'a',
+                                                             input_event_t::keyboard_code ), "" ).empty();
+                    } else {
+                        usada = !get_conflicts( input_event( c, input_event_t::keyboard_code ), "" ).empty();
+                    }
+                }
+                if( !usada ) {
+                    livres.emplace_back( 1, ch );
+                }
+            }
+        };
+        calcular_livres();
+        const auto info = [&]( const std::string & id ) {
+            info_acao r;
+            bool overwrite_default = false;
+            const action_attributes &attributes = inp_mngr.get_action_attributes( id, category, &overwrite_default );
+            bool basic_overwrite_default = false;
+            const action_attributes &basic = inp_mngr.get_action_attributes( id, category,
+                                             &basic_overwrite_default, true );
+            r.local = overwrite_default;
+            r.vazia = attributes.input_events.empty();
+            r.mudada = overwrite_default != basic_overwrite_default || attributes.input_events != basic.input_events;
+            return r;
+        };
+
+        j.corpo = [&]() {
+            ImGui::SetWindowFontScale( 1.4f );
+            ImGui::PushStyleColor( ImGuiCol_Text, tema.texto_claro );
+            ImGui::TextUnformatted( "Teclas" );
+            ImGui::PopStyleColor();
+            ImGui::SetWindowFontScale( 1.0f );
+            ImGui::PushStyleColor( ImGuiCol_Text, cor_local );
+            ImGui::TextUnformatted( "verde: só nesta tela" );
+            ImGui::PopStyleColor();
+            ImGui::SameLine( 0.0f, 16.0f );
+            ImGui::PushStyleColor( ImGuiCol_Text, cor_global );
+            ImGui::TextUnformatted( "cinza: no jogo todo" );
+            ImGui::PopStyleColor();
+            ImGui::SameLine( 0.0f, 16.0f );
+            ImGui::PushStyleColor( ImGuiCol_Text, cor_sem );
+            ImGui::TextUnformatted( "vermelho: sem tecla" );
+            ImGui::PopStyleColor();
+            ImGui::SameLine( 0.0f, 16.0f );
+            ui_estilo::suave( "\"mudada\": você alterou" );
+            // Teclas livres nesta tela, em pílulas pequenas.
+            {
+                ImGui::AlignTextToFramePadding();
+                ui_estilo::suave( livres.empty() ? "Teclas livres nesta tela: nenhuma" : "Teclas livres nesta tela:" );
+                const float x_max = ImGui::GetWindowContentRegionMax().x;
+                ImGui::SameLine();
+                for( const std::string &k : livres ) {
+                    const float w = ImGui::CalcTextSize( k.c_str() ).x + 16.0f;
+                    if( ImGui::GetCursorPosX() + w > x_max ) {
+                        ImGui::NewLine();
+                    }
+                    ui_estilo::pilula( k.c_str(), ui_estilo::cor_cartao_claro, cor_local );
+                    ImGui::SameLine( 0.0f, 4.0f );
+                }
+                ImGui::NewLine();
+            }
+            j.desenhar_filtro();
+            const float rodape = ImGui::GetFrameHeightWithSpacing() * 2.0f + 10.0f;
+            ImGui::PushStyleColor( ImGuiCol_ChildBg, ui_estilo::cor_cartao );
+            ImGui::PushStyleVar( ImGuiStyleVar_WindowPadding, ImVec2( 10.0f, 10.0f ) );
+            if( ImGui::BeginChild( "lista", ImVec2( 0.0f, ImGui::GetContentRegionAvail().y - rodape ),
+                                   ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding, ImGuiWindowFlags_NoNavInputs ) ) {
+                if( lista.empty() ) {
+                    ui_estilo::suave( "Nenhuma ação encontrada com essa busca." );
+                }
+                for( int i = 0; i < static_cast<int>( lista.size() ); ++i ) {
+                    const std::string &id = lista[i];
+                    const info_acao inf = info( id );
+                    const bool eh = i == sel;
+                    ImGui::PushID( i );
+                    const bool h = ui_dialogos::cartao( "a", eh, tema, [&]() {
+                        const float w = ImGui::GetContentRegionAvail().x;
+                        const float col = std::max( w * 0.45f, 260.0f );
+                        ImGui::AlignTextToFramePadding();
+                        ImGui::PushTextWrapPos( ImGui::GetCursorPosX() + col - 12.0f );
+                        ImGui::TextWrapped( "%s", get_action_name( id ).c_str() );
+                        ImGui::PopTextWrapPos();
+                        ImGui::SameLine( col );
+                        const ImVec4 cor = inf.vazia ? cor_sem : inf.local ? cor_local : cor_global;
+                        if( inf.vazia ) {
+                            ui_estilo::pilula( "sem tecla", ImVec4( 0.35f, 0.13f, 0.12f, 1.0f ), cor );
+                        } else {
+                            bool local_tmp = false;
+                            const std::vector<input_event> &evs = inp_mngr.get_input_for_action( id, category, &local_tmp );
+                            int n = 0;
+                            for( const input_event &ev : evs ) {
+                                if( !is_event_type_enabled( ev.type ) ) {
+                                    continue;
+                                }
+                                if( n++ > 0 ) {
+                                    ImGui::SameLine( 0.0f, 4.0f );
+                                }
+                                ui_estilo::pilula( ev.long_description().c_str(), ui_estilo::cor_cartao_claro, cor );
+                            }
+                        }
+                        if( inf.mudada ) {
+                            ImGui::SameLine( 0.0f, 8.0f );
+                            ui_estilo::pilula( "mudada", tema.fundo_suave, tema.texto_claro );
+                        }
+                    } );
+                    ImGui::PopID();
+                    if( h && ImGui::IsMouseClicked( ImGuiMouseButton_Left ) ) {
+                        sel = i;
+                    }
+                    if( h && ui_dialogos::mouse_mexeu() && ultimo_hover != i ) {
+                        ultimo_hover = i;
+                        sel = i;
+                    }
+                    if( eh && rolar ) {
+                        ImGui::SetScrollHereY( 0.5f );
+                        rolar = false;
+                    }
+                    ImGui::Dummy( ImVec2( 0.0f, 1.0f ) );
+                }
+            }
+            ImGui::EndChild();
+            ImGui::PopStyleVar();
+            ImGui::PopStyleColor();
+            // Botões para a ação marcada
+            ImGui::Spacing();
+            const bool tem = !lista.empty();
+            info_acao inf;
+            if( tem ) {
+                inf = info( lista[sel] );
+            }
+            ImGui::BeginDisabled( !tem );
+            if( ui_estilo::botao_secundario( "+ Tecla nesta tela" ) ) {
+                j.acao = "ADD_LOCAL";
+            }
+            ImGui::SameLine( 0.0f, 6.0f );
+            ImGui::BeginDisabled( inf.local );
+            if( ui_estilo::botao_secundario( "+ Tecla no jogo todo" ) ) {
+                j.acao = "ADD_GLOBAL";
+            }
+            ImGui::EndDisabled();
+            ImGui::SameLine( 0.0f, 6.0f );
+            ImGui::BeginDisabled( !inf.local && inf.vazia );
+            if( ui_estilo::botao_secundario( "Tirar tecla" ) ) {
+                j.acao = "REMOVE";
+            }
+            ImGui::EndDisabled();
+            ImGui::SameLine( 0.0f, 6.0f );
+            ImGui::BeginDisabled( !inf.mudada );
+            if( ui_estilo::botao_secundario( "Voltar ao padrão" ) ) {
+                j.acao = "RESET";
+            }
+            ImGui::EndDisabled();
+            if( permit_execute_action ) {
+                ImGui::SameLine( 0.0f, 6.0f );
+                if( ui_estilo::botao_secundario( "Fazer esta ação" ) ) {
+                    j.acao = "EXECUTE";
+                }
+            }
+            ImGui::EndDisabled();
+            ImGui::SameLine( ImGui::GetWindowContentRegionMax().x - 140.0f );
+            if( ui_estilo::botao_principal( "Fechar", tema, ImVec2( 140.0f, 0.0f ) ) ) {
+                j.acao = "QUIT";
+            }
+            ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
+            ImGui::TextUnformatted( permit_execute_action ?
+                                    "8/2: escolher  ·  +: nesta tela  ·  =: no jogo todo  ·  -: tirar  ·  *: padrão  ·  "
+                                    "Enter ou 5: fazer a ação  ·  / ou F: buscar  ·  Esc: fechar" :
+                                    "8/2: escolher  ·  Enter, 5 ou +: tecla nesta tela  ·  =: no jogo todo  ·  -: tirar  ·  "
+                                    "*: padrão  ·  / ou F: buscar  ·  Esc: fechar" );
+            ImGui::PopStyleColor();
+        };
+
+        std::string filtro_visto;
+        while( !fim ) {
+            const int ch = j.proxima_tecla();
+            std::string acao = j.pegar_acao();
+            if( j.get_filter() != filtro_visto ) {
+                filtro_visto = j.get_filter();
+                lista = filter_strings_by_phrase( org_registered_actions, filtro_visto );
+                sel = 0;
+                rolar = true;
+            }
+            const int total = static_cast<int>( lista.size() );
+            if( acao.empty() && ch != 0 ) {
+                const int np = ui_dialogos::tecla_numpad( ch );
+                if( ch == KEY_ESCAPE ) {
+                    acao = "QUIT";
+                } else if( ch == 'f' || ch == 'F' ) {
+                    j.filtrar( true );
+                } else if( ch == KEY_UP || np == '8' ) {
+                    sel = total > 0 ? ( sel + total - 1 ) % total : 0;
+                    rolar = true;
+                } else if( ch == KEY_DOWN || np == '2' ) {
+                    sel = total > 0 ? ( sel + 1 ) % total : 0;
+                    rolar = true;
+                } else if( ch == KEY_PPAGE || np == '9' ) {
+                    sel = std::max( 0, sel - 10 );
+                    rolar = true;
+                } else if( ch == KEY_NPAGE || np == '3' ) {
+                    sel = std::max( 0, std::min( total - 1, sel + 10 ) );
+                    rolar = true;
+                } else if( ch == '+' ) {
+                    acao = "ADD_LOCAL";
+                } else if( ch == '=' ) {
+                    acao = "ADD_GLOBAL";
+                } else if( ch == '-' ) {
+                    acao = "REMOVE";
+                } else if( ch == '*' ) {
+                    acao = "RESET";
+                } else if( ch == '.' && permit_execute_action ) {
+                    acao = "EXECUTE";
+                } else if( ch == '\n' || ch == '\r' || ch == KEY_ENTER || ch == ' ' || np == '5' ) {
+                    acao = permit_execute_action ? "EXECUTE" : "ADD_LOCAL";
+                }
+            }
+            if( acao.empty() ) {
+                continue;
+            }
+            if( acao == "QUIT" ) {
+                break;
+            }
+            if( lista.empty() ) {
+                continue;
+            }
+            sel = clamp( sel, 0, total - 1 );
+            const std::string action_id = lista[sel];
+            bool is_local = false;
+            const action_attributes &attrs = inp_mngr.get_action_attributes( action_id, category, &is_local );
+            const bool is_empty = attrs.input_events.empty();
+            const std::string name = get_action_name( action_id );
+            // Ao pôr uma tecla nova, a lista (com as teclas livres) fica visível atrás da pergunta.
+            std::optional<ui_dialogos::oculta_livre> o;
+            if( acao != "ADD_LOCAL" && acao != "ADD_GLOBAL" ) {
+                o.emplace( j );
+            }
+            if( acao == "REMOVE" ) {
+                if( is_local || !is_empty ) {
+                    changed = action_remove( name, action_id, is_local, is_empty ) || changed;
+                }
+            } else if( acao == "RESET" ) {
+                changed = action_reset( action_id ) || changed;
+            } else if( acao == "ADD_GLOBAL" && is_local ) {
+                popup( _( "There are already local keybindings defined for this action, please remove them first." ) );
+            } else if( acao == "ADD_LOCAL" ) {
+                changed = action_add( name, action_id, is_local, kb_menu_status::add ) || changed;
+            } else if( acao == "ADD_GLOBAL" ) {
+                changed = action_add( name, action_id, is_local, kb_menu_status::add_global ) || changed;
+            } else if( acao == "EXECUTE" && permit_execute_action ) {
+                action_to_execute = look_up_action( action_id );
+                fim = true;
+            }
+            calcular_livres();
+        }
+        if( changed && query_yn( _( "Save changes?" ) ) ) {
+            try {
+                inp_mngr.save();
+            } catch( std::exception &err ) {
+                popup( _( "saving keybindings failed: %s" ), err.what() );
+            }
+        } else if( changed ) {
+            inp_mngr.action_contexts.swap( old_action_contexts );
+        }
+        return action_to_execute;
+    }
 
     std::string action;
     keybindings_ui kb_menu( permit_execute_action, this );

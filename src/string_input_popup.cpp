@@ -19,6 +19,7 @@
 #include "uilist.h"
 #include "ui_manager.h"
 #include "uistate.h"
+#include "ui_dialogos.h"
 #include "wcwidth.h"
 
 #if defined(TILES)
@@ -381,6 +382,24 @@ std::optional<int64_t> string_input_popup::query_int64_t( const bool loop, const
 
 const std::string &string_input_popup::query_string( const bool loop, const bool draw_only )
 {
+    // Nova interface: caixa ImGui no lugar da caixa ASCII, quando é uma caixa simples
+    // (janela própria, sem atalhos extras e sem contexto de teclas de fora).
+    if( ui_dialogos::ativo() && !custom_window && loop && !draw_only && callbacks.empty() &&
+        custom_actions.empty() && ctxt == nullptr ) {
+        const std::optional<std::string> r = ui_dialogos::digitar( remove_color_tags( _title ),
+                                             _description, _text, _max_length, _only_digits );
+        _canceled = !r.has_value();
+        _confirmed = r.has_value();
+        _handled = true;
+        _position = -1;
+        if( r ) {
+            _text = *r;
+            add_to_history( _text );
+        } else {
+            _text.clear();
+        }
+        return _text;
+    }
     if( !custom_window && !w_full ) {
         create_window();
         _position = -1;

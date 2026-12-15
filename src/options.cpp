@@ -19,6 +19,7 @@
 #include "game.h"
 #include "game_constants.h"
 #include "generic_factory.h"
+#include "input.h"
 #include "input_context.h"
 #include "input_popup.h"
 #include "json.h"
@@ -39,6 +40,10 @@
 #include "try_parse_integer.h"
 #include "ui_manager.h"
 #include "worldfactory.h"
+#include "ui_dialogos.h"
+#include "ui_estilo.h"
+#include "cata_imgui.h"
+#include "imgui/imgui.h"
 
 #if defined(TILES)
 #include "cata_tiles.h"
@@ -3376,6 +3381,389 @@ std::string options_manager::show( bool ingame, const bool world_options_only, b
         groups_state.emplace( g.id_, false );
     }
 
+    // ---------------------------------------------------------------------
+    // Nova interface: tela de configurações em ImGui.
+    // ---------------------------------------------------------------------
+    int resposta_salvar = -1;   // -1 = perguntar, 0 = descartar, 1 = salvar
+    const bool estilo_novo = ui_dialogos::ativo();
+    if( estilo_novo ) {
+        const ui_estilo::tema &tema = ui_estilo::azul;
+        int pagina = world_options_only ? iWorldOptPage : 0;
+        int sel = 0;
+        bool rolar = true;
+        int ultimo_hover = -1;
+        std::string retorno;
+        ui_dialogos::janela_livre j( "##opcoes", tema, 1280.0f, 0.94f );
+
+        const auto opcoes_da_pagina = [&]() -> options_container & {
+            return ( ingame || world_options_only ) && pagina == iWorldOptPage ? ACTIVE_WORLD_OPTIONS : OPTIONS;
+        };
+        // Linhas visíveis da página (índices em page.items_).
+        std::vector<int> linhas;
+        const auto montar = [&]() {
+            linhas.clear();
+            const std::string f = j.get_filter();
+            options_container &cont = opcoes_da_pagina();
+            const std::vector<PageItem> &itens = pages_[pagina].items_;
+            for( int i = 0; i < static_cast<int>( itens.size() ); ++i ) {
+                const PageItem &it = itens[i];
+                if( it.type == ItemType::BlankLine ) {
+                    continue;
+                }
+                if( !f.empty() ) {
+                    if( it.type == ItemType::Option ) {
+                        const auto o = cont.find( it.data );
+                        if( o != cont.end() && ( lcmatch( o->second.getMenuText(), f ) ||
+                                                 lcmatch( o->second.getTooltip(), f ) ) ) {
+                            linhas.push_back( i );
+                        }
+                    }
+                    continue;
+                }
+                if( it.type == ItemType::GroupHeader || groups_state[it.group] ) {
+                    linhas.push_back( i );
+                }
+            }
+            sel = linhas.empty() ? 0 : clamp<int>( sel, 0, static_cast<int>( linhas.size() ) - 1 );
+        };
+        const auto mudar_pagina = [&]( int nova ) {
+            if( world_options_only ) {
+                return;
+            }
+            const int n = static_cast<int>( pages_.size() );
+            pagina = ( nova % n + n ) % n;
+            sel = 0;
+            rolar = true;
+            sfx::play_variant_sound( "menu_move", "default", 100 );
+        };
+        // Mesma lógica da tela antiga: "LEFT", "RIGHT" ou "CONFIRM".
+        const auto usar_opcao = [&]( const PageItem & it, const std::string & action ) {
+            if( it.type == ItemType::GroupHeader ) {
+                bool &state = groups_state[it.data];
+                state = !state;
+                return;
+            }
+            if( it.type != ItemType::Option ) {
+                return;
+            }
+            cOpt &current_opt = opcoes_da_pagina()[it.data];
+#if defined(LOCALIZE)
+            if( current_opt.getName() == "USE_LANG" ) {
+                current_opt.setValue( select_language() );
+                return;
+            }
+#endif
+            if( current_opt.hasPrerequisite() && !current_opt.checkPrerequisite() ) {
+                popup( _( "Prerequisite for this option not met!\n(%s)" ),
+                       get_options().get_option( current_opt.getPrerequisite() ).getMenuText() );
+                return;
+            }
+            if( current_opt.getType() == "string_input" ) {
+                current_opt.setNext();   // abre a caixa de digitar
+            } else if( action == "LEFT" ) {
+                current_opt.setPrev();
+            } else if( action == "RIGHT" ) {
+                current_opt.setNext();
+            } else if( action == "CONFIRM" ) {
+                if( current_opt.getType() == "bool" || current_opt.getType() == "string_select" ||
+                    current_opt.getType() == "string_input" || current_opt.getType() == "int_map" ) {
+                    current_opt.setNext();
+                } else if( current_opt.getType() == "int" ) {
+                    number_input_popup<int> pop( 0, current_opt.value_as<int>() );
+                    pop.set_label( current_opt.getMenuText() );
+                    current_opt.setValue( pop.query() );
+                } else {
+                    number_input_popup<float> pop( 0, current_opt.value_as<float>() );
+                    pop.set_label( current_opt.getMenuText() );
+                    current_opt.setValue( pop.query() );
+                }
+            }
+        };
+
+        j.corpo = [&]() {
+            montar();
+            ImGui::SetWindowFontScale( 1.4f );
+            ImGui::PushStyleColor( ImGuiCol_Text, tema.texto_claro );
+            ImGui::TextUnformatted( world_options_only ? "Opções do mundo" : "Configurações" );
+            ImGui::PopStyleColor();
+            ImGui::SetWindowFontScale( 1.0f );
+            ui_estilo::suave( world_options_only ? "Regras deste mundo. Elas valem para todos os personagens dele." :
+                              "As mudanças são aplicadas quando você salvar." );
+            ImGui::Spacing();
+            if( !world_options_only ) {
+                for( int i = 0; i < static_cast<int>( pages_.size() ); ++i ) {
+                    if( i > 0 ) {
+                        ImGui::SameLine( 0.0f, 4.0f );
+                    }
+                    const std::string nome = ingame && i == iWorldOptPage ? std::string( _( "Current world" ) ) :
+                                             pages_[i].name_.translated();
+                    ImGui::PushID( i );
+                    if( ui_dialogos::pilula( nome.c_str(), i == pagina, tema ) && i != pagina ) {
+                        j.acao = string_format( "PAGINA:%d", i );
+                    }
+                    ImGui::PopID();
+                }
+            }
+            j.desenhar_filtro();
+            const float rodape = ImGui::GetFrameHeightWithSpacing() * 2.0f + 10.0f;
+            const float alt = ImGui::GetContentRegionAvail().y - rodape;
+            const float esq = ImGui::GetContentRegionAvail().x * 0.6f;
+            options_container &cont = opcoes_da_pagina();
+            const std::vector<PageItem> &itens = pages_[pagina].items_;
+            ImGui::PushStyleColor( ImGuiCol_ChildBg, ui_estilo::cor_cartao );
+            ImGui::PushStyleVar( ImGuiStyleVar_WindowPadding, ImVec2( 10.0f, 10.0f ) );
+            if( ImGui::BeginChild( "lista", ImVec2( esq, alt ), ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding,
+                                   ImGuiWindowFlags_NoNavInputs ) ) {
+                if( linhas.empty() ) {
+                    ui_estilo::suave( "Nenhuma opção encontrada com essa busca (a busca olha só esta aba)." );
+                }
+                for( int l = 0; l < static_cast<int>( linhas.size() ); ++l ) {
+                    const PageItem &it = itens[linhas[l]];
+                    const bool eh = l == sel;
+                    ImGui::PushID( l );
+                    bool h = false;
+                    if( it.type == ItemType::GroupHeader ) {
+                        const bool aberto = groups_state[it.data];
+                        h = ui_dialogos::cartao( "g", eh, tema, [&]() {
+                            ImDrawList *dl = ImGui::GetWindowDrawList();
+                            const ImVec2 p0 = ImGui::GetCursorScreenPos();
+                            const float fh = ImGui::GetFrameHeight();
+                            const ImVec2 c( p0.x + 7.0f, p0.y + fh * 0.5f );
+                            const ImU32 cor = ImGui::GetColorU32( tema.destaque_claro );
+                            if( aberto ) {
+                                dl->AddTriangleFilled( ImVec2( c.x - 5, c.y - 3 ), ImVec2( c.x + 5, c.y - 3 ), ImVec2( c.x, c.y + 4 ), cor );
+                            } else {
+                                dl->AddTriangleFilled( ImVec2( c.x - 3, c.y - 5 ), ImVec2( c.x + 4, c.y ), ImVec2( c.x - 3, c.y + 5 ), cor );
+                            }
+                            ImGui::Dummy( ImVec2( 18.0f, fh ) );
+                            ImGui::SameLine();
+                            ImGui::AlignTextToFramePadding();
+                            ImGui::PushStyleColor( ImGuiCol_Text, tema.texto_claro );
+                            ImGui::TextUnformatted( find_group( it.data ).name_.translated().c_str() );
+                            ImGui::PopStyleColor();
+                            ImGui::SameLine();
+                            ui_estilo::suave( aberto ? "(clique para fechar)" : "(clique para abrir)" );
+                        } );
+                        if( h && ImGui::IsMouseClicked( ImGuiMouseButton_Left ) && j.acao.empty() ) {
+                            sel = l;
+                            j.acao = "CONFIRM";
+                        }
+                    } else {
+                        const auto o = cont.find( it.data );
+                        if( o == cont.end() ) {
+                            ImGui::PopID();
+                            continue;
+                        }
+                        const cOpt &opt = o->second;
+                        const bool bloqueada = opt.hasPrerequisite() && !opt.checkPrerequisite();
+                        h = ui_dialogos::cartao( "o", eh, tema, [&]() {
+                            const float w = ImGui::GetContentRegionAvail().x;
+                            const float col = std::max( w * 0.55f, w - 300.0f );
+                            ImGui::AlignTextToFramePadding();
+                            ImGui::PushStyleColor( ImGuiCol_Text, bloqueada ? ui_estilo::cor_apagado : ui_estilo::cor_texto );
+                            ImGui::PushTextWrapPos( ImGui::GetCursorPosX() + col - 12.0f );
+                            ImGui::TextWrapped( "%s", opt.getMenuText().c_str() );
+                            ImGui::PopTextWrapPos();
+                            ImGui::PopStyleColor();
+                            ImGui::SameLine( col );
+                            ImGui::BeginDisabled( bloqueada );
+                            const std::string v = opt.getValue();
+                            const bool desligado = v == "false" || v == "disabled" || v == "off";
+                            if( opt.getType() == "bool" ) {
+                                ImGui::PushStyleColor( ImGuiCol_Button, desligado ? ui_estilo::cor_cartao_claro :
+                                                       ImVec4( 0.18f, 0.45f, 0.25f, 1.0f ) );
+                                ImGui::PushStyleColor( ImGuiCol_ButtonHovered, desligado ? ImVec4( 0.24f, 0.26f, 0.29f, 1.0f ) :
+                                                       ImVec4( 0.22f, 0.55f, 0.3f, 1.0f ) );
+                                ImGui::PushStyleVar( ImGuiStyleVar_FrameRounding, 12.0f );
+                                if( ImGui::Button( desligado ? "Desligado" : "Ligado", ImVec2( 110.0f, 0.0f ) ) ) {
+                                    sel = l;
+                                    j.acao = "CONFIRM";
+                                }
+                                ImGui::PopStyleVar();
+                                ImGui::PopStyleColor( 2 );
+                            } else if( opt.getType() == "string_input" ) {
+                                // Texto livre: um botão que abre a caixa de digitar.
+                                const std::string vn = remove_color_tags( opt.getValueName() );
+                                const std::string rot = ( vn.empty() ? std::string( "(vazio)" ) : vn ) + "   ·   Escrever";
+                                if( ImGui::Button( rot.c_str(), ImVec2( std::max( 120.0f, w - ImGui::GetCursorPosX() ), 0.0f ) ) ) {
+                                    sel = l;
+                                    j.acao = "CONFIRM";
+                                }
+                            } else {
+                                if( ImGui::SmallButton( "<" ) ) {
+                                    sel = l;
+                                    j.acao = "LEFT";
+                                }
+                                ImGui::SameLine( 0.0f, 6.0f );
+                                const bool numero = opt.getType() == "int" || opt.getType() == "float";
+                                ImGui::PushStyleColor( ImGuiCol_Text, desligado ? ImVec4( 1.0f, 0.55f, 0.5f, 1.0f ) :
+                                                       ImVec4( 0.55f, 0.9f, 0.6f, 1.0f ) );
+                                const std::string vn = remove_color_tags( opt.getValueName() );
+                                const float lv = std::max( 60.0f, w - ImGui::GetCursorPosX() - 40.0f );
+                                ImGui::PushStyleColor( ImGuiCol_Button, ImVec4( 0, 0, 0, 0 ) );
+                                ImGui::PushStyleColor( ImGuiCol_ButtonHovered, ui_estilo::cor_cartao_claro );
+                                if( ImGui::Button( vn.c_str(), ImVec2( lv, 0.0f ) ) ) {
+                                    sel = l;
+                                    j.acao = numero ? "CONFIRM" : "RIGHT";
+                                }
+                                ImGui::PopStyleColor( 3 );
+                                if( numero && ImGui::IsItemHovered() ) {
+                                    ImGui::SetTooltip( "Clique para digitar o valor" );
+                                }
+                                ImGui::SameLine( 0.0f, 6.0f );
+                                if( ImGui::SmallButton( ">" ) ) {
+                                    sel = l;
+                                    j.acao = "RIGHT";
+                                }
+                            }
+                            ImGui::EndDisabled();
+                        } );
+                        if( bloqueada && h && ImGui::IsMouseClicked( ImGuiMouseButton_Left ) && j.acao.empty() ) {
+                            sel = l;
+                            j.acao = "CONFIRM";   // mostra o aviso de pré-requisito
+                        }
+                    }
+                    ImGui::PopID();
+                    if( h && ui_dialogos::mouse_mexeu() && ultimo_hover != l ) {
+                        ultimo_hover = l;
+                        sel = l;
+                    }
+                    if( eh && rolar ) {
+                        ImGui::SetScrollHereY( 0.5f );
+                        rolar = false;
+                    }
+                    ImGui::Dummy( ImVec2( 0.0f, 1.0f ) );
+                }
+            }
+            ImGui::EndChild();
+            ImGui::SameLine( 0.0f, 12.0f );
+            if( ImGui::BeginChild( "detalhe", ImVec2( 0.0f, alt ), ImGuiChildFlags_Borders |
+                                   ImGuiChildFlags_AlwaysUseWindowPadding ) ) {
+                if( !linhas.empty() ) {
+                    const PageItem &it = itens[linhas[sel]];
+                    std::string nome;
+                    if( it.type == ItemType::GroupHeader ) {
+                        nome = find_group( it.data ).name_.translated();
+                    } else if( cont.count( it.data ) ) {
+                        nome = cont.find( it.data )->second.getMenuText();
+                    }
+                    ImGui::SetWindowFontScale( 1.2f );
+                    ImGui::PushStyleColor( ImGuiCol_Text, tema.texto_claro );
+                    ImGui::TextWrapped( "%s", nome.c_str() );
+                    ImGui::PopStyleColor();
+                    ImGui::SetWindowFontScale( 1.0f );
+                    ImGui::Spacing();
+                    cataimgui::draw_colored_text( it.fmt_tooltip( it.group, cont ), c_light_gray,
+                                                  ui_dialogos::largura_dobra( ImGui::GetContentRegionAvail().x ) );
+                }
+                if( ingame && pagina == iWorldOptPage ) {
+                    ImGui::Spacing();
+                    cataimgui::draw_colored_text( _( "Some of these options may produce unexpected results if changed." ),
+                                                  c_light_red, ui_dialogos::largura_dobra( ImGui::GetContentRegionAvail().x ) );
+                }
+            }
+            ImGui::EndChild();
+            ImGui::PopStyleVar();
+            ImGui::PopStyleColor();
+            // Rodapé
+            ImGui::Spacing();
+            const float lb = 150.0f;
+            const int nbot = world_options_only ? ( with_tabs ? 2 : 1 ) : 2;
+            ImGui::SetCursorPosX( ImGui::GetWindowContentRegionMax().x - lb * nbot - 8.0f * ( nbot - 1 ) );
+            if( world_options_only ) {
+                if( with_tabs ) {
+                    if( ui_estilo::botao_secundario( "Voltar", ImVec2( lb, 0.0f ) ) ) {
+                        j.acao = "PREV_TAB";
+                    }
+                    ImGui::SameLine( 0.0f, 8.0f );
+                }
+                if( ui_estilo::botao_principal( with_tabs ? "Próximo" : "Pronto", tema, ImVec2( lb, 0.0f ) ) ) {
+                    j.acao = with_tabs ? "NEXT_TAB" : "QUIT";
+                }
+            } else {
+                if( ui_estilo::botao_secundario( "Cancelar", ImVec2( lb, 0.0f ) ) ) {
+                    j.acao = "CANCELAR";
+                }
+                ImGui::SameLine( 0.0f, 8.0f );
+                if( ui_estilo::botao_principal( "Salvar", tema, ImVec2( lb, 0.0f ) ) ) {
+                    j.acao = "SALVAR";
+                }
+            }
+            ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
+            ImGui::TextUnformatted( world_options_only ?
+                                    "Setas ou 8/2: escolher  ·  4/6: mudar  ·  Enter, Espaço ou 5: usar  ·  / ou F: buscar  ·  Esc: fechar" :
+                                    "Setas ou 8/2: escolher  ·  4/6: mudar  ·  Enter, Espaço ou 5: usar  ·  7/9 ou Q/E: aba  ·  "
+                                    "/ ou F: buscar  ·  Esc: fechar (pergunta se quer salvar)" );
+            ImGui::PopStyleColor();
+        };
+
+        std::string filtro_visto;
+        while( retorno.empty() ) {
+            const int ch = j.proxima_tecla();
+            std::string acao = j.pegar_acao();
+            if( j.get_filter() != filtro_visto ) {
+                filtro_visto = j.get_filter();
+                sel = 0;
+                rolar = true;
+            }
+            montar();
+            const int total = static_cast<int>( linhas.size() );
+            if( acao.empty() && ch != 0 ) {
+                const int np = ui_dialogos::tecla_numpad( ch );
+                if( ch == KEY_ESCAPE ) {
+                    acao = "QUIT";
+                } else if( ch == 'f' || ch == 'F' ) {
+                    j.filtrar( true );
+                } else if( ch == KEY_UP || np == '8' ) {
+                    sel = total > 0 ? ( sel + total - 1 ) % total : 0;
+                    rolar = true;
+                } else if( ch == KEY_DOWN || np == '2' ) {
+                    sel = total > 0 ? ( sel + 1 ) % total : 0;
+                    rolar = true;
+                } else if( ch == KEY_PPAGE ) {
+                    sel = std::max( 0, sel - 10 );
+                    rolar = true;
+                } else if( ch == KEY_NPAGE || np == '3' ) {
+                    sel = std::max( 0, std::min( total - 1, sel + 10 ) );
+                    rolar = true;
+                } else if( ch == KEY_LEFT || np == '4' ) {
+                    acao = "LEFT";
+                } else if( ch == KEY_RIGHT || np == '6' ) {
+                    acao = "RIGHT";
+                } else if( ch == '\n' || ch == '\r' || ch == KEY_ENTER || ch == ' ' || np == '5' ) {
+                    acao = "CONFIRM";
+                } else if( np == '7' || ch == 'q' || ch == 'Q' || ch == KEY_BTAB || ch == '<' ) {
+                    acao = world_options_only ? ( with_tabs ? "PREV_TAB" : "" ) : string_format( "PAGINA:%d", pagina - 1 );
+                } else if( np == '9' || ch == 'e' || ch == 'E' || ch == '\t' || ch == '>' ) {
+                    acao = world_options_only ? ( with_tabs ? "NEXT_TAB" : "" ) : string_format( "PAGINA:%d", pagina + 1 );
+                }
+            }
+            if( acao.empty() ) {
+                continue;
+            }
+            if( acao.rfind( "PAGINA:", 0 ) == 0 ) {
+                mudar_pagina( std::stoi( acao.substr( 7 ) ) );
+                continue;
+            }
+            if( world_options_only && ( acao == "QUIT" || acao == "NEXT_TAB" || acao == "PREV_TAB" ) ) {
+                return acao;
+            }
+            if( acao == "QUIT" ) {
+                retorno = "fim";
+            } else if( acao == "SALVAR" ) {
+                resposta_salvar = 1;
+                retorno = "fim";
+            } else if( acao == "CANCELAR" ) {
+                resposta_salvar = 0;
+                retorno = "fim";
+            } else if( ( acao == "LEFT" || acao == "RIGHT" || acao == "CONFIRM" ) && total > 0 ) {
+                const ui_dialogos::oculta_livre o( j );
+                usar_opcao( pages_[pagina].items_[linhas[sel]], acao );
+            }
+        }
+    }
+
+    if( !estilo_novo ) {
     input_context ctxt( "OPTIONS" );
     ctxt.register_cardinal();
     ctxt.register_action( "PAGE_UP", to_translation( "Fast scroll up" ) );
@@ -3844,6 +4232,7 @@ std::string options_manager::show( bool ingame, const bool world_options_only, b
             break;
         }
     }
+    } // !estilo_novo
 
     //Look for changes
     bool options_changed = false;
@@ -3887,7 +4276,7 @@ std::string options_manager::show( bool ingame, const bool world_options_only, b
     }
 
     if( options_changed ) {
-        if( query_yn( _( "Save changes?" ) ) ) {
+        if( resposta_salvar == 1 || ( resposta_salvar == -1 && query_yn( _( "Save changes?" ) ) ) ) {
             static_popup popup;
             popup.message( "%s", _( "Please wait…\nApplying option changes…" ) );
             ui_manager::redraw();

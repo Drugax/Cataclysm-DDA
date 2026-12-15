@@ -1,4 +1,10 @@
 #include "worldfactory.h"
+#include "ui_dialogos.h"
+#include "cata_imgui.h"
+#include "imgui/imgui.h"
+#include "options.h"
+#include "ui_estilo.h"
+#include <functional>
 
 #include <algorithm>
 #include <array>
@@ -207,6 +213,10 @@ WORLD *worldfactory::make_new_world( bool show_prompt, const std::string &world_
 static std::optional<std::string> prompt_world_name( const std::string &title,
         const std::string &cur_worldname )
 {
+    if( ui_dialogos::ativo() ) {
+        return ui_dialogos::digitar( title, "Dica: o botão \"Sortear\" escolhe um nome por você.", cur_worldname,
+                                     max_worldname_len, false );
+    }
     string_input_popup_imgui popup( 50, cur_worldname );
     popup.set_max_input_length( max_worldname_len );
     popup.set_label( title );
@@ -481,6 +491,28 @@ WORLD *worldfactory::pick_world( bool show_prompt, bool empty_only )
         }
         // if there isn't any, adhere to old logic: return the alphabetically first one
         return get_world( world_names[0] );
+    }
+
+    // Nova interface: lista de mundos em cartões.
+    if( ui_dialogos::ativo() ) {
+        std::vector<ui_dialogos::item_mundo> itens;
+        for( const std::string &name : world_names ) {
+            const WORLD *w = get_world( name );
+            ui_dialogos::item_mundo it;
+            it.nome = name;
+            it.personagens = static_cast<int>( w->world_saves.size() );
+            int mods = 0;
+            for( const mod_id &m : w->active_mod_order ) {
+                // o jogo base ("dda") não conta como mod
+                if( m.str() != "dda" ) {
+                    mods++;
+                }
+            }
+            it.mods = mods;
+            itens.push_back( it );
+        }
+        const int r = ui_dialogos::escolher_mundo( itens );
+        return r < 0 ? nullptr : get_world( world_names[r] );
     }
 
     const int iTooltipHeight = 3;
@@ -906,6 +938,10 @@ std::map<int, inclusive_rectangle<point>> worldfactory::draw_mod_list( const cat
 
 void worldfactory::show_active_world_mods( const std::vector<mod_id> &world_mods )
 {
+    if( ui_dialogos::ativo() ) {
+        mods_ativos_novo( world_mods );
+        return;
+    }
     ui_adaptor ui;
     catacurses::window w_border;
     catacurses::window w_mods;
@@ -978,6 +1014,9 @@ void worldfactory::show_active_world_mods( const std::vector<mod_id> &world_mods
 int worldfactory::show_worldgen_tab_modselection( const catacurses::window &win, WORLD *world,
         bool with_tabs )
 {
+    if( ui_dialogos::ativo() ) {
+        return mods_novo( world, with_tabs );
+    }
     // Use active_mod_order of the world,
     // saves us from writing 'world->active_mod_order' all the time.
     std::vector<mod_id> &active_mod_order = world->active_mod_order;
@@ -1493,6 +1532,9 @@ static std::string get_opt_slider( int width, int current, int max, bool no_colo
 
 int worldfactory::show_worldgen_basic( WORLD *world )
 {
+    if( ui_dialogos::ativo() ) {
+        return criar_mundo_novo( world );
+    }
     catacurses::window w_confirmation;
 
     ui_adaptor ui;
@@ -2472,4 +2514,960 @@ void worldfactory::delete_world( const std::string &worldname, const bool delete
         remove_directory( *it );
     }
     get_world( worldname )->world_saves.clear();
+}
+
+// ===========================================================================
+// Nova interface: criar mundo, mods do mundo e mods ativos (ImGui).
+// ===========================================================================
+#if defined(TILES)
+extern int nova_interface_ultima_tecla;
+#endif
+
+namespace
+{
+
+const ui_estilo::tema &tema_mundo = ui_estilo::areia;
+
+bool mouse_mexeu_mundo()
+{
+    const ImVec2 d = ImGui::GetIO().MouseDelta;
+    return d.x != 0.0f || d.y != 0.0f;
+}
+
+// Tecla do teclado numérico (1..9) ou 0.
+int numpad_mundo( int ch )
+{
+#if defined(TILES)
+    if( ch >= '1' && ch <= '9' && nova_interface_ultima_tecla == keycode::kp_1 + ( ch - '1' ) ) {
+        return ch;
+    }
+#else
+    ( void )ch;
+#endif
+    return 0;
+}
+
+// Janela genérica: o conteúdo vem de fora (corpo), com filtro opcional.
+class janela_mundo : public cataimgui::window
+{
+    public:
+        janela_mundo( const char *id, float largura, float altura ) : cataimgui::window( id,
+                    ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize |
+                    ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoNavInputs | ImGuiWindowFlags_NoNavFocus |
+                    ImGuiWindowFlags_NoSavedSettings ), larg( largura ), alt( altura ) {
+            ctxt = input_context( "default", keyboard_mode::keychar );
+            ctxt.register_action( "FILTER" );
+            ctxt.register_action( "TEXT.CONFIRM" );
+            ctxt.register_action( "TEXT.CLEAR" );
+            ctxt.register_action( "SELECT" );
+            ctxt.register_action( "COORDINATE" );
+            ctxt.register_action( "MOUSE_MOVE" );
+            ctxt.register_action( "ANY_INPUT" );
+            ctxt.set_timeout( 50 );
+        }
+        input_context ctxt;
+        std::function<void()> corpo;
+        std::string acao;
+        bool filtrando = false;
+        void esconder( bool sim ) {
+            hide_ui = sim;
+        }
+        void filtro() {
+            draw_filter( ctxt, filtrando );
+        }
+        void draw() override {
+            const ui_estilo::escopo estilo( tema_mundo );
+            cataimgui::window::draw();
+        }
+
+        // Próxima tecla (0 = nada) ou ação pedida pela janela (em `acao`).
+        int proxima_tecla() {
+            ui_manager::redraw();
+            if( !acao.empty() ) {
+                return 0;
+            }
+            const std::string a = ctxt.handle_input();
+            if( !acao.empty() ) {
+                return 0;
+            }
+            if( filtrando ) {
+                if( a == "TEXT.CONFIRM" ) {
+                    filtrando = false;
+                } else if( a == "ANY_INPUT" && ctxt.get_raw_input().get_first_input() == KEY_ESCAPE ) {
+                    clear_filter();
+                    filtrando = false;
+                }
+                return 0;
+            }
+            if( a == "FILTER" ) {
+                filtrando = true;
+                return 0;
+            }
+            if( a == "TEXT.CLEAR" ) {
+                clear_filter();
+                return 0;
+            }
+            if( a == "TEXT.CONFIRM" ) {
+                return '\n';
+            }
+            if( a == "ANY_INPUT" ) {
+                return ctxt.get_raw_input().get_first_input();
+            }
+            return 0;
+        }
+        std::string pegar_acao() {
+            std::string r;
+            std::swap( r, acao );
+            return r;
+        }
+
+    protected:
+        cataimgui::bounds get_bounds() override {
+            const ImVec2 t = ImGui::GetMainViewport()->Size;
+            const float w = std::min( larg, t.x - 24.0f );
+            const float h = alt <= 1.0f ? t.y * alt : std::min( alt, t.y - 24.0f );
+            return { ( t.x - w ) * 0.5f, ( t.y - h ) * 0.5f, w, h };
+        }
+        void draw_controls() override {
+            hide_if_hidden();
+            if( corpo ) {
+                corpo();
+            }
+        }
+    private:
+        float larg;
+        float alt;
+};
+
+// Esconde a janela enquanto uma pergunta/caixa do jogo estiver aberta.
+struct oculta_mundo {
+    janela_mundo &j;
+    explicit oculta_mundo( janela_mundo &jj ) : j( jj ) {
+        j.esconder( true );
+        ui_manager::redraw();
+    }
+    ~oculta_mundo() {
+        j.esconder( false );
+    }
+};
+
+void titulo_mundo( const char *titulo, const char *sub )
+{
+    ImGui::SetWindowFontScale( 1.4f );
+    ImGui::PushStyleColor( ImGuiCol_Text, tema_mundo.texto_claro );
+    ImGui::TextUnformatted( titulo );
+    ImGui::PopStyleColor();
+    ImGui::SetWindowFontScale( 1.0f );
+    if( sub != nullptr ) {
+        ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
+        ImGui::TextWrapped( "%s", sub );
+        ImGui::PopStyleColor();
+    }
+    ImGui::Spacing();
+}
+
+void secao_mundo( const char *t )
+{
+    ImGui::Spacing();
+    ImGui::PushStyleColor( ImGuiCol_Text, tema_mundo.destaque_claro );
+    ImGui::TextUnformatted( t );
+    ImGui::PopStyleColor();
+}
+
+// Desenha um bloco com fundo de cartão (o fundo é desenhado depois, atrás do conteúdo).
+// Devolve true se o mouse estiver em cima.
+bool cartao_mundo( const char *id, bool marcado, const std::function<void()> &conteudo )
+{
+    ImDrawList *dl = ImGui::GetWindowDrawList();
+    dl->ChannelsSplit( 2 );
+    dl->ChannelsSetCurrent( 1 );
+    ImGui::PushID( id );
+    const ImVec2 a = ImGui::GetCursorScreenPos();
+    const float w = ImGui::GetContentRegionAvail().x;
+    ImGui::SetCursorScreenPos( ImVec2( a.x + 12.0f, a.y + 9.0f ) );
+    ImGui::BeginGroup();
+    ImGui::PushItemWidth( w - 24.0f );
+    conteudo();
+    ImGui::PopItemWidth();
+    ImGui::EndGroup();
+    const ImVec2 b( a.x + w, ImGui::GetItemRectMax().y + 9.0f );
+    ImGui::PopID();
+    dl->ChannelsSetCurrent( 0 );
+    const bool hover = ImGui::IsMouseHoveringRect( a, b ) && ImGui::IsWindowHovered( ImGuiHoveredFlags_ChildWindows );
+    dl->AddRectFilled( a, b, ImGui::GetColorU32( marcado ? tema_mundo.fundo_suave : ui_estilo::cor_cartao ), 8.0f );
+    if( marcado ) {
+        dl->AddRect( a, b, ImGui::GetColorU32( tema_mundo.destaque_claro ), 8.0f, 0, 1.5f );
+    }
+    dl->ChannelsMerge();
+    ImGui::SetCursorScreenPos( a );
+    ImGui::Dummy( ImVec2( w, b.y - a.y ) );
+    return hover;
+}
+
+bool pilula_mundo( const char *t, bool ligado )
+{
+    ImGui::PushStyleColor( ImGuiCol_Button, ligado ? tema_mundo.destaque : ui_estilo::cor_cartao_claro );
+    ImGui::PushStyleColor( ImGuiCol_ButtonHovered, ligado ? tema_mundo.destaque_hover : ImVec4( 0.24f, 0.26f, 0.29f, 1.0f ) );
+    ImGui::PushStyleVar( ImGuiStyleVar_FrameRounding, 12.0f );
+    const bool r = ImGui::Button( t );
+    ImGui::PopStyleVar();
+    ImGui::PopStyleColor( 2 );
+    return r;
+}
+
+// Botão quadradinho com seta (cima/baixo) ou "x".
+bool botao_icone( const char *id, int tipo, bool habilitado )
+{
+    const float lado = ImGui::GetFrameHeight();
+    const ImVec2 a = ImGui::GetCursorScreenPos();
+    ImGui::BeginDisabled( !habilitado );
+    const bool r = ImGui::InvisibleButton( id, ImVec2( lado, lado ) );
+    const bool hover = ImGui::IsItemHovered();
+    ImGui::EndDisabled();
+    ImDrawList *dl = ImGui::GetWindowDrawList();
+    const ImVec2 b( a.x + lado, a.y + lado );
+    dl->AddRectFilled( a, b, ImGui::GetColorU32( hover && habilitado ? ImVec4( 0.24f, 0.26f, 0.29f, 1.0f ) :
+                       ui_estilo::cor_cartao_claro ), 6.0f );
+    const ImU32 cor = ImGui::GetColorU32( habilitado ? ui_estilo::cor_texto : ui_estilo::cor_apagado );
+    const ImVec2 c( a.x + lado * 0.5f, a.y + lado * 0.5f );
+    const float r6 = lado * 0.22f;
+    if( tipo == 0 ) {
+        dl->AddTriangleFilled( ImVec2( c.x, c.y - r6 ), ImVec2( c.x + r6, c.y + r6 * 0.7f ),
+                               ImVec2( c.x - r6, c.y + r6 * 0.7f ), cor );
+    } else if( tipo == 1 ) {
+        dl->AddTriangleFilled( ImVec2( c.x - r6, c.y - r6 * 0.7f ), ImVec2( c.x + r6, c.y - r6 * 0.7f ),
+                               ImVec2( c.x, c.y + r6 ), cor );
+    } else {
+        dl->AddLine( ImVec2( c.x - r6, c.y - r6 ), ImVec2( c.x + r6, c.y + r6 ), cor, 2.0f );
+        dl->AddLine( ImVec2( c.x + r6, c.y - r6 ), ImVec2( c.x - r6, c.y + r6 ), cor, 2.0f );
+    }
+    return r && habilitado;
+}
+
+} // namespace
+
+int worldfactory::criar_mundo_novo( WORLD *world )
+{
+    std::vector<option_slider_id> wg_sliders;
+    std::vector<int> wg_slevels;
+    for( const option_slider &osl : option_slider::get_all() ) {
+        if( osl.context() == "WORLDGEN" ) {
+            wg_sliders.emplace_back( osl.id );
+            wg_slevels.emplace_back( osl.default_level() );
+        }
+    }
+    const std::vector<int> wg_slvl_default = wg_slevels;
+    const int n = static_cast<int>( wg_sliders.size() );
+    // Linhas: 0 nome, 1..n controles, depois os botões de baixo.
+    const int L_MODS = n + 1;
+    const int L_AVANCADO = n + 2;
+    const int L_RESTAURAR = n + 3;
+    const int L_SORTEAR = n + 4;
+    const int L_CRIAR = n + 5;
+    const int L_TOTAL = n + 6;
+    int sel = 0;
+    bool rolar = false;
+    bool custom_opts = false;
+    int ultimo_hover = -1;
+    std::string worldname = world->world_name;
+
+    janela_mundo j( "##criar_mundo", 980.0f, 0.92f );
+    const auto marcar_hover = [&]( bool hover, int linha ) {
+        if( hover && mouse_mexeu_mundo() && ultimo_hover != linha ) {
+            ultimo_hover = linha;
+            sel = linha;
+        }
+    };
+    const auto mudar = [&]( int i, int dir ) {
+        if( custom_opts ) {
+            j.acao = "PERGUNTA_PERSONALIZADO";
+            return;
+        }
+        wg_slevels[i] = clamp<int>( wg_slevels[i] + dir, 0, wg_sliders[i]->count() - 1 );
+        wg_sliders[i]->apply_opts( wg_slevels[i], world->WORLD_OPTIONS );
+    };
+
+    j.corpo = [&]() {
+        titulo_mundo( "Criar mundo", "O mundo guarda o mapa, as regras e os mods. Tudo o que você escolher aqui vale para "
+                      "todos os personagens deste mundo." );
+        const float rodape = ImGui::GetFrameHeightWithSpacing() * 2.0f + 14.0f;
+        if( ImGui::BeginChild( "conteudo", ImVec2( 0.0f, ImGui::GetContentRegionAvail().y - rodape ),
+                               ImGuiChildFlags_None, ImGuiWindowFlags_NoNavInputs ) ) {
+            // Nome
+            const bool h0 = cartao_mundo( "nome", sel == 0, [&]() {
+                ui_estilo::suave( "Nome do mundo" );
+                ImGui::SetWindowFontScale( 1.25f );
+                ImGui::PushStyleColor( ImGuiCol_Text, worldname.empty() ? ui_estilo::cor_suave : ImVec4( 1, 1, 1, 1 ) );
+                ImGui::TextUnformatted( worldname.empty() ? "(sem nome: será sorteado)" : worldname.c_str() );
+                ImGui::PopStyleColor();
+                ImGui::SetWindowFontScale( 1.0f );
+                ImGui::SameLine( 0.0f, 16.0f );
+                if( pilula_mundo( "Escrever", false ) ) {
+                    j.acao = "NOME";
+                }
+                ImGui::SameLine( 0.0f, 4.0f );
+                if( pilula_mundo( "Sortear", false ) ) {
+                    j.acao = "SORTEAR_NOME";
+                }
+            } );
+            marcar_hover( h0, 0 );
+            if( sel == 0 && rolar ) {
+                ImGui::SetScrollHereY( 0.0f );
+                rolar = false;
+            }
+
+            secao_mundo( "Como é o mundo" );
+            if( custom_opts ) {
+                ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_falta );
+                ImGui::TextWrapped( "Você mudou as opções avançadas, então estes controles estão em \"personalizado\". "
+                                    "Mexer num deles volta tudo ao padrão." );
+                ImGui::PopStyleColor();
+            }
+            for( int i = 0; i < n; ++i ) {
+                const option_slider &sl = *wg_sliders[i];
+                const int linha = i + 1;
+                const bool h = cartao_mundo( sl.id.c_str(), sel == linha, [&]() {
+                    const float w = ImGui::GetContentRegionAvail().x;
+                    ImGui::AlignTextToFramePadding();
+                    ImGui::TextUnformatted( sl.name().translated().c_str() );
+                    // -  [segmentos]  +   nome do nível
+                    const float col = std::max( 220.0f, w * 0.34f );
+                    ImGui::SameLine( col );
+                    if( ImGui::SmallButton( "-" ) ) {
+                        mudar( i, -1 );
+                    }
+                    ImGui::SameLine( 0.0f, 8.0f );
+                    const int cnt = std::max( 1, sl.count() );
+                    const float seg_w = std::clamp( ( w * 0.32f ) / static_cast<float>( cnt ), 14.0f, 48.0f );
+                    ImDrawList *dl = ImGui::GetWindowDrawList();
+                    const ImVec2 p = ImGui::GetCursorScreenPos();
+                    const float hh = ImGui::GetFrameHeight();
+                    for( int k = 0; k < cnt; ++k ) {
+                        const ImVec2 a( p.x + k * seg_w, p.y + hh * 0.3f );
+                        const ImVec2 b( a.x + seg_w - 3.0f, p.y + hh * 0.7f );
+                        const bool cheio = !custom_opts && k <= wg_slevels[i];
+                        dl->AddRectFilled( a, b, ImGui::GetColorU32( cheio ? ( k == wg_slevels[i] ? tema_mundo.destaque :
+                                           tema_mundo.destaque_claro ) : ui_estilo::cor_cartao_claro ), 3.0f );
+                    }
+                    ImGui::InvisibleButton( "seg", ImVec2( seg_w * cnt, hh ) );
+                    if( ImGui::IsItemClicked() && !custom_opts ) {
+                        const int k = clamp<int>( static_cast<int>( ( ImGui::GetIO().MousePos.x - p.x ) / seg_w ), 0, cnt - 1 );
+                        mudar( i, k - wg_slevels[i] );
+                    } else if( ImGui::IsItemClicked() ) {
+                        j.acao = "PERGUNTA_PERSONALIZADO";
+                    }
+                    ImGui::SameLine( 0.0f, 8.0f );
+                    if( ImGui::SmallButton( "+" ) ) {
+                        mudar( i, 1 );
+                    }
+                    ImGui::SameLine( 0.0f, 14.0f );
+                    ImGui::PushStyleColor( ImGuiCol_Text, tema_mundo.texto_claro );
+                    ImGui::TextUnformatted( custom_opts ? "Personalizado" : sl.level_name( wg_slevels[i] ).translated().c_str() );
+                    ImGui::PopStyleColor();
+                    if( sel == linha && !custom_opts ) {
+                        ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
+                        ImGui::PushTextWrapPos( ImGui::GetCursorPosX() + w );
+                        ImGui::TextWrapped( "%s", remove_color_tags( sl.level_desc( wg_slevels[i] ).translated() ).c_str() );
+                        ImGui::PopTextWrapPos();
+                        ImGui::PopStyleColor();
+                    }
+                } );
+                marcar_hover( h, linha );
+                if( sel == linha && rolar ) {
+                    ImGui::SetScrollHereY( 0.5f );
+                    rolar = false;
+                }
+                ImGui::Spacing();
+            }
+        }
+        ImGui::EndChild();
+        ImGui::Spacing();
+        // Botões de baixo
+        const auto botao = [&]( const char *t, int linha, bool principal, float w ) {
+            bool r;
+            if( principal ) {
+                r = ui_estilo::botao_principal( t, tema_mundo, ImVec2( w, 0.0f ) );
+            } else {
+                r = ui_estilo::botao_secundario( t, ImVec2( w, 0.0f ) );
+            }
+            marcar_hover( ImGui::IsItemHovered(), linha );
+            if( sel == linha ) {
+                const ImVec2 a = ImGui::GetItemRectMin();
+                const ImVec2 b = ImGui::GetItemRectMax();
+                ImGui::GetWindowDrawList()->AddRect( ImVec2( a.x - 3.0f, a.y - 3.0f ), ImVec2( b.x + 3.0f, b.y + 3.0f ),
+                                                     ImGui::GetColorU32( ImVec4( 1, 1, 1, 0.85f ) ), 8.0f, 0, 2.0f );
+            }
+            return r;
+        };
+        const float total = ImGui::GetContentRegionAvail().x;
+        const float wb = ( total - 4 * 8.0f ) / 5.0f;
+        const std::string tmods = string_format( "Mods (%d)", static_cast<int>( world->active_mod_order.size() ) );
+        if( botao( tmods.c_str(), L_MODS, false, wb ) ) {
+            j.acao = "MODS";
+        }
+        ImGui::SameLine( 0.0f, 8.0f );
+        if( botao( "Opções avançadas", L_AVANCADO, false, wb ) ) {
+            j.acao = "AVANCADO";
+        }
+        ImGui::SameLine( 0.0f, 8.0f );
+        if( botao( "Restaurar padrão", L_RESTAURAR, false, wb ) ) {
+            j.acao = "RESTAURAR";
+        }
+        ImGui::SameLine( 0.0f, 8.0f );
+        if( botao( "Sortear tudo", L_SORTEAR, false, wb ) ) {
+            j.acao = "SORTEAR";
+        }
+        ImGui::SameLine( 0.0f, 8.0f );
+        if( botao( "Criar mundo", L_CRIAR, true, wb ) ) {
+            j.acao = "CRIAR";
+        }
+        ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
+        ImGui::TextUnformatted( "Setas ou 8/2: escolher  ·  4/6: mudar  ·  Enter, Espaço ou 5: usar  ·  "
+                                "Q/E ou 7/9: botões de baixo  ·  Esc: desistir" );
+        ImGui::PopStyleColor();
+    };
+
+    while( true ) {
+        const int ch = j.proxima_tecla();
+        std::string acao = j.pegar_acao();
+        if( acao.empty() && ch != 0 ) {
+            const int np = numpad_mundo( ch );
+            if( ch == KEY_ESCAPE ) {
+                acao = "SAIR";
+            } else if( ch == KEY_UP || np == '8' ) {
+                sel = ( sel + L_TOTAL - 1 ) % L_TOTAL;
+                rolar = true;
+            } else if( ch == KEY_DOWN || np == '2' ) {
+                sel = ( sel + 1 ) % L_TOTAL;
+                rolar = true;
+            } else if( np == '7' || ch == 'q' || ch == 'Q' ) {
+                sel = sel <= L_MODS ? L_CRIAR : sel - 1;
+            } else if( np == '9' || ch == 'e' || ch == 'E' ) {
+                sel = sel < L_MODS || sel >= L_CRIAR ? L_MODS : sel + 1;
+            } else if( ch == KEY_LEFT || np == '4' || ch == KEY_RIGHT || np == '6' ) {
+                const int dir = ch == KEY_LEFT || np == '4' ? -1 : 1;
+                if( sel >= 1 && sel <= n ) {
+                    mudar( sel - 1, dir );
+                    acao = j.pegar_acao();
+                } else if( sel >= L_MODS ) {
+                    sel = clamp( sel + dir, L_MODS, L_CRIAR );
+                }
+            } else if( ch == '\n' || ch == '\r' || ch == KEY_ENTER || ch == ' ' || np == '5' ) {
+                if( sel == 0 ) {
+                    acao = "NOME";
+                } else if( sel == L_MODS ) {
+                    acao = "MODS";
+                } else if( sel == L_AVANCADO ) {
+                    acao = "AVANCADO";
+                } else if( sel == L_RESTAURAR ) {
+                    acao = "RESTAURAR";
+                } else if( sel == L_SORTEAR ) {
+                    acao = "SORTEAR";
+                } else if( sel == L_CRIAR ) {
+                    acao = "CRIAR";
+                }
+            } else if( ch == '*' ) {
+                acao = "SORTEAR_NOME";
+            }
+        }
+        if( acao.empty() ) {
+            continue;
+        }
+        const oculta_mundo o( j );
+        if( acao == "NOME" ) {
+            std::optional<std::string> ret = prompt_world_name( _( "World name:" ), worldname );
+            if( !ret.value_or( "" ).empty() ) {
+                world->world_name = worldname = ret.value();
+            }
+        } else if( acao == "SORTEAR_NOME" ) {
+            world->world_name = worldname = pick_random_name();
+        } else if( acao == "PERGUNTA_PERSONALIZADO" ) {
+            if( query_yn( _( "Currently using customized advanced options.  "
+                             "Reset world options to defaults?" ) ) ) {
+                world->WORLD_OPTIONS = get_options().get_world_defaults();
+                wg_slevels = wg_slvl_default;
+                custom_opts = false;
+            }
+        } else if( acao == "MODS" ) {
+            mods_novo( world, false );
+        } else if( acao == "AVANCADO" ) {
+            options_manager::options_container WOPTIONS_OLD = world->WORLD_OPTIONS;
+            show_worldgen_tab_options( catacurses::window(), world, false );
+            for( auto &iter : WOPTIONS_OLD ) {
+                if( iter.second != world->WORLD_OPTIONS[iter.first] ) {
+                    custom_opts = true;
+                    break;
+                }
+            }
+        } else if( acao == "RESTAURAR" ) {
+            if( query_yn( _( "Are you sure you want to reset this world?" ) ) ) {
+                world->WORLD_OPTIONS = get_options().get_world_defaults();
+                world->world_saves.clear();
+                world->active_mod_order = world_generator->get_mod_manager().get_default_mods();
+                wg_slevels = wg_slvl_default;
+                custom_opts = false;
+            }
+        } else if( acao == "SORTEAR" ) {
+            if( custom_opts ) {
+                world->WORLD_OPTIONS = get_options().get_world_defaults();
+                custom_opts = false;
+            }
+            for( int i = 0; i < n; i++ ) {
+                wg_slevels[i] = wg_sliders[i]->random_level();
+                wg_sliders[i]->apply_opts( wg_slevels[i], world->WORLD_OPTIONS );
+            }
+        } else if( acao == "CRIAR" ) {
+            if( worldname.empty() ) {
+                if( query_yn( _( "Are you SURE you're finished?  World name will be randomly generated." ) ) ) {
+                    world->world_name = pick_random_name();
+                    if( valid_worldname( world->world_name ) ) {
+                        return 1;
+                    }
+                }
+            } else if( valid_worldname( worldname ) && query_yn( _( "Are you SURE you're finished?" ) ) ) {
+                world->world_name = worldname;
+                return 1;
+            }
+        } else if( acao == "SAIR" ) {
+            if( query_yn( _( "Do you want to abort World Generation?" ) ) ) {
+                world->world_name = worldname;
+                return -999;
+            }
+        }
+    }
+}
+
+int worldfactory::mods_novo( WORLD *world, bool with_tabs )
+{
+    std::vector<mod_id> &active_mod_order = world->active_mod_order;
+    {
+        std::vector<mod_id> tmp_mod_order;
+        tmp_mod_order.swap( active_mod_order );
+        for( auto &elem : tmp_mod_order ) {
+            mman_ui->try_add( elem, active_mod_order );
+        }
+    }
+    const std::vector<std::pair<std::string, translation>> &abas = get_mod_list_tabs();
+    std::vector<std::vector<mod_id>> por_aba( abas.size() );
+    const std::map<std::string, std::string> &cat_tab_map = get_mod_list_cat_tab();
+    for( const mod_id &mod : mman->get_usable_mods() ) {
+        const std::string &cat_id = get_mod_list_categories()[mod->category.first].first;
+        std::string dest_tab = "tab_default";
+        const auto iter = cat_tab_map.find( cat_id );
+        if( iter != cat_tab_map.end() ) {
+            dest_tab = iter->second;
+        }
+        for( size_t t = 0; t < abas.size(); ++t ) {
+            if( abas[t].first == dest_tab ) {
+                por_aba[t].push_back( mod );
+                break;
+            }
+        }
+    }
+
+    int aba = 0;
+    int coluna = 0;          // 0 = disponíveis, 1 = ativos
+    std::array<int, 2> marcada = { 0, 0 };
+    bool rolar = true;
+    int ultimo_hover = -1;
+    std::vector<mod_id> visiveis;
+    int resultado = 0;
+
+    janela_mundo j( "##mods", 1240.0f, 0.94f );
+
+    const auto ativo = [&]( const mod_id & m ) {
+        return std::find( active_mod_order.begin(), active_mod_order.end(), m ) != active_mod_order.end();
+    };
+    const auto recalcular = [&]() {
+        visiveis.clear();
+        const std::string f = j.get_filter();
+        for( const mod_id &m : por_aba[aba] ) {
+            if( f.empty() || lcmatch( m->name(), f ) || lcmatch( m.str(), f ) ) {
+                visiveis.push_back( m );
+            }
+        }
+        marcada[0] = clamp<int>( marcada[0], 0, std::max( 0, static_cast<int>( visiveis.size() ) - 1 ) );
+    };
+    const auto selecionado = [&]() -> const MOD_INFORMATION * {
+        if( coluna == 0 && !visiveis.empty() )
+        {
+            return &visiveis[marcada[0]].obj();
+        }
+        if( coluna == 1 && !active_mod_order.empty() && active_mod_order[marcada[1]].is_valid() )
+        {
+            return &active_mod_order[marcada[1]].obj();
+        }
+        return nullptr;
+    };
+    const auto nome_mod = []( const mod_id & m ) -> std::string {
+        return m.is_valid() ? m->name() : string_format( "%s (não encontrado)", m.str() );
+    };
+
+    j.corpo = [&]() {
+        titulo_mundo( "Mods do mundo", "Mods mudam ou acrescentam conteúdo ao jogo. A lista da direita é a ordem em que "
+                      "eles são carregados." );
+        const float rodape = ImGui::GetFrameHeightWithSpacing() * 2.0f + 10.0f;
+        const float alt = ImGui::GetContentRegionAvail().y - rodape;
+        const float esq = ImGui::GetContentRegionAvail().x * 0.5f - 6.0f;
+        ImGui::PushStyleColor( ImGuiCol_ChildBg, ui_estilo::cor_cartao );
+        ImGui::PushStyleVar( ImGuiStyleVar_WindowPadding, ImVec2( 10.0f, 10.0f ) );
+        // ---- Disponíveis ----
+        if( ImGui::BeginChild( "disp", ImVec2( esq, alt ), ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding,
+                               ImGuiWindowFlags_NoNavInputs ) ) {
+            ImGui::PushStyleColor( ImGuiCol_Text, coluna == 0 ? tema_mundo.texto_claro : ui_estilo::cor_suave );
+            ImGui::TextUnformatted( "Disponíveis" );
+            ImGui::PopStyleColor();
+            for( size_t t = 0; t < abas.size(); ++t ) {
+                if( t > 0 ) {
+                    ImGui::SameLine( 0.0f, 4.0f );
+                }
+                ImGui::PushID( static_cast<int>( t ) );
+                if( pilula_mundo( abas[t].second.translated().c_str(), static_cast<int>( t ) == aba ) ) {
+                    j.acao = string_format( "ABA:%d", static_cast<int>( t ) );
+                }
+                ImGui::PopID();
+            }
+            j.filtro();
+            if( ImGui::BeginChild( "lista_disp", ImVec2( 0.0f, 0.0f ), ImGuiChildFlags_None, ImGuiWindowFlags_NoNavInputs ) ) {
+                if( visiveis.empty() ) {
+                    ui_estilo::suave( por_aba[aba].empty() ? "Nenhum mod nesta categoria." : "Nenhum mod encontrado com essa busca." );
+                }
+                std::string ultima_cat;
+                for( size_t i = 0; i < visiveis.size(); ++i ) {
+                    const mod_id &m = visiveis[i];
+                    const std::string cat = m->obsolete ? std::string( "Obsoletos" ) : m->category.second.translated();
+                    if( cat != ultima_cat ) {
+                        ultima_cat = cat;
+                        secao_mundo( cat.c_str() );
+                    }
+                    const bool eh = coluna == 0 && static_cast<int>( i ) == marcada[0];
+                    const bool on = ativo( m );
+                    const bool incompat = !mman_ui->confirm_mod_compatibility( m, active_mod_order );
+                    const bool h = cartao_mundo( m.c_str(), eh, [&]() {
+                        const float w = ImGui::GetContentRegionAvail().x;
+                        ImGui::PushStyleColor( ImGuiCol_Text, m->obsolete ? ui_estilo::cor_apagado : incompat ?
+                                               ImVec4( 1.0f, 0.55f, 0.75f, 1.0f ) : ui_estilo::cor_texto );
+                        ImGui::AlignTextToFramePadding();
+                        ImGui::TextUnformatted( m->name().c_str() );
+                        ImGui::PopStyleColor();
+                        if( incompat ) {
+                            ImGui::SameLine();
+                            ui_estilo::pilula( "incompatível", ImVec4( 0.45f, 0.15f, 0.3f, 1.0f ), ImVec4( 1, 0.8f, 0.9f, 1 ) );
+                        }
+                        ImGui::SameLine( std::max( ImGui::GetCursorPosX() + 8.0f, w - 70.0f ) );
+                        if( pilula_mundo( on ? "Ativo" : "Ativar", on ) ) {
+                            marcada[0] = static_cast<int>( i );
+                            coluna = 0;
+                            j.acao = "ALTERNAR";
+                        }
+                    } );
+                    if( h && ImGui::IsMouseClicked( ImGuiMouseButton_Left ) && j.acao.empty() ) {
+                        coluna = 0;
+                        marcada[0] = static_cast<int>( i );
+                    }
+                    if( h && mouse_mexeu_mundo() && ultimo_hover != static_cast<int>( i ) ) {
+                        ultimo_hover = static_cast<int>( i );
+                        coluna = 0;
+                        marcada[0] = ultimo_hover;
+                    }
+                    if( eh && rolar ) {
+                        ImGui::SetScrollHereY( 0.5f );
+                        rolar = false;
+                    }
+                    ImGui::Dummy( ImVec2( 0.0f, 2.0f ) );
+                }
+            }
+            ImGui::EndChild();
+        }
+        ImGui::EndChild();
+        ImGui::SameLine( 0.0f, 12.0f );
+        ImGui::BeginGroup();
+        // ---- Ativos ----
+        const float alt_ativos = alt * 0.55f;
+        if( ImGui::BeginChild( "ativos", ImVec2( 0.0f, alt_ativos ), ImGuiChildFlags_Borders |
+                               ImGuiChildFlags_AlwaysUseWindowPadding, ImGuiWindowFlags_NoNavInputs ) ) {
+            ImGui::PushStyleColor( ImGuiCol_Text, coluna == 1 ? tema_mundo.texto_claro : ui_estilo::cor_suave );
+            ImGui::Text( "Ativos, na ordem de carregamento (%d)", static_cast<int>( active_mod_order.size() ) );
+            ImGui::PopStyleColor();
+            if( active_mod_order.empty() ) {
+                ui_estilo::suave( "Nenhum mod ativo." );
+            }
+            for( size_t i = 0; i < active_mod_order.size(); ++i ) {
+                const mod_id &m = active_mod_order[i];
+                const bool eh = coluna == 1 && static_cast<int>( i ) == marcada[1];
+                ImGui::PushID( static_cast<int>( i ) );
+                const bool h = cartao_mundo( "a", eh, [&]() {
+                    const float w = ImGui::GetContentRegionAvail().x;
+                    ImGui::AlignTextToFramePadding();
+                    ui_estilo::suave( string_format( "%d", static_cast<int>( i ) + 1 ).c_str() );
+                    ImGui::SameLine( 34.0f );
+                    ImGui::PushStyleColor( ImGuiCol_Text, m.is_valid() ? ui_estilo::cor_texto : ImVec4( 1, 0.5f, 0.5f, 1 ) );
+                    ImGui::TextUnformatted( nome_mod( m ).c_str() );
+                    ImGui::PopStyleColor();
+                    const float lado = ImGui::GetFrameHeight();
+                    ImGui::SameLine( std::max( ImGui::GetCursorPosX() + 8.0f, w - lado * 3.0f - 8.0f ) );
+                    if( botao_icone( "sobe", 0, mman_ui->can_shift_up( i, active_mod_order ) ) ) {
+                        coluna = 1;
+                        marcada[1] = static_cast<int>( i );
+                        j.acao = "SOBE";
+                    }
+                    ImGui::SameLine( 0.0f, 4.0f );
+                    if( botao_icone( "desce", 1, mman_ui->can_shift_down( i, active_mod_order ) ) ) {
+                        coluna = 1;
+                        marcada[1] = static_cast<int>( i );
+                        j.acao = "DESCE";
+                    }
+                    ImGui::SameLine( 0.0f, 4.0f );
+                    if( botao_icone( "tira", 2, true ) ) {
+                        coluna = 1;
+                        marcada[1] = static_cast<int>( i );
+                        j.acao = "TIRAR";
+                    }
+                } );
+                ImGui::PopID();
+                if( h && mouse_mexeu_mundo() && ultimo_hover != 10000 + static_cast<int>( i ) ) {
+                    ultimo_hover = 10000 + static_cast<int>( i );
+                    coluna = 1;
+                    marcada[1] = static_cast<int>( i );
+                }
+                if( eh && rolar ) {
+                    ImGui::SetScrollHereY( 0.5f );
+                    rolar = false;
+                }
+                ImGui::Dummy( ImVec2( 0.0f, 2.0f ) );
+            }
+        }
+        ImGui::EndChild();
+        // ---- Descrição ----
+        if( ImGui::BeginChild( "desc", ImVec2( 0.0f, alt - alt_ativos - ImGui::GetStyle().ItemSpacing.y ),
+                               ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding ) ) {
+            if( const MOD_INFORMATION *mi = selecionado() ) {
+                ImGui::SetWindowFontScale( 1.2f );
+                ImGui::PushStyleColor( ImGuiCol_Text, tema_mundo.texto_claro );
+                ImGui::TextWrapped( "%s", mi->name().c_str() );
+                ImGui::PopStyleColor();
+                ImGui::SetWindowFontScale( 1.0f );
+                ui_estilo::suave( mi->ident.c_str() );
+                ImGui::Spacing();
+                cataimgui::draw_colored_text( mman_ui->get_information( mi ), c_light_gray,
+                                              ui_dialogos::largura_dobra( ImGui::GetContentRegionAvail().x ) );
+            } else {
+                ui_estilo::suave( "Escolha um mod para ver a descrição." );
+            }
+        }
+        ImGui::EndChild();
+        ImGui::EndGroup();
+        ImGui::PopStyleVar();
+        ImGui::PopStyleColor();
+        // ---- Rodapé ----
+        ImGui::Spacing();
+        if( ui_estilo::botao_secundario( "Salvar como mods padrão", ImVec2( 240.0f, 0.0f ) ) ) {
+            j.acao = "PADRAO";
+        }
+        const float lb = 140.0f;
+        ImGui::SameLine( ImGui::GetWindowContentRegionMax().x - ( with_tabs ? lb * 2.0f + 8.0f : lb ) );
+        if( with_tabs ) {
+            if( ui_estilo::botao_secundario( "Voltar", ImVec2( lb, 0.0f ) ) ) {
+                j.acao = "VOLTAR";
+            }
+            ImGui::SameLine( 0.0f, 8.0f );
+        }
+        if( ui_estilo::botao_principal( with_tabs ? "Próximo" : "Pronto", tema_mundo, ImVec2( lb, 0.0f ) ) ) {
+            j.acao = "PRONTO";
+        }
+        ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
+        ImGui::TextUnformatted( "Setas ou 8/2: escolher  ·  4/6: trocar de lista  ·  Enter, Espaço ou 5: ativar/desativar  ·  "
+                                "-/+: mudar a ordem  ·  Q/E ou 7/9: categoria  ·  / ou F: buscar  ·  Esc: pronto" );
+        ImGui::PopStyleColor();
+    };
+
+    std::string filtro_visto = "\x01";
+    while( resultado == 0 ) {
+        if( j.get_filter() != filtro_visto ) {
+            filtro_visto = j.get_filter();
+            recalcular();
+            rolar = true;
+        }
+        const int ch = j.proxima_tecla();
+        std::string acao = j.pegar_acao();
+        const int total0 = static_cast<int>( visiveis.size() );
+        const int total1 = static_cast<int>( active_mod_order.size() );
+        if( acao.empty() && ch != 0 ) {
+            const int np = numpad_mundo( ch );
+            const int total = coluna == 0 ? total0 : total1;
+            if( ch == KEY_ESCAPE ) {
+                acao = with_tabs ? "CANCELAR" : "PRONTO";
+            } else if( ch == 'f' || ch == 'F' ) {
+                j.filtrando = true;
+            } else if( ch == KEY_UP || np == '8' ) {
+                if( total > 0 ) {
+                    marcada[coluna] = ( marcada[coluna] + total - 1 ) % total;
+                }
+                rolar = true;
+            } else if( ch == KEY_DOWN || np == '2' ) {
+                if( total > 0 ) {
+                    marcada[coluna] = ( marcada[coluna] + 1 ) % total;
+                }
+                rolar = true;
+            } else if( ch == KEY_PPAGE ) {
+                marcada[coluna] = std::max( 0, marcada[coluna] - 10 );
+                rolar = true;
+            } else if( ch == KEY_NPAGE || np == '3' ) {
+                marcada[coluna] = std::max( 0, std::min( total - 1, marcada[coluna] + 10 ) );
+                rolar = true;
+            } else if( ch == KEY_LEFT || np == '4' || ch == KEY_RIGHT || np == '6' ) {
+                coluna = ( ch == KEY_LEFT || np == '4' ) ? 0 : 1;
+                if( coluna == 1 && total1 == 0 ) {
+                    coluna = 0;
+                }
+                rolar = true;
+            } else if( ch == '\n' || ch == '\r' || ch == KEY_ENTER || ch == ' ' || np == '5' ) {
+                acao = coluna == 0 ? "ALTERNAR" : "TIRAR";
+            } else if( ch == '-' ) {
+                acao = "SOBE";
+            } else if( ch == '+' || ch == '=' ) {
+                acao = "DESCE";
+            } else if( np == '7' || ch == 'q' || ch == 'Q' ) {
+                acao = string_format( "ABA:%d", ( aba + static_cast<int>( abas.size() ) - 1 ) % static_cast<int>( abas.size() ) );
+            } else if( np == '9' || ch == 'e' || ch == 'E' ) {
+                acao = string_format( "ABA:%d", ( aba + 1 ) % static_cast<int>( abas.size() ) );
+            }
+        }
+        if( acao.empty() ) {
+            continue;
+        }
+        if( acao.rfind( "ABA:", 0 ) == 0 ) {
+            aba = std::stoi( acao.substr( 4 ) );
+            marcada[0] = 0;
+            coluna = 0;
+            recalcular();
+            rolar = true;
+            continue;
+        }
+        const oculta_mundo o( j );
+        if( acao == "ALTERNAR" && !visiveis.empty() ) {
+            const mod_id m = visiveis[marcada[0]];
+            if( ativo( m ) ) {
+                const auto it = std::find( active_mod_order.begin(), active_mod_order.end(), m );
+                mman_ui->try_rem( static_cast<size_t>( it - active_mod_order.begin() ), active_mod_order );
+            } else {
+                mman_ui->try_add( m, active_mod_order );
+            }
+        } else if( acao == "TIRAR" && !active_mod_order.empty() ) {
+            mman_ui->try_rem( static_cast<size_t>( marcada[1] ), active_mod_order );
+            if( active_mod_order.empty() ) {
+                coluna = 0;
+            }
+        } else if( ( acao == "SOBE" || acao == "DESCE" ) && coluna == 1 && active_mod_order.size() > 1 ) {
+            size_t s = static_cast<size_t>( marcada[1] );
+            mman_ui->try_shift( acao == "SOBE" ? '-' : '+', s, active_mod_order );
+            marcada[1] = static_cast<int>( s );
+            rolar = true;
+        } else if( acao == "PADRAO" ) {
+            if( mman->set_default_mods( active_mod_order ) ) {
+                popup( _( "Saved list of active mods as default" ) );
+            }
+        } else if( acao == "PRONTO" ) {
+            resultado = 1;
+        } else if( acao == "VOLTAR" ) {
+            resultado = -1;
+        } else if( acao == "CANCELAR" ) {
+            resultado = -999;
+        }
+        if( active_mod_order.empty() ) {
+            marcada[1] = 0;
+        } else {
+            marcada[1] = clamp<int>( marcada[1], 0, static_cast<int>( active_mod_order.size() ) - 1 );
+        }
+    }
+    return resultado;
+}
+
+void worldfactory::mods_ativos_novo( const std::vector<mod_id> &world_mods )
+{
+    int marcada = 0;
+    bool rolar = true;
+    int ultimo_hover = -1;
+    bool fechar = false;
+    janela_mundo j( "##mods_ativos", 900.0f, 0.85f );
+    j.corpo = [&]() {
+        titulo_mundo( "Mods ativos deste mundo", "Na ordem em que são carregados." );
+        const float rodape = ImGui::GetFrameHeightWithSpacing() * 2.0f + 6.0f;
+        const float alt = ImGui::GetContentRegionAvail().y - rodape;
+        const float esq = ImGui::GetContentRegionAvail().x * 0.45f;
+        ImGui::PushStyleColor( ImGuiCol_ChildBg, ui_estilo::cor_cartao );
+        ImGui::PushStyleVar( ImGuiStyleVar_WindowPadding, ImVec2( 10.0f, 10.0f ) );
+        if( ImGui::BeginChild( "lista", ImVec2( esq, alt ), ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding,
+                               ImGuiWindowFlags_NoNavInputs ) ) {
+            if( world_mods.empty() ) {
+                ui_estilo::suave( "Nenhum mod ativo." );
+            }
+            for( size_t i = 0; i < world_mods.size(); ++i ) {
+                const mod_id &m = world_mods[i];
+                const bool eh = static_cast<int>( i ) == marcada;
+                ImGui::PushID( static_cast<int>( i ) );
+                const bool h = cartao_mundo( "m", eh, [&]() {
+                    ui_estilo::suave( string_format( "%d", static_cast<int>( i ) + 1 ).c_str() );
+                    ImGui::SameLine( 34.0f );
+                    ImGui::TextUnformatted( m.is_valid() ? m->name().c_str() : m.c_str() );
+                } );
+                ImGui::PopID();
+                if( h && mouse_mexeu_mundo() && ultimo_hover != static_cast<int>( i ) ) {
+                    ultimo_hover = static_cast<int>( i );
+                    marcada = ultimo_hover;
+                }
+                if( eh && rolar ) {
+                    ImGui::SetScrollHereY( 0.5f );
+                    rolar = false;
+                }
+                ImGui::Dummy( ImVec2( 0.0f, 2.0f ) );
+            }
+        }
+        ImGui::EndChild();
+        ImGui::SameLine( 0.0f, 12.0f );
+        if( ImGui::BeginChild( "desc", ImVec2( 0.0f, alt ), ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding ) ) {
+            if( !world_mods.empty() && world_mods[marcada].is_valid() ) {
+                const MOD_INFORMATION &mi = world_mods[marcada].obj();
+                ImGui::SetWindowFontScale( 1.2f );
+                ImGui::PushStyleColor( ImGuiCol_Text, tema_mundo.texto_claro );
+                ImGui::TextWrapped( "%s", mi.name().c_str() );
+                ImGui::PopStyleColor();
+                ImGui::SetWindowFontScale( 1.0f );
+                ui_estilo::suave( mi.ident.c_str() );
+                ImGui::Spacing();
+                cataimgui::draw_colored_text( mman_ui->get_information( &mi ), c_light_gray,
+                                              ui_dialogos::largura_dobra( ImGui::GetContentRegionAvail().x ) );
+            }
+        }
+        ImGui::EndChild();
+        ImGui::PopStyleVar();
+        ImGui::PopStyleColor();
+        ImGui::Spacing();
+        ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted( "Setas ou 8/2: escolher  ·  Enter ou Esc: fechar" );
+        ImGui::PopStyleColor();
+        ImGui::SameLine( ImGui::GetWindowContentRegionMax().x - 140.0f );
+        if( ui_estilo::botao_principal( "Fechar", tema_mundo, ImVec2( 140.0f, 0.0f ) ) ) {
+            fechar = true;
+        }
+    };
+    const int total = static_cast<int>( world_mods.size() );
+    while( !fechar ) {
+        const int ch = j.proxima_tecla();
+        j.pegar_acao();
+        if( ch == 0 ) {
+            continue;
+        }
+        const int np = numpad_mundo( ch );
+        if( ch == KEY_ESCAPE || ch == '\n' || ch == '\r' || ch == KEY_ENTER || ch == ' ' || np == '5' ) {
+            fechar = true;
+        } else if( total > 0 && ( ch == KEY_UP || np == '8' ) ) {
+            marcada = ( marcada + total - 1 ) % total;
+            rolar = true;
+        } else if( total > 0 && ( ch == KEY_DOWN || np == '2' ) ) {
+            marcada = ( marcada + 1 ) % total;
+            rolar = true;
+        }
+    }
 }

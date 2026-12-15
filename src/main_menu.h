@@ -64,6 +64,7 @@ class main_menu
         bool load_game( std::string const &worldname, save_t const &savegame );
         bool new_character_tab();
         bool load_character_tab( const std::string &worldname );
+        bool escolher_personagem_novo( const std::string &worldname );
         void world_tab( const std::string &worldname );
 
         /*

@@ -160,6 +160,10 @@ class worldfactory
         int show_worldgen_tab_modselection( const catacurses::window &win, WORLD *world, bool with_tabs );
         int show_worldgen_basic( WORLD *world );
         int show_worldgen_advanced( WORLD *world );
+        // Nova interface (ImGui) das mesmas telas.
+        int criar_mundo_novo( WORLD *world );
+        int mods_novo( WORLD *world, bool with_tabs );
+        void mods_ativos_novo( const std::vector<mod_id> &world_mods );
 
         void draw_modselection_borders( const catacurses::window &win, const input_context &ctxtp );
         std::map<int, inclusive_rectangle<point>> draw_mod_list( const catacurses::window &w, int &start,

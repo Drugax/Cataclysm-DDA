@@ -10,6 +10,8 @@
 #include "uilist.h"
 #include "ui_manager.h"
 #include "uistate.h"
+#include "options.h"
+#include "ui_estilo.h"
 
 input_popup::input_popup( int width, const std::string &title, const point &pos,
                           ImGuiWindowFlags flags ) :
@@ -81,6 +83,18 @@ cataimgui::bounds input_popup::get_bounds()
         width <= 0 ? -1.f : str_width_to_pixels( width ),
         -1.f
     };
+}
+
+void input_popup::draw()
+{
+#if defined(TILES)
+    if( !get_option<bool>( "SCREEN_READER_MODE" ) ) {
+        const ui_estilo::escopo estilo( ui_estilo::laranja );
+        cataimgui::window::draw();
+        return;
+    }
+#endif
+    cataimgui::window::draw();
 }
 
 void input_popup::draw_controls()
