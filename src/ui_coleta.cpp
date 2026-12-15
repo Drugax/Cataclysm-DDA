@@ -655,5 +655,21 @@ drop_locations coleta_ui::escolher( const std::optional<tripoint_bub_ms> &onde )
     if( !janela.confirmado ) {
         return drop_locations();
     }
-    return janela.resultado();
+    drop_locations r = janela.resultado();
+    // A coleta do jogo só guarda em bolsos. Se um item marcado não cabe em bolsa
+    // nenhuma (comprido ou grande demais) e a mão está livre, ele vai para a mão,
+    // como a tela avisa ("Um pode ir para a mão").
+    if( !u.get_wielded_item() ) {
+        for( auto it = r.begin(); it != r.end(); ++it ) {
+            item_location &loc = it->first;
+            if( !loc || loc->count_by_charges() || u.can_stash( *loc ) || !u.can_wield( *loc ).success() ) {
+                continue;
+            }
+            item_location na_mao = loc;
+            r.erase( it );
+            u.wield( na_mao );
+            break;
+        }
+    }
+    return r;
 }
