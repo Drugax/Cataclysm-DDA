@@ -74,6 +74,9 @@ bool cartao( const char *id, bool marcado, const ui_estilo::tema &tema, const st
 // Pílula clicável (ligada = cor do tema).
 bool pilula( const char *texto, bool ligada, const ui_estilo::tema &tema );
 
+// Tabela de exemplos em duas colunas (exemplo em destaque | explicação).
+void tabela_exemplos( const std::vector<std::pair<std::string, std::string>> &linhas, const ImVec4 &cor_exemplo );
+
 // Esconde a janela enquanto uma pergunta do jogo estiver aberta.
 struct oculta_livre {
     janela_livre &j;

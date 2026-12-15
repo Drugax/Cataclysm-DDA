@@ -1096,6 +1096,8 @@ action_id input_context::display_menu( bool permit_execute_action )
                         ImGui::TextWrapped( "%s", get_action_name( id ).c_str() );
                         ImGui::PopTextWrapPos();
                         ImGui::SameLine( col );
+                        // pílulas na mesma altura do nome da ação
+                        ImGui::SetCursorPosY( ImGui::GetCursorPosY() + ImGui::GetStyle().FramePadding.y );
                         const ImVec4 cor = inf.vazia ? cor_sem : inf.local ? cor_local : cor_global;
                         if( inf.vazia ) {
                             ui_estilo::pilula( "sem tecla", ImVec4( 0.35f, 0.13f, 0.12f, 1.0f ), cor );
@@ -1144,30 +1146,30 @@ action_id input_context::display_menu( bool permit_execute_action )
                 inf = info( lista[sel] );
             }
             ImGui::BeginDisabled( !tem );
-            if( ui_estilo::botao_secundario( "+ Tecla nesta tela" ) ) {
+            if( ui_estilo::botao_secundario( "+ Tecla nesta tela", ImVec2( 0.0f, 0.0f ) ) ) {
                 j.acao = "ADD_LOCAL";
             }
             ImGui::SameLine( 0.0f, 6.0f );
             ImGui::BeginDisabled( inf.local );
-            if( ui_estilo::botao_secundario( "+ Tecla no jogo todo" ) ) {
+            if( ui_estilo::botao_secundario( "+ Tecla no jogo todo", ImVec2( 0.0f, 0.0f ) ) ) {
                 j.acao = "ADD_GLOBAL";
             }
             ImGui::EndDisabled();
             ImGui::SameLine( 0.0f, 6.0f );
             ImGui::BeginDisabled( !inf.local && inf.vazia );
-            if( ui_estilo::botao_secundario( "Tirar tecla" ) ) {
+            if( ui_estilo::botao_secundario( "Tirar tecla", ImVec2( 0.0f, 0.0f ) ) ) {
                 j.acao = "REMOVE";
             }
             ImGui::EndDisabled();
             ImGui::SameLine( 0.0f, 6.0f );
             ImGui::BeginDisabled( !inf.mudada );
-            if( ui_estilo::botao_secundario( "Voltar ao padrão" ) ) {
+            if( ui_estilo::botao_secundario( "Voltar ao padrão", ImVec2( 0.0f, 0.0f ) ) ) {
                 j.acao = "RESET";
             }
             ImGui::EndDisabled();
             if( permit_execute_action ) {
                 ImGui::SameLine( 0.0f, 6.0f );
-                if( ui_estilo::botao_secundario( "Fazer esta ação" ) ) {
+                if( ui_estilo::botao_secundario( "Fazer esta ação", ImVec2( 0.0f, 0.0f ) ) ) {
                     j.acao = "EXECUTE";
                 }
             }

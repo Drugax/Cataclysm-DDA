@@ -1,4 +1,9 @@
 #include "auto_pickup.h"
+#include "ui_dialogos.h"
+#include "ui_estilo.h"
+#include "cata_imgui.h"
+#include "imgui/imgui.h"
+#include "input.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -296,6 +301,331 @@ drop_locations auto_pickup::select_items(
 void user_interface::show()
 {
     if( tabs.empty() ) {
+        return;
+    }
+
+    // ---------------------------------------------------------------------
+    // Nova interface: regras de auto-pegar em cartões (ImGui).
+    // ---------------------------------------------------------------------
+    if( ui_dialogos::ativo() ) {
+        const ui_estilo::tema &tema = ui_estilo::verde;
+        ui_dialogos::janela_livre j( "##autopegar", tema, 1180.0f, 0.9f );
+        size_t aba = 0;
+        int sel = 0;
+        bool rolar = true;
+        int ultimo_hover = -1;
+        bStuffChanged = false;
+        Character &pc = get_player_character();
+        const bool pode_mover = tabs.size() == 2;
+        const auto nome_aba = [&]( size_t i ) -> std::string {
+            std::string t = remove_color_tags( tabs[i].title );
+            t.erase( std::remove_if( t.begin(), t.end(), []( char c )
+            {
+                return c == '[' || c == ']' || c == '<' || c == '>';
+            } ), t.end() );
+            return t;
+        };
+        // Exemplos escritos para a nova interface (a tradução antiga perdia os "*").
+        const std::vector<std::pair<std::string, std::string>> exemplos = {
+            { "", "O * vale por \"qualquer coisa\":" },
+            { "flecha de madeira", "só o item com esse nome exato" },
+            { "flecha de ma*", "itens que começam com \"flecha de ma\"" },
+            { "*flecha", "itens que terminam com \"flecha\"" },
+            { "*fle*de*ra", "pode usar vários *" },
+            { "FLEcha De MADEIRA", "maiúsculas e minúsculas tanto faz" },
+            { "", "Pelo material do item:" },
+            { "m:kevlar", "itens que têm kevlar" },
+            { "M:cobre", "itens feitos só de cobre" },
+            { "M:aço,ferro", "vários materiais (um ou outro)" }
+        };
+        const std::string ajuda = "Exemplos: flecha de madeira  ·  flecha*  ·  *flecha  ·  m:kevlar (material)  ·  "
+                                  "M:cobre (só desse material)";
+
+        j.corpo = [&]() {
+            rule_list &regras = tabs[aba].new_rules;
+            ImGui::SetWindowFontScale( 1.4f );
+            ImGui::PushStyleColor( ImGuiCol_Text, tema.texto_claro );
+            ImGui::TextUnformatted( "Auto-pegar" );
+            ImGui::PopStyleColor();
+            ImGui::SetWindowFontScale( 1.0f );
+            ui_estilo::suave( "Itens que combinam com uma regra \"Pegar\" são pegos sozinhos quando você passa por cima. "
+                              "\"Ignorar\" faz o item nunca ser pego." );
+            ImGui::Spacing();
+            const bool ligado = get_option<bool>( "AUTO_PICKUP" );
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted( "Auto-pegar:" );
+            ImGui::SameLine();
+            ImGui::PushStyleColor( ImGuiCol_Button, ligado ? ImVec4( 0.18f, 0.45f, 0.25f, 1.0f ) : ui_estilo::cor_cartao_claro );
+            ImGui::PushStyleVar( ImGuiStyleVar_FrameRounding, 12.0f );
+            if( ImGui::Button( ligado ? "Ligado" : "Desligado", ImVec2( 110.0f, 0.0f ) ) ) {
+                j.acao = "LIGAR";
+            }
+            ImGui::PopStyleVar();
+            ImGui::PopStyleColor();
+            if( tabs.size() > 1 ) {
+                ImGui::SameLine( 0.0f, 30.0f );
+                for( size_t i = 0; i < tabs.size(); ++i ) {
+                    ImGui::SameLine( 0.0f, 4.0f );
+                    ImGui::PushID( static_cast<int>( i ) );
+                    if( ui_dialogos::pilula( nome_aba( i ).c_str(), i == aba, tema ) && i != aba ) {
+                        j.acao = string_format( "ABA:%d", static_cast<int>( i ) );
+                    }
+                    ImGui::PopID();
+                }
+            }
+            ImGui::Spacing();
+            const float rodape = ImGui::GetFrameHeightWithSpacing() * 2.0f + 10.0f;
+            const float alt = ImGui::GetContentRegionAvail().y - rodape;
+            const float esq = ImGui::GetContentRegionAvail().x * 0.62f;
+            ImGui::PushStyleColor( ImGuiCol_ChildBg, ui_estilo::cor_cartao );
+            ImGui::PushStyleVar( ImGuiStyleVar_WindowPadding, ImVec2( 10.0f, 10.0f ) );
+            if( ImGui::BeginChild( "lista", ImVec2( esq, alt ), ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding,
+                                   ImGuiWindowFlags_NoNavInputs ) ) {
+                if( regras.empty() ) {
+                    ui_estilo::suave( "Nenhuma regra ainda. Use \"Nova regra\" (ou A)." );
+                }
+                for( int i = 0; i < static_cast<int>( regras.size() ); ++i ) {
+                    rule &r = regras[i];
+                    const bool eh = i == sel;
+                    ImGui::PushID( i );
+                    const bool h = ui_dialogos::cartao( "r", eh, tema, [&]() {
+                        const float w = ImGui::GetContentRegionAvail().x;
+                        ImGui::AlignTextToFramePadding();
+                        ui_estilo::suave( string_format( "%d", i + 1 ).c_str() );
+                        ImGui::SameLine( 30.0f );
+                        bool ativa = r.bActive;
+                        if( ImGui::Checkbox( "##ativa", &ativa ) ) {
+                            sel = i;
+                            j.acao = "ATIVAR";
+                        }
+                        if( ImGui::IsItemHovered() ) {
+                            ImGui::SetTooltip( "Regra ligada/desligada" );
+                        }
+                        ImGui::SameLine();
+                        ImGui::PushStyleColor( ImGuiCol_Text, r.bActive ? ui_estilo::cor_texto : ui_estilo::cor_apagado );
+                        ImGui::TextUnformatted( r.sRule.empty() ? "(regra vazia)" : r.sRule.c_str() );
+                        ImGui::PopStyleColor();
+                        ImGui::SameLine( std::max( ImGui::GetCursorPosX() + 10.0f, w - 100.0f ) );
+                        ImGui::PushStyleColor( ImGuiCol_Button, r.bExclude ? ImVec4( 0.45f, 0.16f, 0.14f, 1.0f ) :
+                                               ImVec4( 0.18f, 0.42f, 0.24f, 1.0f ) );
+                        ImGui::PushStyleVar( ImGuiStyleVar_FrameRounding, 12.0f );
+                        if( ImGui::Button( r.bExclude ? "Ignorar" : "Pegar", ImVec2( 90.0f, 0.0f ) ) ) {
+                            sel = i;
+                            j.acao = "INCLUIR";
+                        }
+                        ImGui::PopStyleVar();
+                        ImGui::PopStyleColor();
+                    } );
+                    ImGui::PopID();
+                    if( h && ImGui::IsMouseDoubleClicked( ImGuiMouseButton_Left ) && j.acao.empty() ) {
+                        sel = i;
+                        j.acao = "EDITAR";
+                    } else if( h && ImGui::IsMouseClicked( ImGuiMouseButton_Left ) ) {
+                        sel = i;
+                    }
+                    if( h && ui_dialogos::mouse_mexeu() && ultimo_hover != i ) {
+                        ultimo_hover = i;
+                        sel = i;
+                    }
+                    if( eh && rolar ) {
+                        ImGui::SetScrollHereY( 0.5f );
+                        rolar = false;
+                    }
+                    ImGui::Dummy( ImVec2( 0.0f, 1.0f ) );
+                }
+            }
+            ImGui::EndChild();
+            ImGui::SameLine( 0.0f, 12.0f );
+            if( ImGui::BeginChild( "ajuda", ImVec2( 0.0f, alt ), ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding ) ) {
+                ImGui::PushStyleColor( ImGuiCol_Text, tema.texto_claro );
+                ImGui::TextUnformatted( "Como escrever uma regra" );
+                ImGui::PopStyleColor();
+                ImGui::Spacing();
+                ui_dialogos::tabela_exemplos( exemplos, tema.texto_claro );
+            }
+            ImGui::EndChild();
+            ImGui::PopStyleVar();
+            ImGui::PopStyleColor();
+            // Botões
+            ImGui::Spacing();
+            const bool tem = !regras.empty();
+            if( ui_estilo::botao_principal( "Nova regra", tema, ImVec2( 0.0f, 0.0f ) ) ) {
+                j.acao = "NOVA";
+            }
+            ImGui::SameLine( 0.0f, 6.0f );
+            ImGui::BeginDisabled( !tem );
+            if( ui_estilo::botao_secundario( "Editar", ImVec2( 0.0f, 0.0f ) ) ) {
+                j.acao = "EDITAR";
+            }
+            ImGui::SameLine( 0.0f, 6.0f );
+            if( ui_estilo::botao_secundario( "Copiar", ImVec2( 0.0f, 0.0f ) ) ) {
+                j.acao = "COPIAR";
+            }
+            ImGui::SameLine( 0.0f, 6.0f );
+            if( ui_estilo::botao_secundario( "Subir", ImVec2( 0.0f, 0.0f ) ) ) {
+                j.acao = "SUBIR";
+            }
+            ImGui::SameLine( 0.0f, 6.0f );
+            if( ui_estilo::botao_secundario( "Descer", ImVec2( 0.0f, 0.0f ) ) ) {
+                j.acao = "DESCER";
+            }
+            if( pode_mover ) {
+                ImGui::SameLine( 0.0f, 6.0f );
+                const std::string t = "Mover para " + nome_aba( ( aba + 1 ) % 2 );
+                if( ui_estilo::botao_secundario( t.c_str(), ImVec2( 0.0f, 0.0f ) ) ) {
+                    j.acao = "MOVER";
+                }
+            }
+            ImGui::SameLine( 0.0f, 6.0f );
+            ImGui::BeginDisabled( pc.name.empty() );
+            if( ui_estilo::botao_secundario( "Testar", ImVec2( 0.0f, 0.0f ) ) ) {
+                j.acao = "TESTAR";
+            }
+            ImGui::EndDisabled();
+            ImGui::SameLine( 0.0f, 6.0f );
+            ImGui::PushStyleColor( ImGuiCol_ButtonHovered, ImVec4( 0.55f, 0.16f, 0.14f, 1.0f ) );
+            if( ui_estilo::botao_secundario( "Apagar", ImVec2( 0.0f, 0.0f ) ) ) {
+                j.acao = "APAGAR";
+            }
+            ImGui::PopStyleColor();
+            ImGui::EndDisabled();
+            ImGui::SameLine( ImGui::GetWindowContentRegionMax().x - 120.0f );
+            if( ui_estilo::botao_principal( "Fechar", tema, ImVec2( 120.0f, 0.0f ) ) ) {
+                j.acao = "FECHAR";
+            }
+            ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
+            ImGui::TextUnformatted( "8/2: escolher  ·  Enter ou 5: editar  ·  A: nova  ·  Espaço: liga/desliga  ·  "
+                                    "I: pegar/ignorar  ·  -/+: subir/descer  ·  C: copiar  ·  Del: apagar  ·  "
+                                    "Q/E ou 7/9: aba  ·  Esc: fechar" );
+            ImGui::PopStyleColor();
+        };
+
+        while( true ) {
+            const int ch = j.proxima_tecla();
+            std::string acao = j.pegar_acao();
+            rule_list &regras = tabs[aba].new_rules;
+            const int total = static_cast<int>( regras.size() );
+            if( acao.empty() && ch != 0 ) {
+                const int np = ui_dialogos::tecla_numpad( ch );
+                if( ch == KEY_ESCAPE ) {
+                    acao = "FECHAR";
+                } else if( total > 0 && ( ch == KEY_UP || np == '8' ) ) {
+                    sel = ( sel + total - 1 ) % total;
+                    rolar = true;
+                } else if( total > 0 && ( ch == KEY_DOWN || np == '2' ) ) {
+                    sel = ( sel + 1 ) % total;
+                    rolar = true;
+                } else if( ch == '\n' || ch == '\r' || ch == KEY_ENTER || np == '5' ) {
+                    acao = "EDITAR";
+                } else if( ch == 'a' || ch == 'A' ) {
+                    acao = "NOVA";
+                } else if( ch == ' ' ) {
+                    acao = "ATIVAR";
+                } else if( ch == 'i' || ch == 'I' ) {
+                    acao = "INCLUIR";
+                } else if( ch == '-' ) {
+                    acao = "SUBIR";
+                } else if( ch == '+' || ch == '=' ) {
+                    acao = "DESCER";
+                } else if( ch == 'c' || ch == 'C' ) {
+                    acao = "COPIAR";
+                } else if( ch == 't' || ch == 'T' ) {
+                    acao = "TESTAR";
+                } else if( ch == KEY_DC || ch == 127 ) {
+                    acao = "APAGAR";
+                } else if( tabs.size() > 1 && ( np == '7' || np == '9' || ch == 'q' || ch == 'Q' || ch == 'e' || ch == 'E' ||
+                                                ch == '\t' || ch == KEY_BTAB ) ) {
+                    acao = string_format( "ABA:%d", static_cast<int>( ( aba + 1 ) % tabs.size() ) );
+                }
+            }
+            if( acao.empty() ) {
+                continue;
+            }
+            if( acao == "FECHAR" ) {
+                break;
+            }
+            if( acao.rfind( "ABA:", 0 ) == 0 ) {
+                aba = static_cast<size_t>( std::stoi( acao.substr( 4 ) ) ) % tabs.size();
+                sel = 0;
+                rolar = true;
+                continue;
+            }
+            if( acao == "LIGAR" ) {
+                get_options().get_option( "AUTO_PICKUP" ).setNext();
+                get_options().save();
+                continue;
+            }
+            const ui_dialogos::oculta_livre o( j );
+            if( acao == "NOVA" || ( acao == "EDITAR" && total > 0 ) ) {
+                const bool nova = acao == "NOVA";
+                const std::string atual = nova ? std::string() : regras[sel].sRule;
+                const std::optional<std::string> r = ui_dialogos::digitar( "Regra (nome do item, pode usar *)",
+                                                     ajuda, atual, 0, false );
+                if( r && !r->empty() ) {
+                    if( nova ) {
+                        regras.push_back( rule( wildcard_trim_rule( *r ), true, false ) );
+                        sel = static_cast<int>( regras.size() ) - 1;
+                    } else {
+                        regras[sel].sRule = wildcard_trim_rule( *r );
+                    }
+                    bStuffChanged = true;
+                    rolar = true;
+                }
+                continue;
+            }
+            if( total == 0 ) {
+                continue;
+            }
+            sel = std::clamp( sel, 0, total - 1 );
+            if( acao == "ATIVAR" ) {
+                regras[sel].bActive = !regras[sel].bActive;
+                bStuffChanged = true;
+            } else if( acao == "INCLUIR" ) {
+                regras[sel].bExclude = !regras[sel].bExclude;
+                bStuffChanged = true;
+            } else if( acao == "COPIAR" ) {
+                regras.push_back( regras[sel] );
+                sel = static_cast<int>( regras.size() ) - 1;
+                bStuffChanged = true;
+                rolar = true;
+            } else if( acao == "SUBIR" && sel > 0 ) {
+                std::swap( regras[sel], regras[sel - 1] );
+                sel--;
+                bStuffChanged = true;
+                rolar = true;
+            } else if( acao == "DESCER" && sel + 1 < total ) {
+                std::swap( regras[sel], regras[sel + 1] );
+                sel++;
+                bStuffChanged = true;
+                rolar = true;
+            } else if( acao == "MOVER" && pode_mover ) {
+                const size_t outra = ( aba + 1 ) % 2;
+                tabs[outra].new_rules.push_back( regras[sel] );
+                regras.erase( regras.begin() + sel );
+                aba = outra;
+                sel = static_cast<int>( tabs[outra].new_rules.size() ) - 1;
+                bStuffChanged = true;
+                rolar = true;
+            } else if( acao == "TESTAR" && !pc.name.empty() ) {
+                regras[sel].test_pattern();
+            } else if( acao == "APAGAR" ) {
+                if( query_yn( string_format( "Apagar a regra \"%s\"?", regras[sel].sRule ) ) ) {
+                    regras.erase( regras.begin() + sel );
+                    sel = std::max( 0, std::min( sel, static_cast<int>( regras.size() ) - 1 ) );
+                    bStuffChanged = true;
+                }
+            }
+        }
+        if( !bStuffChanged ) {
+            return;
+        }
+        if( !query_yn( _( "Save changes?" ) ) ) {
+            bStuffChanged = false;
+            return;
+        }
+        for( tab &t : tabs ) {
+            t.rules.get() = t.new_rules;
+        }
         return;
     }
 

@@ -5287,6 +5287,7 @@ class janela_lista : public cataimgui::window
         int marcada = 0;
         bool rolar = true;
         bool filtrando = false;
+        bool filtrando_antes = false;
         std::string acao;                      // ação pedida pela janela
         std::function<void()> detalhe;         // desenha o painel da direita
         std::function<void()> extras_cabecalho; // botões a mais no cabeçalho (opcional)
@@ -5403,6 +5404,10 @@ class janela_lista : public cataimgui::window
             const float esq = std::clamp( ImGui::GetContentRegionAvail().x * 0.34f, 280.0f, 520.0f );
             ImGui::BeginGroup();
             draw_filter( ctxt, filtrando );
+            if( filtrando && !filtrando_antes ) {
+                ImGui::SetKeyboardFocusHere( -1 );
+            }
+            filtrando_antes = filtrando;
             ImGui::PushStyleColor( ImGuiCol_ChildBg, ui_estilo::cor_cartao );
             ImGui::PushStyleVar( ImGuiStyleVar_WindowPadding, ImVec2( 8.0f, 8.0f ) );
             if( ImGui::BeginChild( "lista", ImVec2( esq, alt - ImGui::GetFrameHeightWithSpacing() ),
@@ -5659,6 +5664,19 @@ void cabecalho_detalhe( const std::string &nome, int pontos, bool ativo, const s
 std::string proxima_acao( janela_lista &j )
 {
     ui_manager::redraw();
+    if( j.has_button_action() ) {
+        // Botões da caixa de busca ("Filtro", "Redefinir filtro", "Cancelar", "OK").
+        const std::string b = j.get_button_action();
+        if( b == "FILTER" ) {
+            j.filtrando = true;
+        } else if( b == "RESET_FILTER" || b == "QUIT" ) {
+            j.clear_filter();
+            j.filtrando = false;
+        } else if( b == "TEXT.CONFIRM" ) {
+            j.filtrando = false;
+        }
+        return std::string();
+    }
     if( !j.acao.empty() ) {
         std::string r;
         std::swap( r, j.acao );

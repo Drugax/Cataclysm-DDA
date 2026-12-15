@@ -2572,8 +2572,13 @@ class janela_mundo : public cataimgui::window
         void esconder( bool sim ) {
             hide_ui = sim;
         }
+        bool filtrando_antes = false;
         void filtro() {
             draw_filter( ctxt, filtrando );
+            if( filtrando && !filtrando_antes ) {
+                ImGui::SetKeyboardFocusHere( -1 );
+            }
+            filtrando_antes = filtrando;
         }
         void draw() override {
             const ui_estilo::escopo estilo( tema_mundo );
@@ -2583,6 +2588,19 @@ class janela_mundo : public cataimgui::window
         // Próxima tecla (0 = nada) ou ação pedida pela janela (em `acao`).
         int proxima_tecla() {
             ui_manager::redraw();
+            if( has_button_action() ) {
+                // Botões da caixa de busca ("Filtro", "Redefinir filtro", "Cancelar", "OK").
+                const std::string b = get_button_action();
+                if( b == "FILTER" ) {
+                    filtrando = true;
+                } else if( b == "RESET_FILTER" || b == "QUIT" ) {
+                    clear_filter();
+                    filtrando = false;
+                } else if( b == "TEXT.CONFIRM" ) {
+                    filtrando = false;
+                }
+                return 0;
+            }
             if( !acao.empty() ) {
                 return 0;
             }

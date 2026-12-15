@@ -1,4 +1,10 @@
 #include "safemode_ui.h"
+#include "ui_dialogos.h"
+#include "ui_estilo.h"
+#include "cata_imgui.h"
+#include "imgui/imgui.h"
+#include "input.h"
+#include <optional>
 
 #include <algorithm>
 #include <filesystem>
@@ -55,6 +61,445 @@ void safemode::show( const std::string &custom_name_in, bool is_safemode_in )
 {
     auto global_rules_old = global_rules;
     auto character_rules_old = character_rules;
+
+    // ---------------------------------------------------------------------
+    // Nova interface: regras do modo seguro em cartões (ImGui).
+    // ---------------------------------------------------------------------
+    if( ui_dialogos::ativo() ) {
+        Character &pc = get_player_character();
+        const ui_estilo::tema &tema = ui_estilo::rosa;
+        ui_dialogos::janela_livre j( "##modoseguro", tema, 1200.0f, 0.9f );
+        int aba = GLOBAL_TAB;
+        int sel = 0;
+        int campo = 0;   // 0 regra, 1 tipo, 2 ação, 3 atitude, 4 distância, 5 quando
+        bool rolar = true;
+        int ultimo_hover = -1;
+        bool mudou = false;
+        const auto regras_da_aba = [&]() -> std::vector<rules_class> & {
+            return aba == GLOBAL_TAB ? global_rules : character_rules;
+        };
+        const auto nome_atitude = []( Creature::Attitude a ) -> std::string {
+            switch( a )
+            {
+                case Creature::Attitude::HOSTILE:
+                    return "hostis";
+                case Creature::Attitude::NEUTRAL:
+                    return "neutros";
+                case Creature::Attitude::FRIENDLY:
+                    return "amigáveis";
+                default:
+                    return "qualquer um";
+            }
+        };
+        const auto tem_distancia = []( const rules_class & r ) {
+            return r.category == Categories::SOUND || !r.whitelist;
+        };
+        const std::vector<std::pair<std::string, std::string>> exemplos_monstro = {
+            { "", "Monstros (o * vale por \"qualquer coisa\"):" },
+            { "human", "todos os NPCs (escreva assim, em inglês)" },
+            { "zumbi", "só o monstro com esse nome exato" },
+            { "zumbi a*", "monstros que começam com \"zumbi a\"" },
+            { "*zumbi", "monstros que terminam com \"zumbi\"" },
+            { "*zu*bi*", "pode usar vários *" },
+            { "ZuMBi", "maiúsculas e minúsculas tanto faz" }
+        };
+        const std::vector<std::pair<std::string, std::string>> exemplos_som = {
+            { "", "Sons (o * vale por \"qualquer coisa\"):" },
+            { "passos", "só o som com esse nome exato" },
+            { "um estr*", "sons que começam com \"um estr\"" },
+            { "*explosão!", "sons que terminam com \"explosão!\"" },
+            { "*", "qualquer som" }
+        };
+        const std::string ajuda_monstro = "Nome do monstro. Exemplos: zumbi  ·  zumbi*  ·  *zumbi  ·  human (todos os NPCs)  ·  * (qualquer um)";
+        const std::string ajuda_som = "Nome do som. Exemplos: passos  ·  um estr*  ·  *explosão!  ·  * (qualquer som)";
+
+        // Muda o campo `c` da regra (mesma lógica da tela antiga).
+        const auto mudar_campo = [&]( rules_class & r, int c ) {
+            mudou = true;
+            if( c == 0 ) {
+                const std::optional<std::string> t = ui_dialogos::digitar( "Regra (nome do monstro ou do som, pode usar *)",
+                                                     r.category == Categories::SOUND ? ajuda_som : ajuda_monstro, r.rule, 0, false );
+                if( t ) {
+                    r.rule = wildcard_trim_rule( *t );
+                }
+            } else if( c == 1 ) {
+                r.category = r.category == Categories::HOSTILE_SPOTTED ? Categories::SOUND : Categories::HOSTILE_SPOTTED;
+            } else if( c == 2 ) {
+                r.whitelist = !r.whitelist;
+            } else if( c == 3 && r.category == Categories::HOSTILE_SPOTTED ) {
+                switch( r.attitude ) {
+                    case Creature::Attitude::HOSTILE:
+                        r.attitude = Creature::Attitude::NEUTRAL;
+                        break;
+                    case Creature::Attitude::NEUTRAL:
+                        r.attitude = Creature::Attitude::FRIENDLY;
+                        break;
+                    case Creature::Attitude::FRIENDLY:
+                        r.attitude = Creature::Attitude::ANY;
+                        break;
+                    default:
+                        r.attitude = Creature::Attitude::HOSTILE;
+                        break;
+                }
+            } else if( c == 4 && tem_distancia( r ) ) {
+                const std::optional<std::string> t = ui_dialogos::digitar( _( "Proximity Distance (0=max view distance)" ),
+                                                     string_format( "Padrão das opções: %d", get_option<int>( "SAFEMODEPROXIMITY" ) ),
+                                                     std::to_string( r.proximity ), 3, true );
+                if( t ) {
+                    if( t->empty() ) {
+                        r.proximity = get_option<int>( "SAFEMODEPROXIMITY" );
+                    } else {
+                        options_manager::cOpt temp_option = get_options().get_option( "SAFEMODEPROXIMITY" );
+                        temp_option.setValue( *t );
+                        r.proximity = temp_option.value_as<int>();
+                    }
+                }
+            } else if( c == 5 ) {
+                r.movement_mode = r.movement_mode == MovementModes::WALKING ? MovementModes::DRIVING :
+                                  r.movement_mode == MovementModes::DRIVING ? MovementModes::BOTH : MovementModes::WALKING;
+            }
+        };
+
+        j.corpo = [&]() {
+            std::vector<rules_class> &regras = regras_da_aba();
+            const bool aba_bloqueada = aba == CHARACTER_TAB && pc.name.empty();
+            ImGui::SetWindowFontScale( 1.4f );
+            ImGui::PushStyleColor( ImGuiCol_Text, tema.texto_claro );
+            ImGui::TextUnformatted( is_safemode_in ? "Modo seguro" : remove_color_tags( custom_name_in ).c_str() );
+            ImGui::PopStyleColor();
+            ImGui::SetWindowFontScale( 1.0f );
+            ui_estilo::suave( "O modo seguro para o que você está fazendo quando aparece algo perigoso. "
+                              "As regras dizem o que deve (ou não) disparar o aviso." );
+            ImGui::Spacing();
+            if( is_safemode_in ) {
+                const bool ligado = get_option<bool>( "SAFEMODE" );
+                ImGui::AlignTextToFramePadding();
+                ImGui::TextUnformatted( "Modo seguro:" );
+                ImGui::SameLine();
+                ImGui::PushStyleColor( ImGuiCol_Button, ligado ? ImVec4( 0.18f, 0.45f, 0.25f, 1.0f ) : ui_estilo::cor_cartao_claro );
+                ImGui::PushStyleVar( ImGuiStyleVar_FrameRounding, 12.0f );
+                if( ImGui::Button( ligado ? "Ligado" : "Desligado", ImVec2( 110.0f, 0.0f ) ) ) {
+                    j.acao = "LIGAR";
+                }
+                ImGui::PopStyleVar();
+                ImGui::PopStyleColor();
+                ImGui::SameLine( 0.0f, 30.0f );
+            }
+            if( ui_dialogos::pilula( "Regras gerais", aba == GLOBAL_TAB, tema ) && aba != GLOBAL_TAB ) {
+                j.acao = "ABA";
+            }
+            ImGui::SameLine( 0.0f, 4.0f );
+            if( ui_dialogos::pilula( "Só deste personagem", aba == CHARACTER_TAB, tema ) && aba != CHARACTER_TAB ) {
+                j.acao = "ABA";
+            }
+            ImGui::Spacing();
+            const float rodape = ImGui::GetFrameHeightWithSpacing() * 2.0f + 10.0f;
+            const float alt = ImGui::GetContentRegionAvail().y - rodape;
+            const float esq = ImGui::GetContentRegionAvail().x * 0.64f;
+            ImGui::PushStyleColor( ImGuiCol_ChildBg, ui_estilo::cor_cartao );
+            ImGui::PushStyleVar( ImGuiStyleVar_WindowPadding, ImVec2( 10.0f, 10.0f ) );
+            if( ImGui::BeginChild( "lista", ImVec2( esq, alt ), ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding,
+                                   ImGuiWindowFlags_NoNavInputs ) ) {
+                if( aba_bloqueada ) {
+                    ui_estilo::suave( "Comece ou carregue um jogo para ter regras só deste personagem." );
+                } else if( regras.empty() ) {
+                    ui_estilo::suave( "Nenhuma regra ainda. Use \"Nova regra\" (A) ou \"Regras padrão\"." );
+                }
+                for( int i = 0; !aba_bloqueada && i < static_cast<int>( regras.size() ); ++i ) {
+                    rules_class &r = regras[i];
+                    const bool eh = i == sel;
+                    ImGui::PushID( i );
+                    const bool h = ui_dialogos::cartao( "r", eh, tema, [&]() {
+                        ImGui::AlignTextToFramePadding();
+                        ui_estilo::suave( string_format( "%d", i + 1 ).c_str() );
+                        ImGui::SameLine( 30.0f );
+                        bool ativa = r.active;
+                        if( ImGui::Checkbox( "##ativa", &ativa ) ) {
+                            sel = i;
+                            j.acao = "ATIVAR";
+                        }
+                        ImGui::SameLine();
+                        ImGui::PushStyleColor( ImGuiCol_Text, r.active ? ui_estilo::cor_texto : ui_estilo::cor_apagado );
+                        ImGui::PushStyleColor( ImGuiCol_Button, ImVec4( 0, 0, 0, 0 ) );
+                        if( ImGui::Button( r.rule.empty() ? "(regra vazia: clique para escrever)" : r.rule.c_str() ) ) {
+                            sel = i;
+                            j.acao = "CAMPO:0";
+                        }
+                        ImGui::PopStyleColor( 2 );
+                        if( eh && campo == 0 ) {
+                            ImGui::GetWindowDrawList()->AddRect( ImGui::GetItemRectMin(), ImGui::GetItemRectMax(),
+                                                                 ImGui::GetColorU32( tema.destaque_claro ), 6.0f, 0, 1.5f );
+                        }
+                        // Fichas que trocam ao clicar.
+                        const auto ficha = [&]( int c, const std::string & texto, bool habilitada ) {
+                            ImGui::SameLine( 0.0f, 6.0f );
+                            ImGui::BeginDisabled( !habilitada );
+                            ImGui::PushStyleVar( ImGuiStyleVar_FrameRounding, 12.0f );
+                            ImGui::PushStyleColor( ImGuiCol_Button, ui_estilo::cor_cartao_claro );
+                            ImGui::PushID( c );
+                            if( ImGui::Button( texto.c_str() ) ) {
+                                sel = i;
+                                j.acao = string_format( "CAMPO:%d", c );
+                            }
+                            ImGui::PopID();
+                            ImGui::PopStyleColor();
+                            ImGui::PopStyleVar();
+                            ImGui::EndDisabled();
+                            if( eh && campo == c ) {
+                                ImGui::GetWindowDrawList()->AddRect( ImGui::GetItemRectMin(), ImGui::GetItemRectMax(),
+                                                                     ImGui::GetColorU32( tema.destaque_claro ), 12.0f, 0, 1.5f );
+                            }
+                        };
+                        // fichas logo abaixo do texto da regra (sem linha em branco no meio)
+                        ImGui::SetCursorPosX( ImGui::GetCursorPosX() + 24.0f );
+                        ImGui::Dummy( ImVec2( 0.0f, 0.0f ) );
+                        ficha( 1, r.category == Categories::SOUND ? "Som" : "Monstro", true );
+                        ficha( 2, r.whitelist ? "Não avisar" : "Avisar", true );
+                        ficha( 3, r.category == Categories::HOSTILE_SPOTTED ? "Quem: " + nome_atitude( r.attitude ) : "Quem: ---",
+                               r.category == Categories::HOSTILE_SPOTTED );
+                        ficha( 4, tem_distancia( r ) ? ( r.proximity == 0 ? std::string( "Distância: até onde vê" ) :
+                                                         string_format( "Distância: %d", r.proximity ) ) : "Distância: ---", tem_distancia( r ) );
+                        ficha( 5, r.movement_mode == MovementModes::WALKING ? "A pé" :
+                               r.movement_mode == MovementModes::DRIVING ? "Dirigindo" : "A pé e dirigindo", true );
+                    } );
+                    ImGui::PopID();
+                    if( h && ImGui::IsMouseClicked( ImGuiMouseButton_Left ) ) {
+                        sel = i;
+                    }
+                    if( h && ui_dialogos::mouse_mexeu() && ultimo_hover != i ) {
+                        ultimo_hover = i;
+                        sel = i;
+                    }
+                    if( eh && rolar ) {
+                        ImGui::SetScrollHereY( 0.5f );
+                        rolar = false;
+                    }
+                    ImGui::Dummy( ImVec2( 0.0f, 1.0f ) );
+                }
+            }
+            ImGui::EndChild();
+            ImGui::SameLine( 0.0f, 12.0f );
+            if( ImGui::BeginChild( "ajuda", ImVec2( 0.0f, alt ), ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding ) ) {
+                const float lw = ui_dialogos::largura_dobra( ImGui::GetContentRegionAvail().x );
+                ImGui::PushStyleColor( ImGuiCol_Text, tema.texto_claro );
+                ImGui::TextUnformatted( "O que cada ficha quer dizer" );
+                ImGui::PopStyleColor();
+                ImGui::Spacing();
+                cataimgui::draw_colored_text( "<color_white>Monstro / Som</color>: a regra olha para monstros que aparecem "
+                                              "ou para sons que você ouve.", c_light_gray, lw );
+                cataimgui::draw_colored_text( "<color_white>Avisar / Não avisar</color>: \"Não avisar\" faz o que combina "
+                                              "com a regra nunca interromper você.", c_light_gray, lw );
+                cataimgui::draw_colored_text( "<color_white>Quem</color>: só para monstros: hostis, neutros, amigáveis "
+                                              "ou qualquer um.", c_light_gray, lw );
+                cataimgui::draw_colored_text( "<color_white>Distância</color>: a partir de quantas casas o aviso dispara "
+                                              "(0 = até onde você enxerga).", c_light_gray, lw );
+                cataimgui::draw_colored_text( "<color_white>A pé / Dirigindo</color>: em que situação a regra vale.",
+                                              c_light_gray, lw );
+                ImGui::Spacing();
+                ImGui::Separator();
+                ImGui::Spacing();
+                const std::vector<rules_class> &regras = regras_da_aba();
+                const bool som = !regras.empty() && sel < static_cast<int>( regras.size() ) &&
+                                 regras[sel].category == Categories::SOUND;
+                ui_dialogos::tabela_exemplos( som ? exemplos_som : exemplos_monstro, tema.texto_claro );
+            }
+            ImGui::EndChild();
+            ImGui::PopStyleVar();
+            ImGui::PopStyleColor();
+            ImGui::Spacing();
+            const bool tem = !aba_bloqueada && !regras.empty();
+            ImGui::BeginDisabled( aba_bloqueada );
+            if( ui_estilo::botao_principal( "Nova regra", tema, ImVec2( 0.0f, 0.0f ) ) ) {
+                j.acao = "NOVA";
+            }
+            ImGui::SameLine( 0.0f, 6.0f );
+            if( ui_estilo::botao_secundario( "Regras padrão", ImVec2( 0.0f, 0.0f ) ) ) {
+                j.acao = "PADRAO";
+            }
+            ImGui::EndDisabled();
+            ImGui::SameLine( 0.0f, 6.0f );
+            ImGui::BeginDisabled( !tem );
+            if( ui_estilo::botao_secundario( "Copiar", ImVec2( 0.0f, 0.0f ) ) ) {
+                j.acao = "COPIAR";
+            }
+            ImGui::SameLine( 0.0f, 6.0f );
+            if( ui_estilo::botao_secundario( "Subir", ImVec2( 0.0f, 0.0f ) ) ) {
+                j.acao = "SUBIR";
+            }
+            ImGui::SameLine( 0.0f, 6.0f );
+            if( ui_estilo::botao_secundario( "Descer", ImVec2( 0.0f, 0.0f ) ) ) {
+                j.acao = "DESCER";
+            }
+            if( is_safemode_in && ( aba == CHARACTER_TAB || !pc.name.empty() ) ) {
+                ImGui::SameLine( 0.0f, 6.0f );
+                if( ui_estilo::botao_secundario( aba == GLOBAL_TAB ? "Mover para o personagem" : "Mover para as gerais", ImVec2( 0.0f, 0.0f ) ) ) {
+                    j.acao = "MOVER";
+                }
+            }
+            ImGui::SameLine( 0.0f, 6.0f );
+            if( ui_estilo::botao_secundario( "Testar", ImVec2( 0.0f, 0.0f ) ) ) {
+                j.acao = "TESTAR";
+            }
+            ImGui::SameLine( 0.0f, 6.0f );
+            ImGui::PushStyleColor( ImGuiCol_ButtonHovered, ImVec4( 0.55f, 0.16f, 0.14f, 1.0f ) );
+            if( ui_estilo::botao_secundario( "Apagar", ImVec2( 0.0f, 0.0f ) ) ) {
+                j.acao = "APAGAR";
+            }
+            ImGui::PopStyleColor();
+            ImGui::EndDisabled();
+            ImGui::SameLine( ImGui::GetWindowContentRegionMax().x - 120.0f );
+            if( ui_estilo::botao_principal( "Fechar", tema, ImVec2( 120.0f, 0.0f ) ) ) {
+                j.acao = "FECHAR";
+            }
+            ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
+            ImGui::TextUnformatted( "8/2: regra  ·  4/6: ficha  ·  Enter ou 5: mudar a ficha  ·  A: nova  ·  Espaço: liga/desliga  ·  "
+                                    "-/+: subir/descer  ·  C: copiar  ·  Del: apagar  ·  Q/E ou 7/9: aba  ·  Esc: fechar" );
+            ImGui::PopStyleColor();
+        };
+
+        while( true ) {
+            const int ch = j.proxima_tecla();
+            std::string acao = j.pegar_acao();
+            std::vector<rules_class> &regras = regras_da_aba();
+            const bool aba_bloqueada = aba == CHARACTER_TAB && pc.name.empty();
+            const int total = aba_bloqueada ? 0 : static_cast<int>( regras.size() );
+            if( acao.empty() && ch != 0 ) {
+                const int np = ui_dialogos::tecla_numpad( ch );
+                if( ch == KEY_ESCAPE ) {
+                    acao = "FECHAR";
+                } else if( total > 0 && ( ch == KEY_UP || np == '8' ) ) {
+                    sel = ( sel + total - 1 ) % total;
+                    rolar = true;
+                } else if( total > 0 && ( ch == KEY_DOWN || np == '2' ) ) {
+                    sel = ( sel + 1 ) % total;
+                    rolar = true;
+                } else if( ch == KEY_LEFT || np == '4' ) {
+                    campo = ( campo + 5 ) % 6;
+                } else if( ch == KEY_RIGHT || np == '6' ) {
+                    campo = ( campo + 1 ) % 6;
+                } else if( ch == '\n' || ch == '\r' || ch == KEY_ENTER || np == '5' ) {
+                    acao = string_format( "CAMPO:%d", campo );
+                } else if( ch == 'a' || ch == 'A' ) {
+                    acao = "NOVA";
+                } else if( ch == ' ' ) {
+                    acao = "ATIVAR";
+                } else if( ch == '-' ) {
+                    acao = "SUBIR";
+                } else if( ch == '+' || ch == '=' ) {
+                    acao = "DESCER";
+                } else if( ch == 'c' || ch == 'C' ) {
+                    acao = "COPIAR";
+                } else if( ch == 't' || ch == 'T' ) {
+                    acao = "TESTAR";
+                } else if( ch == KEY_DC || ch == 127 ) {
+                    acao = "APAGAR";
+                } else if( np == '7' || np == '9' || ch == 'q' || ch == 'Q' || ch == 'e' || ch == 'E' || ch == '\t' ||
+                           ch == KEY_BTAB ) {
+                    acao = "ABA";
+                }
+            }
+            if( acao.empty() ) {
+                continue;
+            }
+            if( acao == "FECHAR" ) {
+                break;
+            }
+            if( acao == "ABA" ) {
+                aba = aba == GLOBAL_TAB ? CHARACTER_TAB : GLOBAL_TAB;
+                sel = 0;
+                rolar = true;
+                continue;
+            }
+            if( acao == "LIGAR" ) {
+                get_options().get_option( "SAFEMODE" ).setNext();
+                get_options().save();
+                continue;
+            }
+            if( aba_bloqueada ) {
+                continue;
+            }
+            const ui_dialogos::oculta_livre o( j );
+            if( acao == "NOVA" ) {
+                regras.emplace_back( "", true, false, Creature::Attitude::HOSTILE,
+                                     get_option<int>( "SAFEMODEPROXIMITY" ), Categories::HOSTILE_SPOTTED, MovementModes::BOTH );
+                sel = static_cast<int>( regras.size() ) - 1;
+                rolar = true;
+                mudou = true;
+                mudar_campo( regras[sel], 0 );
+                continue;
+            }
+            if( acao == "PADRAO" ) {
+                regras.emplace_back( "*", true, false, Creature::Attitude::HOSTILE,
+                                     get_option<int>( "SAFEMODEPROXIMITY" ), Categories::HOSTILE_SPOTTED, MovementModes::BOTH );
+                regras.emplace_back( "*", true, true, Creature::Attitude::HOSTILE, 5,
+                                     Categories::SOUND, MovementModes::BOTH );
+                sel = static_cast<int>( regras.size() ) - 1;
+                rolar = true;
+                mudou = true;
+                continue;
+            }
+            if( total == 0 ) {
+                continue;
+            }
+            sel = std::clamp( sel, 0, total - 1 );
+            if( acao.rfind( "CAMPO:", 0 ) == 0 ) {
+                campo = std::stoi( acao.substr( 6 ) );
+                mudar_campo( regras[sel], campo );
+            } else if( acao == "ATIVAR" ) {
+                regras[sel].active = !regras[sel].active;
+                mudou = true;
+            } else if( acao == "COPIAR" ) {
+                regras.push_back( regras[sel] );
+                sel = static_cast<int>( regras.size() ) - 1;
+                rolar = true;
+                mudou = true;
+            } else if( acao == "SUBIR" && sel > 0 ) {
+                std::swap( regras[sel], regras[sel - 1] );
+                sel--;
+                rolar = true;
+                mudou = true;
+            } else if( acao == "DESCER" && sel + 1 < total ) {
+                std::swap( regras[sel], regras[sel + 1] );
+                sel++;
+                rolar = true;
+                mudou = true;
+            } else if( acao == "MOVER" && is_safemode_in ) {
+                std::vector<rules_class> &destino = aba == GLOBAL_TAB ? character_rules : global_rules;
+                destino.push_back( regras[sel] );
+                regras.erase( regras.begin() + sel );
+                aba = aba == GLOBAL_TAB ? CHARACTER_TAB : GLOBAL_TAB;
+                sel = static_cast<int>( destino.size() ) - 1;
+                rolar = true;
+                mudou = true;
+            } else if( acao == "TESTAR" ) {
+                test_pattern( aba, sel );
+            } else if( acao == "APAGAR" ) {
+                if( query_yn( string_format( "Apagar a regra \"%s\"?", regras[sel].rule ) ) ) {
+                    regras.erase( regras.begin() + sel );
+                    sel = std::max( 0, std::min( sel, static_cast<int>( regras.size() ) - 1 ) );
+                    mudou = true;
+                }
+            }
+        }
+        if( !mudou ) {
+            return;
+        }
+        if( query_yn( _( "Save changes?" ) ) ) {
+            if( is_safemode_in ) {
+                save_global();
+                if( !pc.name.empty() ) {
+                    save_character();
+                }
+            } else {
+                create_rules();
+            }
+        } else {
+            global_rules = global_rules_old;
+            character_rules = character_rules_old;
+        }
+        return;
+    }
+
 
     const int header_height = 5;
     int content_height = 0;

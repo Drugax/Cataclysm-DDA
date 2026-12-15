@@ -399,8 +399,13 @@ class janela_livre_imgui : public cataimgui::window
         void esconder( bool sim ) {
             hide_ui = sim;
         }
+        bool filtrando_antes = false;
         void filtro() {
             draw_filter( ctxt, filtrando );
+            if( filtrando && !filtrando_antes ) {
+                ImGui::SetKeyboardFocusHere( -1 );
+            }
+            filtrando_antes = filtrando;
         }
         void limpar() {
             clear_filter();
@@ -476,6 +481,19 @@ std::string janela_livre::pegar_acao()
 int janela_livre::proxima_tecla()
 {
     ui_manager::redraw();
+    if( p->w.has_button_action() ) {
+        // Botões da caixa de busca ("Filtro", "Redefinir filtro", "Cancelar", "OK").
+        const std::string b = p->w.get_button_action();
+        if( b == "FILTER" ) {
+            p->w.filtrando = true;
+        } else if( b == "RESET_FILTER" || b == "QUIT" ) {
+            p->w.limpar();
+            p->w.filtrando = false;
+        } else if( b == "TEXT.CONFIRM" ) {
+            p->w.filtrando = false;
+        }
+        return 0;
+    }
     if( !acao.empty() ) {
         return 0;
     }
@@ -547,6 +565,33 @@ bool pilula( const char *texto, bool ligada, const ui_estilo::tema &tema )
     ImGui::PopStyleVar();
     ImGui::PopStyleColor( 2 );
     return r;
+}
+
+void tabela_exemplos( const std::vector<std::pair<std::string, std::string>> &linhas, const ImVec4 &cor_exemplo )
+{
+    float larg = 0.0f;
+    for( const auto &l : linhas ) {
+        larg = std::max( larg, ImGui::CalcTextSize( l.first.c_str() ).x );
+    }
+    larg += 16.0f;
+    for( const auto &l : linhas ) {
+        if( l.first.empty() ) {
+            // linha de título
+            ImGui::Spacing();
+            ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_texto );
+            ImGui::TextWrapped( "%s", l.second.c_str() );
+            ImGui::PopStyleColor();
+            continue;
+        }
+        const float x0 = ImGui::GetCursorPosX();
+        ImGui::PushStyleColor( ImGuiCol_Text, cor_exemplo );
+        ImGui::TextUnformatted( l.first.c_str() );
+        ImGui::PopStyleColor();
+        ImGui::SameLine( x0 + larg );
+        ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
+        ImGui::TextWrapped( "%s", l.second.c_str() );
+        ImGui::PopStyleColor();
+    }
 }
 
 oculta_livre::oculta_livre( janela_livre &jj ) : j( jj )
