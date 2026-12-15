@@ -1,11 +1,12 @@
 {
   "//1": "See docs/user-guides/FONT_OPTIONS.md for how to configure your fonts.",
+  "//2": "Doug Edition: a interface (gui_typeface) usa Roboto; o mapa continua com Terminus.",
   "typeface": [
     { "path": "data/font/Terminus.ttf", "hinting": "Bitmap" },
     "data/font/unifont.ttf"
   ],
   "gui_typeface": [
-    { "path": "data/font/Terminus.ttf", "hinting": "Bitmap" },
+    { "path": "data/font/Roboto-Medium.ttf", "hinting": "Light" },
     "data/font/unifont.ttf"
   ],
   "map_typeface": [

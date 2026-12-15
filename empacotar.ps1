@@ -64,8 +64,10 @@ if (Test-Path $leiame) { Copy-Item $leiame $pasta } else {
     Write-Host "Aviso: LEIA-ME.txt não está ao lado do script." -ForegroundColor Yellow
 }
 
-# 4. Conferência: nada pessoal pode ter ido junto.
-$proibidos = @("save", "config", "memorial", "graveyard", "templates", "debug.log")
+# 4. Conferência: nada pessoal nem gerado pelo jogo pode ir junto.
+#    (Se o jogo for aberto nesta pasta, ele cria cache, config, mods etc.; o cache
+#    levado no zip causa os avisos "Stale game data detected" em quem baixar.)
+$proibidos = @("save", "config", "memorial", "graveyard", "templates", "cache", "mods", "debug.log", "error.log")
 foreach ($p in $proibidos) {
     if (Test-Path (Join-Path $pasta $p)) {
         Write-Host "ERRO: $p foi copiado; apagando." -ForegroundColor Red
@@ -78,11 +80,26 @@ if (Test-Path $sons) {
     Get-ChildItem $sons -Directory | ForEach-Object { Write-Host "   - $($_.Name)" }
 }
 
-# 5. Zip.
+# 5. Zip. (Não abra o jogo desta pasta enquanto compacta.)
 $zip = Join-Path $Destino "$nome.zip"
 if (Test-Path $zip) { Remove-Item $zip -Force }
-Write-Host "Compactando (pode levar alguns minutos)..."
+foreach ($p in $proibidos) {
+    if (Test-Path (Join-Path $pasta $p)) { Remove-Item (Join-Path $pasta $p) -Recurse -Force }
+}
+Write-Host "Compactando (pode levar alguns minutos; não abra o jogo desta pasta enquanto isso)..."
 Compress-Archive -Path $pasta -DestinationPath $zip -CompressionLevel Optimal
+# Confere o que entrou no zip.
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$arq = [System.IO.Compression.ZipFile]::OpenRead($zip)
+$ruins = $arq.Entries | Where-Object {
+    $partes = $_.FullName -split "[\\/]"
+    $partes.Count -gt 1 -and $proibidos -contains $partes[1]
+}
+$arq.Dispose()
+if ($ruins) {
+    Write-Host "ERRO: o zip levou arquivos que não devia (ex.: $($ruins[0].FullName)). Feche o jogo e rode o script de novo." -ForegroundColor Red
+    exit 1
+}
 $mb = (Get-Item $zip).Length / 1MB
 Write-Host ""
 Write-Host ("Pronto: {0}  ({1:N0} MB)" -f $zip, $mb) -ForegroundColor Green
