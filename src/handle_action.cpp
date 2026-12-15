@@ -458,7 +458,7 @@ input_context game::get_player_input( std::string &action )
                 g->invalidate_main_ui_adaptor();
             }
 
-            if( avisos_ui::precisa_redesenhar() || coluna_ui::mouse_sobre() ) {
+            if( avisos_ui::precisa_redesenhar() || coluna_ui::mouse_sobre() || avisos_ui::mouse_sobre_quadro() ) {
                 invalidate_main_ui_adaptor();
             }
             ui_manager::redraw_invalidated();
@@ -471,7 +471,7 @@ input_context game::get_player_input( std::string &action )
             if( action == "TIMEOUT" && current_turn.has_timeout_elapsed() ) {
                 break;
             }
-            if( avisos_ui::precisa_redesenhar() || coluna_ui::mouse_sobre() ) {
+            if( avisos_ui::precisa_redesenhar() || coluna_ui::mouse_sobre() || avisos_ui::mouse_sobre_quadro() ) {
                 invalidate_main_ui_adaptor();
                 ui_manager::redraw_invalidated();
             }
@@ -3262,6 +3262,18 @@ bool game::handle_action()
                 return false;
             }
         }
+        // Botão do olho (abaixo do zoom): liga/desliga o cartão do mouse.
+        {
+            const ImVec2 m = ImGui::GetIO().MousePos;
+            if( avisos_ui::clique_olho( ctxt.get_raw_input().mouse_pos ) ||
+                avisos_ui::clique_olho( point( static_cast<int>( m.x ), static_cast<int>( m.y ) ) ) ) {
+                if( !avisos_ui::visao_mouse_ligada() ) {
+                    avisos_ui::definir_casa_mouse( std::nullopt );
+                }
+                invalidate_main_ui_adaptor();
+                return false;
+            }
+        }
         int zoom = avisos_ui::botao_zoom_em( ctxt.get_raw_input().mouse_pos );
         if( zoom == 0 ) {
             const ImVec2 m = ImGui::GetIO().MousePos;
@@ -3275,8 +3287,27 @@ bool game::handle_action()
             clique = point( static_cast<int>( m.x ), static_cast<int>( m.y ) );
             no_quadro = avisos_ui::clique_ao_redor( clique );
         }
-        if( no_quadro == avisos_ui::clique_quadro::abrir_inventario ) {
-            inventario_ui::abrir();
+        if( no_quadro == avisos_ui::clique_quadro::pegar_na_casa ) {
+            const point d = avisos_ui::casa_clicada();
+            pickup( u.pos_bub() + tripoint_rel_ms( d.x, d.y, 0 ) );
+            invalidate_main_ui_adaptor();
+            return false;
+        }
+        if( no_quadro == avisos_ui::clique_quadro::colher_na_casa ) {
+            const point d = avisos_ui::casa_clicada();
+            const tripoint_bub_ms alvo = u.pos_bub() + tripoint_rel_ms( d.x, d.y, 0 );
+            if( get_map().has_flag_furn( ter_furn_flag::TFLAG_GROWTH_HARVEST, alvo ) ) {
+                examine( alvo );    // horta madura: a pergunta normal de colher
+            } else {
+                // O clique já é a escolha: colhe sem perguntar "Pegar …?".
+                u.assign_activity( harvest_activity_actor( alvo ) );
+            }
+            invalidate_main_ui_adaptor();
+            return false;
+        }
+        if( no_quadro == avisos_ui::clique_quadro::pegar_tudo ) {
+            pickup_all();
+            invalidate_main_ui_adaptor();
             return false;
         }
         if( no_quadro == avisos_ui::clique_quadro::recolher ) {
@@ -3290,6 +3321,19 @@ bool game::handle_action()
                 zoom_out();
             }
             mark_main_ui_adaptor_resize();
+            return false;
+        }
+    }
+
+    // Nova interface: botão direito no quadro "Ao redor" marca/desmarca o item como lixo.
+    if( act == ACTION_NULL && action == "SEC_SELECT" ) {
+        avisos_ui::clique_quadro no_quadro = avisos_ui::clique_ao_redor( ctxt.get_raw_input().mouse_pos, true );
+        if( no_quadro == avisos_ui::clique_quadro::nada ) {
+            const ImVec2 m = ImGui::GetIO().MousePos;
+            no_quadro = avisos_ui::clique_ao_redor( point( static_cast<int>( m.x ), static_cast<int>( m.y ) ), true );
+        }
+        if( no_quadro != avisos_ui::clique_quadro::nada ) {
+            invalidate_main_ui_adaptor();
             return false;
         }
     }
@@ -3488,7 +3532,8 @@ bool game::handle_action()
         const input_event &&evt = ctxt.get_raw_input();
         if( !evt.sequence.empty() ) {
             const int ch = evt.get_first_input();
-            if( !get_option<bool>( "NO_UNKNOWN_COMMAND_MSG" ) ) {
+            // Nova interface: cliques e movimentos do mouse sem ação não viram mensagem.
+            if( !get_option<bool>( "NO_UNKNOWN_COMMAND_MSG" ) && evt.type != input_event_t::mouse ) {
                 std::string msg = string_format( _( "Unknown command: \"%s\" (%ld)" ), evt.long_description(), ch );
                 if( const std::optional<std::string> hint =
                         press_x_if_bound( ACTION_KEYBINDINGS ) ) {

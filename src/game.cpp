@@ -2606,7 +2606,12 @@ bool game::handle_mouseview( input_context &ctxt, std::string &action )
             const std::optional<tripoint_bub_ms> mouse_pos = ctxt.get_coordinates( w_terrain,
                     ter_view_p.raw().xy(),
                     true );
-            if( mouse_pos && ( !liveview_pos || *mouse_pos != *liveview_pos ) ) {
+            // Nova interface: sem a caixa ASCII "Visão com mouse" por cima da coluna.
+            if( ui_dialogos::ativo() ) {
+                liveview_pos.reset();
+                liveview.hide();
+                avisos_ui::definir_casa_mouse( avisos_ui::visao_mouse_ligada() ? mouse_pos : std::nullopt );
+            } else if( mouse_pos && ( !liveview_pos || *mouse_pos != *liveview_pos ) ) {
                 liveview_pos = mouse_pos;
                 liveview.show( liveview_pos->raw() );
             } else if( !mouse_pos ) {
@@ -2620,6 +2625,7 @@ bool game::handle_mouseview( input_context &ctxt, std::string &action )
     if( action != "TIMEOUT" ) {
         // Keyboard event, break out of animation loop
         liveview.hide();
+        avisos_ui::definir_casa_mouse( std::nullopt );
         return false;
     }
 

@@ -4,10 +4,14 @@
 #include <imgui/imgui_internal.h>
 #include <algorithm>
 #include <chrono>
+#include <cmath>
+#include <fstream>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
 
+#include "auto_pickup.h"
 #include "avatar.h"
 #include "calendar.h"
 #include "coordinates.h"
@@ -16,11 +20,20 @@
 #include "item.h"
 #include "itype.h"
 #include "output.h"
+#include "path_info.h"
 #include "map.h"
 #include "mapdata.h"
 #include "npc.h"
+#include "map_iterator.h"
+#include "vpart_position.h"
+#include "vehicle.h"
+#include "trap.h"
+#include "mtype.h"
+#include "monster.h"
+#include "field.h"
 #include "string_formatter.h"
 #include "ui_menu_mapa.h"
+#include "ui_atalhos.h"
 #include "ui_estilo.h"
 
 namespace
@@ -51,7 +64,30 @@ struct estado_avisos {
         std::string variante;
         int quantidade = 0;
         std::string onde;        // "aqui", "norte"…
+        point d;                 // casa em relação a você
+        int valor = 1;           // valor::util, comum ou lixo
     };
+    // Útil vem primeiro (e com bolinha verde); lixo fica apagado, no fim.
+    enum valor : int { util = 0, comum = 1, lixo = 2 };
+    // Plantas em volta que dão para colher agora (cenoura selvagem, arbusto com fruta…).
+    struct linha_colher {
+        std::string nome;
+        std::string id;          // id do móvel ou do terreno, para o desenho
+        bool movel = true;
+        point d;                 // a mais perto (a primeira achada)
+        std::string onde;
+        int vezes = 1;           // quantas iguais em volta
+    };
+    std::vector<linha_colher> colher;
+    struct linha_tela {
+        ImVec2 min;
+        ImVec2 max;
+        size_t indice;           // em `chao` (ou em `colher`, se `de_colher`)
+        bool de_colher = false;
+    };
+    std::vector<linha_tela> linhas;
+    ImVec2 mais_min, mais_max;
+    point casa_clicada;
     std::vector<linha_chao> chao;
     int total_chao = 0;
     time_point turno_chao = calendar::before_time_starts;
@@ -59,6 +95,9 @@ struct estado_avisos {
     bool recolhido = false;
     bool quadro_desenhado = false;
     ImVec2 quadro_min, quadro_max, recolher_min, recolher_max;
+    // Cartão "o que tem nesta casa" perto do mouse (substitui a caixa ASCII "Visão com mouse").
+    std::optional<tripoint_abs_ms> casa_mouse;
+    ImVec2 botao_olho_min, botao_olho_max;
     std::string alerta;                      // aviso de perigo na tela (vazio = nenhum)
     relogio::time_point inicio_alerta;
 };
@@ -275,6 +314,77 @@ void desenhar_alerta( ImDrawList *dl, const ImVec2 &tela )
 
 constexpr size_t linhas_max = 7;
 
+// Marcas do jogador: tipo de item → true (lixo) / false (útil). Valem para todos
+// os personagens; ficam em config/nova_lixo.txt, uma linha "tipo|1" ou "tipo|0".
+std::map<std::string, bool> &marcas()
+{
+    static std::map<std::string, bool> m;
+    static bool carregado = false;
+    if( !carregado ) {
+        carregado = true;
+        std::ifstream f( PATH_INFO::config_dir() + "nova_lixo.txt" );
+        std::string linha;
+        while( std::getline( f, linha ) ) {
+            const size_t bar = linha.rfind( '|' );
+            if( bar != std::string::npos && bar > 0 ) {
+                m[linha.substr( 0, bar )] = linha.substr( bar + 1 ) == "1";
+            }
+        }
+    }
+    return m;
+}
+
+void salvar_marcas()
+{
+    std::ofstream f( PATH_INFO::config_dir() + "nova_lixo.txt" );
+    for( const auto &par : marcas() ) {
+        f << par.first << '|' << ( par.second ? "1" : "0" ) << '\n';
+    }
+}
+
+// Quanto o item parece valer: útil vem primeiro e marcado; lixo fica apagado.
+int avaliar( const item &it )
+{
+    using v = estado_avisos::valor;
+    const auto marca = marcas().find( it.typeId().str() );
+    if( marca != marcas().end() ) {
+        return marca->second ? v::lixo : v::util;
+    }
+    // As regras do auto-pegar contam: na lista = útil; na lista de "não pegar" = lixo.
+    const std::string nome = it.tname( 1, false );
+    rule_state regra = get_auto_pickup().check_item( nome );
+    if( regra == rule_state::NONE ) {
+        get_auto_pickup().create_rule( &it );
+        regra = get_auto_pickup().check_item( nome );
+    }
+    if( regra == rule_state::WHITELISTED ) {
+        return v::util;
+    }
+    if( regra == rule_state::BLACKLISTED ) {
+        return v::lixo;
+    }
+    if( it.is_corpse() ) {
+        return v::comum;
+    }
+    if( it.max_damage() > 0 && it.damage() >= it.max_damage() ) {
+        return v::lixo;                       // destruído
+    }
+    if( it.is_comestible() ) {
+        return it.rotten() ? v::lixo : v::util;
+    }
+    if( it.is_medication() || it.is_gun() || it.is_magazine() || it.is_ammo() || it.is_book() ||
+        it.type->has_use() ) {
+        return v::util;
+    }
+    if( it.is_armor() ) {
+        return v::comum;
+    }
+    if( !it.is_container() && it.price( false ) <= 0 ) {
+        return v::lixo;                       // sem valor e sem uso (cacos, pedaços…)
+    }
+    return v::comum;
+}
+
 // Junta os itens da sua casa e das 8 em volta (iguais na mesma casa viram uma linha).
 void atualizar_chao()
 {
@@ -287,6 +397,7 @@ void atualizar_chao()
     e.turno_chao = calendar::turn;
     e.lugar_chao = lugar;
     e.chao.clear();
+    e.colher.clear();
     e.total_chao = 0;
     map &here = get_map();
     const tripoint_bub_ms eu = u.pos_bub();
@@ -301,6 +412,31 @@ void atualizar_chao()
             continue;
         }
         const std::string onde = d == point::zero ? std::string( "aqui" ) : direcao( d );
+        // Dá para colher agora? (Planta silvestre, arbusto, árvore com fruta, horta madura.)
+        const bool horta = here.has_flag_furn( ter_furn_flag::TFLAG_GROWTH_HARVEST, p );
+        if( horta || ( here.is_harvestable( p ) && !here.has_flag( ter_furn_flag::TFLAG_HARVESTED, p ) ) ) {
+            const bool do_movel = horta || !here.furn( p )->get_harvest().is_null();
+            const std::string id = do_movel ? here.furn( p ).id().str() : here.ter( p ).id().str();
+            const auto marca = marcas().find( "planta:" + id );
+            const bool escondida = marca != marcas().end() && marca->second;
+            bool juntou = false;
+            for( estado_avisos::linha_colher &c : e.colher ) {
+                if( c.id == id ) {
+                    c.vezes += 1;
+                    juntou = true;
+                    break;
+                }
+            }
+            if( !escondida && !juntou ) {
+                estado_avisos::linha_colher c;
+                c.movel = do_movel;
+                c.id = id;
+                c.nome = remove_color_tags( do_movel ? here.furn( p )->name() : here.ter( p )->name() );
+                c.d = d;
+                c.onde = onde;
+                e.colher.push_back( c );
+            }
+        }
         for( const item &it : here.i_at( p ) ) {
             const std::string nome = remove_color_tags( it.tname( 1, false ) );
             const int qtd = std::max( 1, it.count() );
@@ -314,11 +450,34 @@ void atualizar_chao()
                 }
             }
             if( !juntou ) {
-                e.chao.push_back( { nome, it.typeId().str(), it.has_itype_variant() ? it.itype_variant().id :
-                                    std::string(), qtd, onde } );
+                estado_avisos::linha_chao l;
+                l.nome = nome;
+                l.tipo = it.typeId().str();
+                l.variante = it.has_itype_variant() ? it.itype_variant().id : std::string();
+                l.quantidade = qtd;
+                l.onde = onde;
+                l.d = d;
+                l.valor = avaliar( it );
+                e.chao.push_back( l );
             }
         }
     }
+    // Úteis primeiro, lixo por último (dentro de cada grupo, a ordem das casas).
+    std::stable_sort( e.chao.begin(), e.chao.end(), []( const estado_avisos::linha_chao & a,
+    const estado_avisos::linha_chao & b ) {
+        return a.valor < b.valor;
+    } );
+}
+
+ImVec4 com_alfa( const ImVec4 &c, float alfa )
+{
+    return ImVec4( c.x, c.y, c.z, c.w * alfa );
+}
+
+bool mouse_em( const ImVec2 &a, const ImVec2 &b )
+{
+    const ImVec2 m = ImGui::GetIO().MousePos;
+    return m.x >= a.x && m.x < b.x && m.y >= a.y && m.y < b.y;
 }
 
 void desenhar_ao_redor( ImDrawList *dl, const ImVec2 &tela )
@@ -326,25 +485,57 @@ void desenhar_ao_redor( ImDrawList *dl, const ImVec2 &tela )
     estado_avisos &e = estado();
     atualizar_chao();
     e.quadro_desenhado = false;
-    if( e.chao.empty() ) {
+    e.linhas.clear();
+    e.mais_min = e.mais_max = ImVec2( -1.0f, -1.0f );
+    if( e.chao.empty() && e.colher.empty() ) {
         return;
     }
-    const float alt_linha = std::max( ImGui::GetTextLineHeight() + 6.0f, 22.0f );
-    const float pad = 10.0f;
-    const ImU32 cor_fundo = ImGui::GetColorU32( ImVec4( ui_estilo::cor_cartao.x, ui_estilo::cor_cartao.y,
-                            ui_estilo::cor_cartao.z, 0.92f ) );
+    // Faixa do mapa (sem a coluna) e a barra de atalhos, para não ficar por cima delas.
+    float x_ini = 0.0f;
+    float x_fim = tela.x;
+    atalhos_ui::faixa_do_mapa( x_ini, x_fim );
+    ImVec2 barra_min;
+    ImVec2 barra_max;
+    atalhos_ui::area_da_barra( barra_min, barra_max );
+    const float margem = 12.0f;
+    const float x0 = x_ini + margem;
+    const auto base_para = [&]( float largura ) {
+        // Se encostaria na barra, fica logo acima dela.
+        const bool bate = x0 + largura > barra_min.x - 8.0f && x0 < barra_max.x + 8.0f;
+        return bate ? barra_min.y - 8.0f : tela.y - margem;
+    };
+
+    // Transparente enquanto o mouse não está em cima (para ver o mapa por baixo).
+    const bool sobre = e.quadro_max.x > e.quadro_min.x && mouse_em( e.quadro_min, e.quadro_max );
+    const float alfa = sobre ? 1.0f : 0.72f;
+    const ImU32 cor_fundo = ImGui::GetColorU32( com_alfa( ImVec4( ui_estilo::cor_cartao.x, ui_estilo::cor_cartao.y,
+                            ui_estilo::cor_cartao.z, 0.94f ), alfa ) );
+    const ImU32 cor_borda = ImGui::GetColorU32( com_alfa( sobre ? ui_estilo::turquesa.destaque_claro :
+                            ui_estilo::cor_borda, alfa ) );
     const std::string titulo = "Ao redor";
-    const std::string contagem = string_format( "%d %s", e.total_chao, e.total_chao == 1 ? "item" : "itens" );
+    std::string contagem;
+    if( e.total_chao > 0 ) {
+        contagem = string_format( "%d %s", e.total_chao, e.total_chao == 1 ? "item" : "itens" );
+    }
+    if( !e.colher.empty() ) {
+        contagem += string_format( "%s%d para colher", contagem.empty() ? "" : " · ",
+                                   static_cast<int>( e.colher.size() ) );
+    }
+    const float alt_linha = std::max( ImGui::GetTextLineHeight() + 6.0f, 24.0f );
+    const float pad = 10.0f;
 
     if( e.recolhido ) {
         // Só uma pílula "Ao redor · 12 itens" (clique para abrir de novo).
         const std::string texto = titulo + "  ·  " + contagem + "  +";
         const ImVec2 t = ImGui::CalcTextSize( texto.c_str() );
-        const ImVec2 a( 12.0f, tela.y - t.y - 16.0f - 12.0f );
-        const ImVec2 b( a.x + t.x + 24.0f, a.y + t.y + 16.0f );
+        const float largura = t.x + 24.0f;
+        const float base = base_para( largura );
+        const ImVec2 a( x0, base - t.y - 16.0f );
+        const ImVec2 b( a.x + largura, base );
         dl->AddRectFilled( a, b, cor_fundo, ( b.y - a.y ) * 0.5f );
-        dl->AddRect( a, b, ImGui::GetColorU32( ui_estilo::cor_borda ), ( b.y - a.y ) * 0.5f );
-        dl->AddText( ImVec2( a.x + 12.0f, a.y + 8.0f ), ImGui::GetColorU32( ui_estilo::cor_texto ), texto.c_str() );
+        dl->AddRect( a, b, cor_borda, ( b.y - a.y ) * 0.5f );
+        dl->AddText( ImVec2( a.x + 12.0f, a.y + 8.0f ), ImGui::GetColorU32( com_alfa( ui_estilo::cor_texto, alfa ) ),
+                     texto.c_str() );
         e.quadro_min = a;
         e.quadro_max = b;
         e.recolher_min = a;
@@ -353,43 +544,77 @@ void desenhar_ao_redor( ImDrawList *dl, const ImVec2 &tela )
         return;
     }
 
-    const size_t mostrar = std::min( e.chao.size(), linhas_max );
-    const bool sobra = e.chao.size() > linhas_max;
-    const float largura = 330.0f;
-    const float alt_titulo = ImGui::GetTextLineHeight() + 8.0f;
-    const float altura = pad + alt_titulo + alt_linha * static_cast<float>( mostrar ) +
-                         ( sobra ? alt_linha : 0.0f ) + pad * 0.5f;
-    const ImVec2 a( 12.0f, tela.y - altura - 12.0f );
-    const ImVec2 b( a.x + largura, a.y + altura );
-    dl->AddRectFilled( a, b, cor_fundo, 12.0f );
-    dl->AddRect( a, b, ImGui::GetColorU32( ui_estilo::cor_borda ), 12.0f );
+    // Quais linhas mostrar: se não cabe tudo, o lixo vira uma linha só.
+    size_t n_lixo = 0;
+    int qtd_lixo = 0;
+    for( const estado_avisos::linha_chao &l : e.chao ) {
+        if( l.valor == estado_avisos::valor::lixo ) {
+            ++n_lixo;
+            qtd_lixo += l.quantidade;
+        }
+    }
+    const size_t n_bons = e.chao.size() - n_lixo;
+    const bool junta_lixo = e.chao.size() > linhas_max && n_lixo > 0;
+    const size_t limite_bons = junta_lixo ? linhas_max - 1 : linhas_max;
+    const size_t mostrar = junta_lixo ? std::min( n_bons, limite_bons ) : std::min( e.chao.size(), linhas_max );
+    const size_t escondidos_bons = n_bons - std::min( n_bons, mostrar );
+    const bool linha_extra = junta_lixo || e.chao.size() > linhas_max;
+    const bool dica = sobre;
 
-    // Título, contagem e o "–" para recolher.
-    dl->AddText( ImVec2( a.x + pad + 2.0f, a.y + pad ), ImGui::GetColorU32( ui_estilo::turquesa.texto_claro ),
-                 titulo.c_str() );
+    const float largura = std::min( 340.0f, std::max( 200.0f, x_fim - x_ini - 2.0f * margem ) );
+    const float alt_titulo = ImGui::GetTextLineHeight() + 8.0f;
+    constexpr size_t colher_max = 3;
+    const size_t n_colher = std::min( e.colher.size(), colher_max );
+    const float alt_sub = ImGui::GetTextLineHeight() + 6.0f;
+    const float alt_colher = n_colher == 0 ? 0.0f : alt_sub + alt_linha * static_cast<float>( n_colher ) +
+                             ( e.colher.size() > colher_max ? alt_linha : 0.0f );
+    const float altura = pad + alt_titulo + alt_linha * static_cast<float>( mostrar ) +
+                         ( linha_extra ? alt_linha : 0.0f ) + alt_colher + ( dica ? alt_linha - 4.0f : 0.0f ) +
+                         pad * 0.5f;
+    const float base = base_para( largura );
+    const ImVec2 a( x0, base - altura );
+    const ImVec2 b( a.x + largura, base );
+    dl->AddRectFilled( a, b, cor_fundo, 12.0f );
+    dl->AddRect( a, b, cor_borda, 12.0f, 0, sobre ? 1.5f : 1.0f );
+
+    // Título (clique = pegar daqui e de volta), contagem e o "–" para recolher.
+    dl->AddText( ImVec2( a.x + pad + 2.0f, a.y + pad ),
+                 ImGui::GetColorU32( com_alfa( ui_estilo::turquesa.texto_claro, alfa ) ), titulo.c_str() );
     const float x_cont = a.x + pad + 2.0f + ImGui::CalcTextSize( titulo.c_str() ).x + 10.0f;
-    dl->AddText( ImVec2( x_cont, a.y + pad ), ImGui::GetColorU32( ui_estilo::cor_suave ), contagem.c_str() );
+    dl->AddText( ImVec2( x_cont, a.y + pad ), ImGui::GetColorU32( com_alfa( ui_estilo::cor_suave, alfa ) ),
+                 contagem.c_str() );
     const float lado_x = alt_titulo - 4.0f;
     e.recolher_min = ImVec2( b.x - pad - lado_x, a.y + pad - 3.0f );
     e.recolher_max = ImVec2( b.x - pad, a.y + pad - 3.0f + lado_x );
     {
-        const ImVec2 m = ImGui::GetIO().MousePos;
-        const bool em_cima = m.x >= e.recolher_min.x && m.x < e.recolher_max.x && m.y >= e.recolher_min.y &&
-                             m.y < e.recolher_max.y;
-        if( em_cima ) {
+        if( mouse_em( e.recolher_min, e.recolher_max ) ) {
             dl->AddRectFilled( e.recolher_min, e.recolher_max, ImGui::GetColorU32( ui_estilo::cor_cartao_claro ),
                                6.0f );
         }
         const ImVec2 c( ( e.recolher_min.x + e.recolher_max.x ) * 0.5f, ( e.recolher_min.y + e.recolher_max.y ) * 0.5f );
-        dl->AddLine( ImVec2( c.x - 5.0f, c.y ), ImVec2( c.x + 5.0f, c.y ), ImGui::GetColorU32( ui_estilo::cor_suave ),
-                     2.0f );
+        dl->AddLine( ImVec2( c.x - 5.0f, c.y ), ImVec2( c.x + 5.0f, c.y ),
+                     ImGui::GetColorU32( com_alfa( ui_estilo::cor_suave, alfa ) ), 2.0f );
     }
 
     // Uma linha por item: desenho, nome (cortado com …), ×N e onde está.
     const float lado_icone = alt_linha - 4.0f;
     float y = a.y + pad + alt_titulo;
-    for( size_t i = 0; i < mostrar; ++i ) {
+    size_t desenhadas = 0;
+    for( size_t i = 0; i < e.chao.size() && desenhadas < mostrar; ++i ) {
         const estado_avisos::linha_chao &l = e.chao[i];
+        const bool lixo = l.valor == estado_avisos::valor::lixo;
+        if( lixo && junta_lixo ) {
+            continue;
+        }
+        ++desenhadas;
+        const ImVec2 la( a.x + 4.0f, y );
+        const ImVec2 lb( b.x - 4.0f, y + alt_linha );
+        e.linhas.push_back( { la, lb, i } );
+        if( mouse_em( la, lb ) ) {
+            dl->AddRectFilled( la, lb, ImGui::GetColorU32( ui_estilo::cor_cartao_claro ), 6.0f );
+        }
+        // Apagado: lixo bem fraco; útil com uma bolinha verde no canto do desenho.
+        const float a_linha = alfa * ( lixo ? 0.45f : 1.0f );
         const ImVec2 centro( a.x + pad + lado_icone * 0.5f, y + alt_linha * 0.5f );
         if( !ui_estilo::sprite_do_tipo( l.tipo, l.variante, centro, lado_icone, dl ) ) {
             const float q = 10.0f;
@@ -397,11 +622,20 @@ void desenhar_ao_redor( ImDrawList *dl, const ImVec2 &tela )
                                ImVec2( centro.x + q * 0.5f, centro.y + q * 0.5f ),
                                ImGui::GetColorU32( ui_estilo::cor_suave ), 3.0f );
         }
+        if( lixo ) {
+            dl->AddRectFilled( ImVec2( centro.x - lado_icone * 0.5f, centro.y - lado_icone * 0.5f ),
+                               ImVec2( centro.x + lado_icone * 0.5f, centro.y + lado_icone * 0.5f ),
+                               ImGui::GetColorU32( ImVec4( ui_estilo::cor_cartao.x, ui_estilo::cor_cartao.y,
+                                                   ui_estilo::cor_cartao.z, 0.62f ) ), 4.0f );
+        } else if( l.valor == estado_avisos::valor::util ) {
+            dl->AddCircleFilled( ImVec2( centro.x + lado_icone * 0.5f - 2.0f, centro.y - lado_icone * 0.5f + 2.0f ),
+                                 3.5f, ImGui::GetColorU32( com_alfa( ui_estilo::verde.destaque_claro, alfa ) ), 12 );
+        }
         const float y_texto = y + ( alt_linha - ImGui::GetTextLineHeight() ) * 0.5f;
         const ImVec2 t_onde = ImGui::CalcTextSize( l.onde.c_str() );
         const float x_onde = b.x - pad - t_onde.x;
-        dl->AddText( ImVec2( x_onde, y_texto ), ImGui::GetColorU32( l.onde == "aqui" ? ui_estilo::turquesa.destaque_claro :
-                     ui_estilo::cor_suave ), l.onde.c_str() );
+        dl->AddText( ImVec2( x_onde, y_texto ), ImGui::GetColorU32( com_alfa( l.onde == "aqui" ?
+                     ui_estilo::turquesa.destaque_claro : ui_estilo::cor_suave, a_linha ) ), l.onde.c_str() );
         std::string qtd;
         if( l.quantidade > 1 ) {
             qtd = string_format( "×%d", l.quantidade );
@@ -409,30 +643,307 @@ void desenhar_ao_redor( ImDrawList *dl, const ImVec2 &tela )
         const float larg_qtd = qtd.empty() ? 0.0f : ImGui::CalcTextSize( qtd.c_str() ).x + 8.0f;
         const float x_nome = a.x + pad + lado_icone + 8.0f;
         const float limite = std::max( x_nome + 20.0f, x_onde - 10.0f - larg_qtd );
+        const ImVec4 cor_nome = l.valor == estado_avisos::valor::util ? ui_estilo::turquesa.texto_claro :
+                                ui_estilo::cor_texto;
+        dl->PushClipRect( ImVec2( x_nome, y ), ImVec2( limite, y + alt_linha ), true );
+        ImGui::PushStyleColor( ImGuiCol_Text, com_alfa( cor_nome, a_linha ) );
         ImGui::RenderTextEllipsis( dl, ImVec2( x_nome, y_texto ), ImVec2( limite, y_texto + ImGui::GetTextLineHeight() ),
                                    limite, limite, l.nome.c_str(), nullptr, nullptr );
+        ImGui::PopStyleColor();
+        dl->PopClipRect();
         if( !qtd.empty() ) {
             const float x_q = std::min( x_nome + ImGui::CalcTextSize( l.nome.c_str() ).x + 8.0f, limite + 8.0f );
-            dl->AddText( ImVec2( x_q, y_texto ), ImGui::GetColorU32( ui_estilo::cor_suave ), qtd.c_str() );
+            dl->AddText( ImVec2( x_q, y_texto ), ImGui::GetColorU32( com_alfa( ui_estilo::cor_suave, a_linha ) ),
+                         qtd.c_str() );
         }
         y += alt_linha;
     }
-    if( sobra ) {
-        const std::string mais = string_format( "+%d mais  ·  clique para ver tudo",
-                                                static_cast<int>( e.chao.size() - mostrar ) );
+    if( linha_extra ) {
+        std::string mais;
+        if( junta_lixo ) {
+            mais = string_format( "+ %d %s apagados", qtd_lixo, qtd_lixo == 1 ? "item" : "itens" );
+            if( escondidos_bons > 0 ) {
+                mais += string_format( "  ·  +%d mais", static_cast<int>( escondidos_bons ) );
+            }
+        } else {
+            mais = string_format( "+%d mais", static_cast<int>( e.chao.size() - mostrar ) );
+        }
+        e.mais_min = ImVec2( a.x + 4.0f, y );
+        e.mais_max = ImVec2( b.x - 4.0f, y + alt_linha );
+        if( mouse_em( e.mais_min, e.mais_max ) ) {
+            dl->AddRectFilled( e.mais_min, e.mais_max, ImGui::GetColorU32( ui_estilo::cor_cartao_claro ), 6.0f );
+        }
         dl->AddText( ImVec2( a.x + pad + 2.0f, y + ( alt_linha - ImGui::GetTextLineHeight() ) * 0.5f ),
-                     ImGui::GetColorU32( ui_estilo::cor_suave ), mais.c_str() );
+                     ImGui::GetColorU32( com_alfa( ui_estilo::cor_suave, alfa * 0.8f ) ), mais.c_str() );
+        y += alt_linha;
+    }
+    if( n_colher > 0 ) {
+        // Separador fino e o subtítulo, em verde.
+        if( mostrar > 0 || linha_extra ) {
+            dl->AddLine( ImVec2( a.x + pad, y + 2.0f ), ImVec2( b.x - pad, y + 2.0f ),
+                         ImGui::GetColorU32( com_alfa( ui_estilo::cor_borda, alfa ) ) );
+        }
+        dl->AddText( ImVec2( a.x + pad + 2.0f, y + 4.0f ),
+                     ImGui::GetColorU32( com_alfa( ui_estilo::verde.texto_claro, alfa ) ), "Para colher" );
+        y += alt_sub;
+        for( size_t i = 0; i < n_colher; ++i ) {
+            const estado_avisos::linha_colher &c = e.colher[i];
+            const ImVec2 la( a.x + 4.0f, y );
+            const ImVec2 lb( b.x - 4.0f, y + alt_linha );
+            e.linhas.push_back( { la, lb, i, true } );
+            if( mouse_em( la, lb ) ) {
+                dl->AddRectFilled( la, lb, ImGui::GetColorU32( ui_estilo::cor_cartao_claro ), 6.0f );
+            }
+            const ImVec2 centro( a.x + pad + lado_icone * 0.5f, y + alt_linha * 0.5f );
+            if( !ui_estilo::sprite_do_mapa( c.id, c.movel, centro, lado_icone, dl ) ) {
+                dl->AddCircleFilled( centro, 5.0f, ImGui::GetColorU32( ui_estilo::verde.destaque_claro ), 12 );
+            }
+            const float y_texto = y + ( alt_linha - ImGui::GetTextLineHeight() ) * 0.5f;
+            const ImVec2 t_onde = ImGui::CalcTextSize( c.onde.c_str() );
+            const float x_onde = b.x - pad - t_onde.x;
+            dl->AddText( ImVec2( x_onde, y_texto ), ImGui::GetColorU32( com_alfa( c.onde == "aqui" ?
+                         ui_estilo::turquesa.destaque_claro : ui_estilo::cor_suave, alfa ) ), c.onde.c_str() );
+            const float x_nome = a.x + pad + lado_icone + 8.0f;
+            const float limite = std::max( x_nome + 20.0f, x_onde - 10.0f );
+            dl->PushClipRect( ImVec2( x_nome, y ), ImVec2( limite, y + alt_linha ), true );
+            ImGui::PushStyleColor( ImGuiCol_Text, com_alfa( ui_estilo::cor_texto, alfa ) );
+            const std::string nome = c.vezes > 1 ? string_format( "%s ×%d", c.nome, c.vezes ) : c.nome;
+            ImGui::RenderTextEllipsis( dl, ImVec2( x_nome, y_texto ), ImVec2( limite, y_texto + ImGui::GetTextLineHeight() ),
+                                       limite, limite, nome.c_str(), nullptr, nullptr );
+            ImGui::PopStyleColor();
+            dl->PopClipRect();
+            y += alt_linha;
+        }
+        if( e.colher.size() > colher_max ) {
+            const std::string mais = string_format( "+%d %s", static_cast<int>( e.colher.size() - colher_max ),
+                                                    e.colher.size() - colher_max == 1 ? "planta" : "plantas" );
+            dl->AddText( ImVec2( a.x + pad + 2.0f, y + ( alt_linha - ImGui::GetTextLineHeight() ) * 0.5f ),
+                         ImGui::GetColorU32( com_alfa( ui_estilo::cor_suave, alfa * 0.8f ) ), mais.c_str() );
+            y += alt_linha;
+        }
+    }
+    if( dica ) {
+        const char *texto = e.chao.empty() ? "clique: colher  ·  botão direito: esconder planta" :
+                            e.colher.empty() ? "clique: pegar  ·  botão direito: é lixo / não é" :
+                            "clique: pegar/colher  ·  direito: lixo / esconder";
+        dl->AddText( ImVec2( a.x + pad + 2.0f, y + 1.0f ), ImGui::GetColorU32( com_alfa( ui_estilo::cor_suave, 0.8f ) ),
+                     texto );
     }
     e.quadro_min = a;
     e.quadro_max = b;
     e.quadro_desenhado = true;
 }
 
+// ---------- Cartão do mouse ----------
+
+bool &visao_ligada_ref()
+{
+    static bool ligada = true;
+    static bool carregado = false;
+    if( !carregado ) {
+        carregado = true;
+        std::ifstream f( PATH_INFO::config_dir() + "nova_visao_mouse.txt" );
+        std::string v;
+        if( std::getline( f, v ) ) {
+            ligada = v != "0";
+        }
+    }
+    return ligada;
+}
+
+void desenhar_visao_mouse( ImDrawList *dl, const ImVec2 &tela )
+{
+    estado_avisos &e = estado();
+    if( !e.casa_mouse || !visao_ligada_ref() ) {
+        return;
+    }
+    const ImVec2 mouse = ImGui::GetIO().MousePos;
+    // Não aparece com o mouse em cima do quadro "Ao redor", da barra ou dos botões.
+    if( e.quadro_desenhado && mouse_em( e.quadro_min, e.quadro_max ) ) {
+        return;
+    }
+    {
+        ImVec2 ba;
+        ImVec2 bb;
+        atalhos_ui::area_da_barra( ba, bb );
+        if( mouse_em( ba, bb ) || mouse_em( e.botao_mais_min, e.botao_olho_max ) ) {
+            return;
+        }
+    }
+    map &here = get_map();
+    avatar &u = get_avatar();
+    const tripoint_bub_ms p = here.get_bub( *e.casa_mouse );
+    if( !here.inbounds( p ) ) {
+        return;
+    }
+
+    // Monta o conteúdo: título (o que mais importa), desenho e linhas "rótulo: valor".
+    std::string titulo;
+    ImVec4 cor_titulo = ui_estilo::cor_texto;
+    std::string sprite_id;
+    int sprite_tipo = 0;     // 0 nenhum, 1 monstro, 2 móvel, 3 terreno
+    std::vector<std::pair<std::string, std::string>> linhas;
+    std::string aviso;       // linha de destaque (perigo), em laranja
+
+    if( !u.sees( here, p ) ) {
+        titulo = "Você não vê esta casa";
+        cor_titulo = ui_estilo::cor_suave;
+    } else {
+        const Creature *c = get_creature_tracker().creature_at( p, true );
+        if( c != nullptr && u.sees( here, *c ) && c != &u ) {
+            // Só o nome (sem o "O(A)" que a tradução põe na frente), com maiúscula.
+            titulo = remove_color_tags( c->get_name() );
+            if( !titulo.empty() && titulo[0] >= 'a' && titulo[0] <= 'z' ) {
+                titulo[0] = static_cast<char>( titulo[0] - 'a' + 'A' );
+            }
+            const Creature::Attitude at = c->attitude_to( u );
+            cor_titulo = at == Creature::Attitude::HOSTILE ? ui_estilo::cor_falta :
+                         at == Creature::Attitude::FRIENDLY ? ui_estilo::verde.texto_claro : ui_estilo::cor_texto;
+            if( const monster *m = c->as_monster() ) {
+                sprite_id = m->type->id.str();
+                sprite_tipo = 1;
+            }
+            linhas.emplace_back( "Atitude", at == Creature::Attitude::HOSTILE ? "hostil" :
+                                 at == Creature::Attitude::FRIENDLY ? "amigável" : "neutro" );
+        } else if( c == &u ) {
+            titulo = "Você";
+            cor_titulo = ui_estilo::turquesa.texto_claro;
+        }
+        if( here.has_furn( p ) ) {
+            const std::string nome = remove_color_tags( here.furn( p )->name() );
+            if( titulo.empty() ) {
+                titulo = nome;
+                sprite_id = here.furn( p ).id().str();
+                sprite_tipo = 2;
+            } else {
+                linhas.emplace_back( "Móvel", nome );
+            }
+        }
+        const std::string chao = remove_color_tags( here.ter( p )->name() );
+        if( titulo.empty() ) {
+            titulo = chao;
+            sprite_id = here.ter( p ).id().str();
+            sprite_tipo = 3;
+        } else {
+            linhas.emplace_back( "Chão", chao );
+        }
+        if( const optional_vpart_position vp = here.veh_at( p ) ) {
+            linhas.emplace_back( "Veículo", remove_color_tags( vp->vehicle().disp_name() ) );
+        }
+        const map_stack itens = here.i_at( p );
+        if( !itens.empty() ) {
+            const item &primeiro = *itens.begin();
+            const int n = static_cast<int>( itens.size() );
+            std::string v = remove_color_tags( primeiro.tname( 1, false ) );
+            if( n > 1 ) {
+                v += string_format( " e mais %d", n - 1 );
+            }
+            linhas.emplace_back( "Itens", v );
+        }
+        for( const auto &fd : here.field_at( p ) ) {
+            if( fd.second.is_field_alive() ) {
+                const std::string nome = remove_color_tags( fd.second.name() );
+                if( !nome.empty() ) {
+                    if( fd.second.is_dangerous() ) {
+                        aviso = aviso.empty() ? nome : aviso + ", " + nome;
+                    } else {
+                        linhas.emplace_back( "No ar", nome );
+                    }
+                }
+            }
+        }
+        const trap &tr = here.tr_at( p );
+        if( !tr.is_null() && tr.can_see( p, u ) && !tr.is_benign() ) {
+            aviso = aviso.empty() ? "armadilha: " + remove_color_tags( tr.name() ) :
+                    aviso + ", armadilha: " + remove_color_tags( tr.name() );
+        }
+        const int custo = here.move_cost( p );
+        if( custo == 0 ) {
+            linhas.emplace_back( "Passagem", "não dá para passar" );
+        } else if( custo > 2 ) {
+            // Custo normal é 2: 3 = 1,5× mais lento, 4 = 2×…
+            std::string vezes = custo % 2 == 0 ? string_format( "%d", custo / 2 ) :
+                                string_format( "%d,5", custo / 2 );
+            linhas.emplace_back( "Passagem", "lenta (" + vezes + "× o tempo)" );
+        }
+    }
+
+    // Medidas.
+    const float pad = 10.0f;
+    const float lado_sprite = sprite_tipo != 0 ? 34.0f : 0.0f;
+    const float largura = 270.0f;
+    const float alt_txt = ImGui::GetTextLineHeight();
+    const float x_texto_rel = pad + ( lado_sprite > 0.0f ? lado_sprite + 8.0f : 0.0f );
+    const float larg_titulo = largura - x_texto_rel - pad;
+    const ImVec2 t_titulo = ImGui::CalcTextSize( titulo.c_str(), nullptr, false, larg_titulo );
+    float alt = pad + std::max( t_titulo.y, lado_sprite ) + 4.0f;
+    alt += static_cast<float>( linhas.size() ) * ( alt_txt + 3.0f );
+    const ImVec2 t_aviso = ImGui::CalcTextSize( aviso.c_str(), nullptr, false, largura - 2.0f * pad );
+    if( !aviso.empty() ) {
+        alt += t_aviso.y + 4.0f;
+    }
+    alt += pad;
+
+    // Posição: ao lado do cursor, dentro do mapa (nunca por cima da coluna).
+    float x_ini = 0.0f;
+    float x_fim = tela.x;
+    atalhos_ui::faixa_do_mapa( x_ini, x_fim );
+    ImVec2 a( mouse.x + 22.0f, mouse.y + 18.0f );
+    if( a.x + largura > x_fim - 8.0f ) {
+        a.x = mouse.x - 22.0f - largura;
+    }
+    a.x = std::max( a.x, x_ini + 8.0f );
+    if( a.y + alt > tela.y - 8.0f ) {
+        a.y = mouse.y - 18.0f - alt;
+    }
+    a.y = std::max( a.y, 8.0f );
+    const ImVec2 b( a.x + largura, a.y + alt );
+
+    dl->AddRectFilled( a, b, ImGui::GetColorU32( ImVec4( ui_estilo::cor_cartao.x, ui_estilo::cor_cartao.y,
+                       ui_estilo::cor_cartao.z, 0.95f ) ), 10.0f );
+    dl->AddRect( a, b, ImGui::GetColorU32( ui_estilo::cor_borda ), 10.0f );
+    float y = a.y + pad;
+    if( sprite_tipo != 0 ) {
+        const ImVec2 centro( a.x + pad + lado_sprite * 0.5f, y + lado_sprite * 0.5f );
+        dl->AddRectFilled( ImVec2( centro.x - lado_sprite * 0.5f, centro.y - lado_sprite * 0.5f ),
+                           ImVec2( centro.x + lado_sprite * 0.5f, centro.y + lado_sprite * 0.5f ),
+                           ImGui::GetColorU32( ui_estilo::cor_cartao_claro ), 6.0f );
+        if( sprite_tipo == 1 ) {
+            ui_estilo::sprite_do_monstro( sprite_id, centro, lado_sprite - 4.0f, dl );
+        } else {
+            ui_estilo::sprite_do_mapa( sprite_id, sprite_tipo == 2, centro, lado_sprite - 4.0f, dl );
+        }
+    }
+    const float y_titulo = y + std::max( 0.0f, ( lado_sprite - t_titulo.y ) * 0.5f );
+    dl->AddText( nullptr, 0.0f, ImVec2( a.x + x_texto_rel, y_titulo ), ImGui::GetColorU32( cor_titulo ),
+                 titulo.c_str(), nullptr, larg_titulo );
+    y += std::max( t_titulo.y, lado_sprite ) + 4.0f;
+    for( const auto &l : linhas ) {
+        const std::string rot = l.first + ":";
+        dl->AddText( ImVec2( a.x + pad, y ), ImGui::GetColorU32( ui_estilo::cor_suave ), rot.c_str() );
+        const float x_val = a.x + pad + 70.0f;
+        dl->PushClipRect( ImVec2( x_val, y ), ImVec2( b.x - pad, y + alt_txt + 2.0f ), true );
+        ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_texto );
+        ImGui::RenderTextEllipsis( dl, ImVec2( x_val, y ), ImVec2( b.x - pad, y + alt_txt ), b.x - pad, b.x - pad,
+                                   l.second.c_str(), nullptr, nullptr );
+        ImGui::PopStyleColor();
+        dl->PopClipRect();
+        y += alt_txt + 3.0f;
+    }
+    if( !aviso.empty() ) {
+        dl->AddText( nullptr, 0.0f, ImVec2( a.x + pad, y + 2.0f ), ImGui::GetColorU32( ui_estilo::laranja.texto_claro ),
+                     aviso.c_str(), nullptr, largura - 2.0f * pad );
+    }
+}
+
 void desenhar_botoes( ImDrawList *dl )
 {
     estado_avisos &e = estado();
     const float lado = 30.0f;
-    const ImVec2 origem( 12.0f, 12.0f );
+    float x_ini = 0.0f;
+    float x_fim = 0.0f;
+    atalhos_ui::faixa_do_mapa( x_ini, x_fim );
+    const ImVec2 origem( x_ini + 12.0f, 12.0f );
     e.botao_mais_min = origem;
     e.botao_mais_max = ImVec2( origem.x + lado, origem.y + lado );
     e.botao_menos_min = ImVec2( origem.x, origem.y + lado + 6.0f );
@@ -456,6 +967,43 @@ void desenhar_botoes( ImDrawList *dl )
     };
     botao( e.botao_mais_min, e.botao_mais_max, true );
     botao( e.botao_menos_min, e.botao_menos_max, false );
+    // Olho: liga/desliga o cartão do mouse. Riscado quando desligado.
+    e.botao_olho_min = ImVec2( origem.x, origem.y + ( lado + 6.0f ) * 2.0f + 6.0f );
+    e.botao_olho_max = ImVec2( origem.x + lado, e.botao_olho_min.y + lado );
+    {
+        const ImVec2 &a = e.botao_olho_min;
+        const ImVec2 &b = e.botao_olho_max;
+        const bool em_cima = mouse.x >= a.x && mouse.x < b.x && mouse.y >= a.y && mouse.y < b.y;
+        dl->AddRectFilled( a, b, ImGui::GetColorU32( em_cima ? ui_estilo::cor_cartao_claro :
+                           ImVec4( ui_estilo::cor_cartao.x, ui_estilo::cor_cartao.y, ui_estilo::cor_cartao.z, 0.85f ) ),
+                           8.0f );
+        dl->AddRect( a, b, ImGui::GetColorU32( ui_estilo::cor_borda ), 8.0f );
+        const ImVec2 c( ( a.x + b.x ) * 0.5f, ( a.y + b.y ) * 0.5f );
+        const bool ligado = visao_ligada_ref();
+        const ImU32 cor = ImGui::GetColorU32( ligado ? ui_estilo::cor_texto : ui_estilo::cor_suave );
+        const float rx = lado * 0.30f;
+        const float ry = lado * 0.17f;
+        dl->PathClear();
+        for( int i = 0; i <= 24; ++i ) {
+            const float t = static_cast<float>( i ) / 24.0f * 6.2831853f;
+            dl->PathLineTo( ImVec2( c.x + rx * std::cos( t ), c.y + ry * std::sin( t ) ) );
+        }
+        dl->PathStroke( cor, ImDrawFlags_Closed, 1.6f );
+        dl->AddCircleFilled( c, ry * 0.65f, cor, 12 );
+        if( !ligado ) {
+            dl->AddLine( ImVec2( c.x - rx, c.y + rx * 0.8f ), ImVec2( c.x + rx, c.y - rx * 0.8f ), cor, 2.0f );
+        }
+        if( em_cima ) {
+            const char *dica = ligado ? "Cartão do mouse: ligado (clique para desligar)" :
+                               "Cartão do mouse: desligado (clique para ligar)";
+            const ImVec2 t = ImGui::CalcTextSize( dica );
+            const ImVec2 da( b.x + 8.0f, c.y - t.y * 0.5f - 5.0f );
+            const ImVec2 db( da.x + t.x + 16.0f, da.y + t.y + 10.0f );
+            dl->AddRectFilled( da, db, ImGui::GetColorU32( ui_estilo::cor_cartao ), 6.0f );
+            dl->AddRect( da, db, ImGui::GetColorU32( ui_estilo::cor_borda ), 6.0f );
+            dl->AddText( ImVec2( da.x + 8.0f, da.y + 5.0f ), ImGui::GetColorU32( ui_estilo::cor_texto ), dica );
+        }
+    }
 }
 
 bool dentro( const point &p, const ImVec2 &a, const ImVec2 &b )
@@ -479,6 +1027,7 @@ void avisos_ui::desenhar()
     desenhar_aviso( dl, tela );
     desenhar_alerta( dl, tela );
     desenhar_botoes( dl );
+    desenhar_visao_mouse( dl, tela );
 #endif
 }
 
@@ -514,11 +1063,31 @@ void avisos_ui::alerta_inimigo( const std::string &texto )
     e.inicio_alerta = relogio::now();
 }
 
-avisos_ui::clique_quadro avisos_ui::clique_ao_redor( const point &clique )
+avisos_ui::clique_quadro avisos_ui::clique_ao_redor( const point &clique, bool direito )
 {
     estado_avisos &e = estado();
     if( !e.quadro_desenhado || !dentro( clique, e.quadro_min, e.quadro_max ) ) {
         return clique_quadro::nada;
+    }
+    if( direito ) {
+        // Botão direito numa linha: marca (ou desmarca) aquele tipo de item como lixo.
+        for( const estado_avisos::linha_tela &l : e.linhas ) {
+            if( l.de_colher && dentro( clique, l.min, l.max ) && l.indice < e.colher.size() ) {
+                // Planta: esconde este tipo da seção "Para colher" (desfaz em config/nova_lixo.txt).
+                marcas()["planta:" + e.colher[l.indice].id] = true;
+                salvar_marcas();
+                e.turno_chao = calendar::before_time_starts;
+                return clique_quadro::recolher;
+            }
+            if( !l.de_colher && dentro( clique, l.min, l.max ) && l.indice < e.chao.size() ) {
+                const estado_avisos::linha_chao &c = e.chao[l.indice];
+                marcas()[c.tipo] = c.valor != estado_avisos::valor::lixo;
+                salvar_marcas();
+                e.turno_chao = calendar::before_time_starts;   // recalcula
+                return clique_quadro::recolher;
+            }
+        }
+        return clique_quadro::recolher;   // no quadro, mas fora das linhas: só engole o clique
     }
     if( e.recolhido ) {
         e.recolhido = false;
@@ -528,5 +1097,68 @@ avisos_ui::clique_quadro avisos_ui::clique_ao_redor( const point &clique )
         e.recolhido = true;
         return clique_quadro::recolher;
     }
-    return clique_quadro::abrir_inventario;
+    for( const estado_avisos::linha_tela &l : e.linhas ) {
+        if( !dentro( clique, l.min, l.max ) ) {
+            continue;
+        }
+        if( l.de_colher && l.indice < e.colher.size() ) {
+            e.casa_clicada = e.colher[l.indice].d;
+            e.turno_chao = calendar::before_time_starts;   // a planta muda depois de colhida
+            return clique_quadro::colher_na_casa;
+        }
+        if( !l.de_colher && l.indice < e.chao.size() ) {
+            e.casa_clicada = e.chao[l.indice].d;
+            return clique_quadro::pegar_na_casa;
+        }
+    }
+    return clique_quadro::pegar_tudo;
+}
+
+point avisos_ui::casa_clicada()
+{
+    return estado().casa_clicada;
+}
+
+bool avisos_ui::mouse_sobre_quadro()
+{
+#if defined(TILES)
+    // Também vale um quadro depois de sair, para ele voltar a ficar transparente.
+    static bool antes = false;
+    const estado_avisos &e = estado();
+    const bool agora = e.quadro_desenhado && ImGui::GetCurrentContext() != nullptr &&
+                       mouse_em( e.quadro_min, e.quadro_max );
+    const bool r = agora || antes;
+    antes = agora;
+    return r;
+#else
+    return false;
+#endif
+}
+
+void avisos_ui::definir_casa_mouse( const std::optional<tripoint_bub_ms> &p )
+{
+    estado_avisos &e = estado();
+    if( p ) {
+        e.casa_mouse = get_map().get_abs( *p );
+    } else {
+        e.casa_mouse.reset();
+    }
+}
+
+bool avisos_ui::visao_mouse_ligada()
+{
+    return visao_ligada_ref();
+}
+
+bool avisos_ui::clique_olho( const point &clique )
+{
+    const estado_avisos &e = estado();
+    if( !e.botoes_desenhados || !dentro( clique, e.botao_olho_min, e.botao_olho_max ) ) {
+        return false;
+    }
+    bool &ligada = visao_ligada_ref();
+    ligada = !ligada;
+    std::ofstream f( PATH_INFO::config_dir() + "nova_visao_mouse.txt" );
+    f << ( ligada ? "1" : "0" ) << '\n';
+    return true;
 }

@@ -6,6 +6,8 @@
 
 #include "point.h"
 
+struct ImVec2;
+
 class item_location;
 
 /**
@@ -39,6 +41,10 @@ void desenhar_no_inventario( const item_location &arrastando, const char *payloa
 void desenhar_para_feiticos( const char *payload );
 // Põe um feitiço (pelo id) no quadrado `slot` (0 a 9).
 void definir_feitico( int slot, const std::string &id );
+// Onde fica o mapa na horizontal (pixels), sem a coluna lateral.
+void faixa_do_mapa( float &x_ini, float &x_fim );
+// Retângulo (pixels) ocupado pela barra embaixo do mapa.
+void area_da_barra( ImVec2 &a, ImVec2 &b );
 // Texto da tecla do quadrado: "1".."9", "0".
 std::string tecla_do_slot( int slot );
 } // namespace atalhos_ui

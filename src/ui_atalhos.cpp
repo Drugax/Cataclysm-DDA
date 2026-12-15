@@ -373,6 +373,30 @@ void atalhos_ui::usar( int slot )
     }
 }
 
+void atalhos_ui::faixa_do_mapa( float &x_ini, float &x_fim )
+{
+    const ImVec2 tela = ImGui::GetIO().DisplaySize;
+    // Largura do mapa = tela menos a coluna lateral (de um lado ou do outro).
+    panel_manager &mgr = panel_manager::get_manager();
+    const bool direita = get_option<std::string>( "SIDEBAR_POSITION" ) == "right";
+    const float px_col = TERMX > 0 ? tela.x / static_cast<float>( TERMX ) : 8.0f;
+    x_ini = direita ? 0.0f : mgr.get_width_left() * px_col;
+    x_fim = direita ? tela.x - mgr.get_width_right() * px_col : tela.x;
+}
+
+void atalhos_ui::area_da_barra( ImVec2 &a, ImVec2 &b )
+{
+    const ImVec2 tela = ImGui::GetIO().DisplaySize;
+    float x_ini = 0.0f;
+    float x_fim = tela.x;
+    faixa_do_mapa( x_ini, x_fim );
+    const float lado = 46.0f;
+    const float vao = 6.0f;
+    const float largura = total_slots * lado + ( total_slots - 1 ) * vao;
+    a = ImVec2( ( x_ini + x_fim ) * 0.5f - largura * 0.5f, tela.y - lado - 12.0f );
+    b = ImVec2( a.x + largura, a.y + lado );
+}
+
 void atalhos_ui::desenhar()
 {
 #if defined(TILES)
@@ -382,18 +406,13 @@ void atalhos_ui::desenhar()
         return;
     }
     carregar_se_preciso();
-    const ImVec2 tela = ImGui::GetIO().DisplaySize;
-    // Largura do mapa = tela menos a coluna lateral (se ela está à direita).
-    panel_manager &mgr = panel_manager::get_manager();
-    const bool direita = get_option<std::string>( "SIDEBAR_POSITION" ) == "right";
-    const float px_col = TERMX > 0 ? tela.x / static_cast<float>( TERMX ) : 8.0f;
-    const float x_ini = direita ? 0.0f : mgr.get_width_left() * px_col;
-    const float x_fim = direita ? tela.x - mgr.get_width_right() * px_col : tela.x;
+    ImVec2 area_min;
+    ImVec2 area_max;
+    atalhos_ui::area_da_barra( area_min, area_max );
     const float lado = 46.0f;
     const float vao = 6.0f;
-    const float largura = total_slots * lado + ( total_slots - 1 ) * vao;
-    const float x0 = ( x_ini + x_fim ) * 0.5f - largura * 0.5f;
-    const float y0 = tela.y - lado - 12.0f;
+    const float x0 = area_min.x;
+    const float y0 = area_min.y;
     ImDrawList *dl = ImGui::GetBackgroundDrawList();
     const ImVec2 mouse = ImGui::GetIO().MousePos;
     for( int s = 0; s < total_slots; ++s ) {

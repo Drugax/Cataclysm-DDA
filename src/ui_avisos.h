@@ -2,7 +2,10 @@
 #ifndef CATA_SRC_UI_AVISOS_H
 #define CATA_SRC_UI_AVISOS_H
 
+#include <optional>
 #include <string>
+
+#include "coords_fwd.h"
 
 #include "point.h"
 
@@ -13,8 +16,11 @@
  *   ("+ Abrir · porta (norte)"), duas ações por vez, com "1 de 3" quando há mais.
  *   Saiu da casa, os avisos dela somem.
  * - Botões de zoom (+ e −) no canto do mapa.
- * - Quadro "Ao redor", fixo no canto de baixo: o que está no chão embaixo e em
- *   volta do personagem, sem abrir o inventário.
+ * - Quadro "Ao redor", no canto de baixo à esquerda do mapa (acima da barra de
+ *   atalhos se encostar nela): o que está no chão embaixo e em volta do
+ *   personagem. Úteis primeiro; lixo apagado. Clique pega; botão direito marca
+ *   ou desmarca como lixo (fica salvo em config/nova_lixo.txt). Embaixo, "Para
+ *   colher": plantas em volta com colheita agora; clique colhe.
  */
 namespace avisos_ui
 {
@@ -27,9 +33,21 @@ int botao_zoom_em( const point &clique );
 // de tempos em tempos para o aviso aparecer, sumir e dar a vez ao próximo.)
 bool precisa_redesenhar();
 
-// O que um clique no quadro "Ao redor" pede.
-enum class clique_quadro { nada, abrir_inventario, recolher };
-clique_quadro clique_ao_redor( const point &clique );
+// O que um clique no quadro "Ao redor" pede: pegar o que está numa casa (a linha
+// clicada; a casa sai em casa_clicada()), colher a planta de uma casa, pegar de todas as casas (título ou "+N"),
+// ou só redesenhar (recolher/expandir, ou botão direito = marcar como lixo).
+enum class clique_quadro { nada, pegar_na_casa, colher_na_casa, pegar_tudo, recolher };
+clique_quadro clique_ao_redor( const point &clique, bool direito = false );
+// A casa (em relação ao personagem) da última linha clicada.
+point casa_clicada();
+// O mouse está em cima do quadro? (Para ele acender e ficar menos transparente.)
+bool mouse_sobre_quadro();
+// Cartão "o que tem nesta casa" perto do mouse (no lugar da caixa ASCII "Visão com
+// mouse"). `p` = casa sob o mouse; vazio = esconder.
+void definir_casa_mouse( const std::optional<tripoint_bub_ms> &p );
+bool visao_mouse_ligada();
+// Clique no botão do olho (abaixo do zoom): liga/desliga o cartão. true se foi nele.
+bool clique_olho( const point &clique );
 // Aviso de perigo, em vermelho, no alto do mapa, por alguns segundos
 // (substitui a trava do modo seguro e a pergunta "parar de fabricar?").
 void alerta_inimigo( const std::string &texto );
