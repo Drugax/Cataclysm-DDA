@@ -1,4 +1,6 @@
 #include "crafting.h"
+#include "ui_escolha.h"
+#include "ui_dialogos.h"
 
 #include <algorithm>
 #include <climits>
@@ -2633,6 +2635,10 @@ item_location Character::create_in_progress_disassembly( item_location target )
 
 bool Character::disassemble()
 {
+    // Nova interface: a tela genérica de escolher item.
+    if( is_avatar() && ui_dialogos::ativo() ) {
+        return disassemble( escolha_ui::para_desmontar(), false );
+    }
     return disassemble( game_menus::inv::disassemble( *this ), false );
 }
 

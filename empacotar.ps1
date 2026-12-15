@@ -1,0 +1,89 @@
+﻿# Monta uma cópia do jogo para distribuir, só com o necessário.
+#
+# Fica de fora: saves, mundos, personagens, configurações, memoriais, cemitério,
+# modelos de personagem, logs e o pacote de som Otopack (que não é nosso).
+#
+# Uso (no PowerShell, dentro de C:\dev\cdda):
+#     powershell -ExecutionPolicy Bypass -File .\empacotar.ps1
+# Opcional:
+#     -Versao "0.1"             vai no nome do zip
+#     -Destino "C:\dev\dist"    onde a pasta e o zip são criados
+
+param(
+    [string]$Origem = "C:\dev\cdda",
+    [string]$Destino = "C:\dev\distribuicao",
+    [string]$Versao = (Get-Date -Format "yyyy-MM-dd")
+)
+
+$ErrorActionPreference = "Stop"
+$nome = "CDDA-Doug-Edition-$Versao"
+$pasta = Join-Path $Destino $nome
+
+Write-Host ""
+Write-Host "== Montando $nome ==" -ForegroundColor Cyan
+
+# 1. O executável precisa existir e ser recente.
+$exe = Join-Path $Origem "cataclysm-tiles.exe"
+if (-not (Test-Path $exe)) {
+    Write-Host "Não achei $exe. Compile em Release | x64 antes." -ForegroundColor Red
+    exit 1
+}
+$idade = (Get-Date) - (Get-Item $exe).LastWriteTime
+Write-Host ("Executável compilado há {0:N0} minutos ({1})." -f $idade.TotalMinutes, (Get-Item $exe).LastWriteTime)
+$fontes = Get-ChildItem (Join-Path $Origem "src") -Include *.cpp, *.h -Recurse |
+          Sort-Object LastWriteTime -Descending | Select-Object -First 1
+if ($fontes.LastWriteTime -gt (Get-Item $exe).LastWriteTime) {
+    Write-Host "Atenção: $($fontes.Name) foi alterado depois da última compilação. Compile de novo antes de distribuir." -ForegroundColor Yellow
+    $r = Read-Host "Continuar mesmo assim? (s/n)"
+    if ($r -ne "s") { exit 1 }
+}
+
+# 2. Pasta limpa.
+if (Test-Path $pasta) { Remove-Item $pasta -Recurse -Force }
+New-Item -ItemType Directory -Path $pasta | Out-Null
+
+# 3. Só o que o jogo precisa para rodar.
+Copy-Item $exe $pasta
+# data: tudo, menos pacotes de som de terceiros (Otopack).
+robocopy (Join-Path $Origem "data") (Join-Path $pasta "data") /E /XD "Otopack*" "otopack*" /NFL /NDL /NJH /NJS /NP | Out-Null
+# gfx: tilesets (inclui o UltiCa).
+robocopy (Join-Path $Origem "gfx") (Join-Path $pasta "gfx") /E /NFL /NDL /NJH /NJS /NP | Out-Null
+# lang\mo: traduções compiladas (português e as outras).
+if (Test-Path (Join-Path $Origem "lang\mo")) {
+    robocopy (Join-Path $Origem "lang\mo") (Join-Path $pasta "lang\mo") /E /NFL /NDL /NJH /NJS /NP | Out-Null
+} else {
+    Write-Host "Aviso: não achei lang\mo; o jogo sairá só em inglês." -ForegroundColor Yellow
+}
+# Licenças e créditos (obrigatórias pela licença CC BY-SA).
+Get-ChildItem $Origem -Filter "LICENSE*.txt" | Copy-Item -Destination $pasta
+foreach ($f in @("README.md", "VERSION.txt")) {
+    if (Test-Path (Join-Path $Origem $f)) { Copy-Item (Join-Path $Origem $f) $pasta }
+}
+$leiame = Join-Path $PSScriptRoot "LEIA-ME.txt"
+if (Test-Path $leiame) { Copy-Item $leiame $pasta } else {
+    Write-Host "Aviso: LEIA-ME.txt não está ao lado do script." -ForegroundColor Yellow
+}
+
+# 4. Conferência: nada pessoal pode ter ido junto.
+$proibidos = @("save", "config", "memorial", "graveyard", "templates", "debug.log")
+foreach ($p in $proibidos) {
+    if (Test-Path (Join-Path $pasta $p)) {
+        Write-Host "ERRO: $p foi copiado; apagando." -ForegroundColor Red
+        Remove-Item (Join-Path $pasta $p) -Recurse -Force
+    }
+}
+$sons = Join-Path $pasta "data\sound"
+if (Test-Path $sons) {
+    Write-Host "Pastas de som incluídas (confira se nenhuma é de terceiros):"
+    Get-ChildItem $sons -Directory | ForEach-Object { Write-Host "   - $($_.Name)" }
+}
+
+# 5. Zip.
+$zip = Join-Path $Destino "$nome.zip"
+if (Test-Path $zip) { Remove-Item $zip -Force }
+Write-Host "Compactando (pode levar alguns minutos)..."
+Compress-Archive -Path $pasta -DestinationPath $zip -CompressionLevel Optimal
+$mb = (Get-Item $zip).Length / 1MB
+Write-Host ""
+Write-Host ("Pronto: {0}  ({1:N0} MB)" -f $zip, $mb) -ForegroundColor Green
+Write-Host "Teste antes de publicar: extraia o zip em outra pasta e abra o jogo."

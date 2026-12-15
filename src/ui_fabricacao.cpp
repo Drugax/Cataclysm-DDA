@@ -311,7 +311,9 @@ class fabricacao_janela : public cataimgui::window
             const std::set<const recipe *> *usam = componente ? &conhecidas.of_component( *componente ) : nullptr;
             for( const recipe *r : conhecidas ) {
                 if( r == nullptr || r->obsolete || r->is_nested() || r->is_blueprint() ||
-                    r->category->is_building ) {
+                    // Algumas receitas (de mods) vêm sem categoria: ler a categoria vazia dava
+                    // "invalid recipe_category id" ao abrir a tela.
+                    ( !r->category.str().empty() && r->category.is_valid() && r->category->is_building ) ) {
                     continue;
                 }
                 if( usam != nullptr && usam->count( r ) == 0 ) {

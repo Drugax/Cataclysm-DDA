@@ -11257,7 +11257,7 @@ bool game::walk_move( const tripoint_bub_ms &dest_loc, const bool via_ramp,
         if( mcost_to >= mcost_from ) {
             if( auto displayed_part = vp_there.part_displayed() ) {
                 add_msg( m_warning, _( "Moving onto this %s is slow!" ),
-                         displayed_part->part().name() );
+                         displayed_part->part().name( false ) );   // sem o "XX" de estrago
                 sfx::do_obstacle( displayed_part->part().info().id.str() );
             } else {
                 add_msg( m_warning, _( "Moving onto this %s is slow!" ), here.name( dest_loc ) );
@@ -11270,7 +11270,7 @@ bool game::walk_move( const tripoint_bub_ms &dest_loc, const bool via_ramp,
         } else {
             if( auto displayed_part = vp_here.part_displayed() ) {
                 add_msg( m_warning, _( "Moving off of this %s is slow!" ),
-                         displayed_part->part().name() );
+                         displayed_part->part().name( false ) );   // sem o "XX" de estrago
                 sfx::do_obstacle( displayed_part->part().info().id.str() );
             } else {
                 add_msg( m_warning, _( "Moving off of this %s is slow!" ), here.name( pos ) );

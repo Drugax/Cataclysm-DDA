@@ -1,0 +1,51 @@
+﻿CATACLYSM: DARK DAYS AHEAD — DOUG EDITION
+Versão não oficial, feita por fãs
+============================================================
+
+O QUE É
+-------
+A Doug Edition é uma versão modificada (um "fork") do Cataclysm: Dark Days Ahead 0.I,
+com uma interface nova no lugar das telas em texto (ASCII): janelas com cores,
+cartões e desenhos do tileset UltiCa, que funcionam com mouse e teclado.
+
+O jogo em si (mundo, regras, itens, monstros) é o mesmo do Cataclysm: DDA 0.I.
+Só a interface mudou.
+
+Esta NÃO é uma versão oficial. Problemas desta versão não devem ser relatados
+à equipe do Cataclysm: DDA.
+
+COMO JOGAR
+----------
+1. Extraia o .zip numa pasta qualquer (por exemplo, Documentos\CDDA-Doug-Edition).
+2. Abra cataclysm-tiles.exe.
+3. Se o Windows mostrar "O Windows protegeu o computador", clique em
+   "Mais informações" e depois em "Executar assim mesmo". Isso acontece porque
+   o programa não tem assinatura digital paga.
+
+Seus mundos, personagens e configurações ficam nas pastas "save" e "config",
+criadas ao lado do executável na primeira vez que você joga.
+
+Som: esta versão não traz pacote de som. Se quiser, instale um pacote de som
+do Cataclysm: DDA dentro da pasta data\sound e escolha-o nas Configurações.
+
+TECLAS ÚTEIS DA DOUG EDITION
+------------------------------
+- Teclado numérico: 8/2 andam nas listas, 4/6 mudam de lado ou de valor,
+  5 confirma, 7/9 trocam de aba.
+- Teclas 1 a 0 da fileira de cima: barra de atalhos (arraste itens do
+  inventário para ela).
+- Botão direito no mapa: menu com as ações possíveis naquela casa.
+- Espaço: ações na casa ao lado (abrir porta, pegar itens...).
+
+CRÉDITOS E LICENÇA
+------------------
+Cataclysm: Dark Days Ahead é criado e mantido pela equipe e pela comunidade do
+CleverRaven: https://github.com/CleverRaven/Cataclysm-DDA
+O tileset UltiCa e as artes originais (incluindo o logo e as artes em ASCII
+mantidas nesta versão) são trabalho dos seus autores na comunidade do jogo.
+
+O Cataclysm: DDA é distribuído sob a licença Creative Commons
+Atribuição-CompartilhaIgual 3.0 (CC BY-SA 3.0). Esta versão modificada usa a
+mesma licença: você pode copiar, distribuir e modificar, desde que dê os
+créditos e mantenha a mesma licença. Veja LICENSE.txt (e os demais arquivos
+LICENSE*) para os detalhes, inclusive das fontes incluídas.

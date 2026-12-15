@@ -54,6 +54,9 @@ item_location recipiente_para_guardar();
 // Guardar, 2º passo: o que pôr dentro de `recipiente` (vários, com quantidade).
 drop_locations o_que_guardar( const item_location &recipiente );
 
+// Desmontar (tecla "("): o que dá para desmontar, com o que rende e o tempo.
+item_location para_desmontar();
+
 // Um item (ou nada, se cancelou).
 item_location escolher( const config &c );
 // Vários itens, com quantidade (ou vazio, se cancelou).

@@ -1091,8 +1091,13 @@ class menu_principal_novo : public cataimgui::window
                              sub );
                 ImGui::Dummy( ImVec2( tn.x, tn.y + 16.0f + tam2 + 8.0f ) );
             }
+            // O nome desta versão (não oficial), discreto, embaixo do título.
+            ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::laranja.destaque_claro );
+            ImGui::TextUnformatted( "Doug Edition" );
+            ImGui::PopStyleColor();
+            ImGui::SameLine( 0.0f, 8.0f );
             ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_apagado );
-            ImGui::TextUnformatted( getVersionString() );
+            ImGui::TextUnformatted( string_format( "·  versão não oficial  ·  %s", getVersionString() ).c_str() );
             ImGui::PopStyleColor();
             ImGui::Dummy( ImVec2( 1.0f, 18.0f ) );
 

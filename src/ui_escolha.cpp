@@ -9,6 +9,9 @@
 #include "cata_imgui.h"
 #include "cata_utility.h"
 #include "character.h"
+#include "recipe.h"
+#include "recipe_dictionary.h"
+#include "requirements.h"
 #include "damage.h"
 #include "flag.h"
 #include "inventory_ui.h"
@@ -349,7 +352,9 @@ std::vector<size_t> executar( const escolha_ui::config &c, std::vector<entrada> 
                     ImGui::TextUnformatted( l.first.c_str() );
                     ImGui::PopStyleColor();
                     ImGui::SameLine( 150.0f );
+                    ImGui::PushTextWrapPos( 0.0f );
                     ImGui::TextUnformatted( l.second.c_str() );
+                    ImGui::PopTextWrapPos();
                 }
             }
             const std::string desc = loc->type->description.translated();
@@ -708,4 +713,52 @@ drop_locations escolha_ui::o_que_guardar( const item_location &recipiente )
         return string_format( "%s %s", format_volume( loc->volume() ), volume_units_abbr() );
     };
     return escolher_varios( c );
+}
+
+item_location escolha_ui::para_desmontar()
+{
+    avatar &u = get_avatar();
+    const inventory &inv = u.crafting_inventory();
+    // O que a desmontagem rende ("2 retalhos de algodão, 1 botão…").
+    const auto rende = []( const item_location & loc ) {
+        std::vector<item_comp> comps = loc->get_uncraft_components();
+        std::sort( comps.begin(), comps.end() );
+        auto it = comps.begin();
+        while( ( it = std::adjacent_find( it, comps.end() ) ) != comps.end() ) {
+            ++( it->count );
+            comps.erase( std::next( it ) );
+        }
+        return enumerate_as_string( comps.begin(), comps.end(), []( const item_comp & c ) {
+            return c.to_string();
+        } );
+    };
+    const auto tempo = [&u]( const item_location & loc ) {
+        return to_string_clipped( recipe_dictionary::get_uncraft( loc->typeId() ).time_to_craft( u,
+                                  recipe_time_flag::ignore_proficiencies ) );
+    };
+    config c;
+    c.titulo = "Desmontar";
+    c.dica = "Desmontar um item devolve as partes dele (pano, botões, parafusos…). Leva tempo e às vezes ferramentas.";
+    c.tema = &ui_estilo::areia;
+    c.verbo = "Desmontar";
+    c.perto = true;
+    c.vazio = "Você não tem nada que dê para desmontar.";
+    c.mostrar = []( const item_location & loc ) {
+        return !recipe_dictionary::get_uncraft( loc->typeId() ).is_null();
+    };
+    c.negar = [&u, &inv]( const item_location & loc ) -> std::string {
+        const ret_val<void> r = u.can_disassemble( *loc, inv );
+        return r.success() ? std::string() : r.str();
+    };
+    c.resumo = tempo;
+    c.detalhes = [rende, tempo]( const item_location & loc ) {
+        std::vector<std::pair<std::string, std::string>> r;
+        r.emplace_back( "Tempo", tempo( loc ) );
+        const std::string o_que = rende( loc );
+        if( !o_que.empty() ) {
+            r.emplace_back( "Rende", o_que );
+        }
+        return r;
+    };
+    return escolher( c );
 }
