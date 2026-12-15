@@ -1,4 +1,7 @@
 #include "ui_menu_mapa.h"
+#include "veh_type.h"
+#include "vehicle.h"
+#include "vpart_position.h"
 
 #include <imgui/imgui.h>
 #include <algorithm>
@@ -337,6 +340,14 @@ static std::vector<opcao> montar_opcoes( const tripoint_bub_ms &alvo, std::strin
         }
     } else {
         titulo = remove_color_tags( here.name( alvo ) );
+        // Peça de veículo (porta do carro…): o nome da peça, não o do chão embaixo dela.
+        if( const optional_vpart_position vpp = here.veh_at( alvo ) ) {
+            if( const std::optional<vpart_reference> porta = vpp->part_with_feature( VPFLAG_OPENABLE, true ) ) {
+                titulo = remove_color_tags( porta->part().name( false ) );
+            } else if( const std::optional<vpart_reference> mostrada = vpp->part_displayed() ) {
+                titulo = remove_color_tags( mostrada->part().name( false ) );
+            }
+        }
         if( ao_lado ) {
             if( tem_zumbi_caido( here, alvo ) ) {
                 titulo = "Zumbi caído";

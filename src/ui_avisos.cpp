@@ -191,6 +191,14 @@ void atualizar()
         return;
     }
     e.lugar_calculado = lugar;
+    // Dirigindo: a casa muda a cada turno e os avisos de "abrir porta" só atrapalham.
+    if( display::vehicle_driven( get_avatar() ) != nullptr ) {
+        e.lote.clear();
+        e.pagina = 0;
+        e.mostrando = false;
+        e.terminou = true;
+        return;
+    }
     e.lote = acoes_perto();
     e.pagina = 0;
     e.mostrando = false;
