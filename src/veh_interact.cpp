@@ -797,6 +797,7 @@ void veh_interact::do_main_loop_novo( map &here )
     size_t aba = 0;                     // categoria (instalar)
     std::string busca;                  // texto da busca (instalar)
     std::vector<const vpart_info *> lista_inst;
+    std::vector<int> lista_remendo;     // peças com defeito (o veículo todo)
     std::vector<bool> inst_possivel;    // tem o básico para instalar (lista em cores)
     std::string chave_lista;
     std::string chave_req;
@@ -825,6 +826,10 @@ void veh_interact::do_main_loop_novo( map &here )
         if( modo == "remover" )
         {
             return static_cast<int>( parts_here.size() );
+        }
+        if( modo == "remendar" )
+        {
+            return static_cast<int>( lista_remendo.size() );
         }
         return 0;
     };
@@ -915,10 +920,31 @@ void veh_interact::do_main_loop_novo( map &here )
             pt.info().format_description( texto_req, pt.is_broken() ? c_dark_gray : c_light_gray, 400 );
         } else if( modo == "remover" ) {
             req_ok = can_remove_part( here, parts_here[pos_modo], player_character );
+        } else if( modo == "remendar" ) {
+            // Os defeitos da peça; o que precisa para cada conserto aparece no passo seguinte.
+            const vehicle_part &pt = veh->part( lista_remendo[pos_modo] );
+            for( const fault_id &f : pt.faults() ) {
+                texto_req += "<color_white>" + f->name() + "</color>\n" + f->description() + "\n\n";
+            }
+            texto_req += "<color_light_gray>Ao confirmar, você escolhe como remendar e vê o que precisa.</color>";
+            req_ok = true;
         }
         if( msg.has_value() ) {
             texto_req = *msg;
             msg.reset();
+        }
+        // O texto do jogo usa o nome com o marcador de estrago na frente ("XX armação");
+        // aqui a condição já aparece na lista, então fica só o nome.
+        if( modo == "remover" || modo == "consertar" ) {
+            const int idx = modo == "remover" ? parts_here[pos_modo] : parts_here[need_repair[pos_modo]];
+            const vehicle_part &pt = veh->part( idx );
+            const std::string com = pt.name();
+            const std::string sem = pt.name( false );
+            if( com != sem ) {
+                for( size_t p = texto_req.find( com ); p != std::string::npos; p = texto_req.find( com, p + sem.size() ) ) {
+                    texto_req.replace( p, com.size(), sem );
+                }
+            }
         }
     };
 
@@ -928,6 +954,18 @@ void veh_interact::do_main_loop_novo( map &here )
         rolar_lista = true;
         chave_req.clear();
         chave_lista.clear();
+        if( m == "remendar" ) {
+            lista_remendo.clear();
+            // Com o traço de depuração "Debug Hammerspace", entram também as peças que
+            // podem ter defeito (como na tela antiga: dá para ligar/desligar defeitos).
+            const bool depuracao = player_character.has_trait( trait_DEBUG_HS );
+            for( const vpart_reference &vpr : veh->get_all_parts() ) {
+                if( vpr.part().is_available() && ( !vpr.part().faults().empty() ||
+                                                   ( depuracao && !vpr.part().faults_potential().empty() ) ) ) {
+                    lista_remendo.push_back( static_cast<int>( vpr.part_index() ) );
+                }
+            }
+        }
         if( m == "remover" ) {
             // Começa na primeira peça que dá para tirar.
             for( size_t i = 0; i < parts_here.size(); ++i ) {
@@ -1017,6 +1055,20 @@ void veh_interact::do_main_loop_novo( map &here )
             sel_cmd = 'r';
             return true;
         }
+        if( modo == "remendar" )
+        {
+            const task_reason reason = cant_do( here, 'm' );
+            if( reason == task_reason::LOW_MORALE || reason == task_reason::LOW_LIGHT ||
+                reason == task_reason::MOVING_VEHICLE ) {
+                aviso = motivo_veiculo( reason, 'm' );
+                return false;
+            }
+            jan.esconder( true );
+            player_character.mend_item( veh->part_base( lista_remendo[pos_modo] ) );
+            jan.esconder( false );
+            sel_cmd = 'q';
+            return true;
+        }
         if( modo == "remover" )
         {
             const task_reason reason = cant_do( here, 'o' );
@@ -1052,7 +1104,8 @@ void veh_interact::do_main_loop_novo( map &here )
     const auto painel_modo = [&]() {
         atualizar_modo();
         const char *titulo = modo == "instalar" ? "Instalar nesta casa" : modo == "consertar" ?
-                             "Consertar peça desta casa" : "Remover peça desta casa";
+                             "Consertar peça desta casa" : modo == "remendar" ? "Remendar defeito (o veículo todo)" :
+                             "Remover peça desta casa";
         ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::aco.texto_claro );
         ImGui::TextUnformatted( titulo );
         ImGui::PopStyleColor();
@@ -1093,7 +1146,8 @@ void veh_interact::do_main_loop_novo( map &here )
         if( n == 0 ) {
             ui_estilo::suave( modo == "instalar" ? ( busca.empty() ? "Nenhuma peça desta categoria cabe aqui." :
                               "Nenhuma peça com esse nome." ) : modo == "consertar" ?
-                              "Nada para consertar nesta casa." : "Nenhuma peça nesta casa." );
+                              "Nada para consertar nesta casa." : modo == "remendar" ? "Nenhuma peça com defeito." :
+                              "Nenhuma peça nesta casa." );
         }
         const float alt_linha = std::max( ImGui::GetTextLineHeight() + 8.0f, 28.0f );
         ImGuiListClipper clip;
@@ -1112,6 +1166,17 @@ void veh_interact::do_main_loop_novo( map &here )
                     nome = lista_inst[i]->name();
                     id = lista_inst[i]->id.str();
                     fraco = !inst_possivel[i];
+                } else if( modo == "remendar" ) {
+                    const vehicle_part &p = veh->part( lista_remendo[i] );
+                    nome = remove_color_tags( p.name( false ) );
+                    if( !p.faults().empty() ) {
+                        nome += "  ·  " + p.faults().begin()->obj().name();
+                        if( p.faults().size() > 1 ) {
+                            nome += string_format( " (+%d)", static_cast<int>( p.faults().size() - 1 ) );
+                        }
+                    }
+                    id = p.info().id.str();
+                    variante = p.variant;
                 } else {
                     const int idx = modo == "consertar" ? parts_here[need_repair[i]] : parts_here[i];
                     const vehicle_part &p = veh->part( idx );
@@ -1168,7 +1233,7 @@ void veh_interact::do_main_loop_novo( map &here )
     // Rodapé nos modos.
     const auto rodape_modo = [&]() {
         const char *verbo = modo == "instalar" ? "Instalar  (Enter)" : modo == "consertar" ? "Consertar  (Enter)" :
-                            "Remover  (Enter)";
+                            modo == "remendar" ? "Remendar  (Enter)" : "Remover  (Enter)";
         if( !req_ok || tamanho_lista() == 0 ) {
             ImGui::PushStyleVar( ImGuiStyleVar_Alpha, 0.45f );
         }
@@ -1664,11 +1729,17 @@ void veh_interact::do_main_loop_novo( map &here )
             entrar_modo( id );
             return false;
         }
-        jan.esconder( true );
         if( id == "remendar" )
         {
-            do_mend( here );
-        } else if( id == "abastecer" )
+            entrar_modo( id );
+            if( lista_remendo.empty() ) {
+                modo = "principal";
+                aviso = motivo_veiculo( task_reason::INVALID_TARGET, 'm' );
+            }
+            return false;
+        }
+        jan.esconder( true );
+        if( id == "abastecer" )
         {
             do_refill( here );
         } else if( id == "remover" )
@@ -1768,7 +1839,7 @@ void veh_interact::do_main_loop_novo( map &here )
                 rolar_lista = true;
             } else if( ch == '\n' || ch == '\r' || ch == ' ' || np == '5' ||
                        ( modo == "instalar" && ch == 'i' ) || ( modo == "consertar" && ch == 'r' ) ||
-                       ( modo == "remover" && ch == 'o' ) ) {
+                       ( modo == "remover" && ch == 'o' ) || ( modo == "remendar" && ch == 'm' ) ) {
                 finish = confirmar_modo();
             } else if( modo == "instalar" && !categorias.empty() &&
                        ( np == '7' || np == '9' || ch == 'q' || ch == 'e' || ch == 'Q' || ch == 'E' ||

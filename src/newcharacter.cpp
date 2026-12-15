@@ -6345,6 +6345,117 @@ static std::string grupo_normalizado( const std::string &g )
     return limpar_espacos( g );
 }
 
+// Opções de aparência que vieram em inglês (a tradução do jogo não tem todas):
+// "brown, crewcut" -> "castanho, corte militar". Pele usa o feminino ("clara").
+static std::string traduzir_aparencia( const std::string &grupo, const std::string &texto )
+{
+    static const std::vector<std::pair<std::string, std::string>> geral = {
+        // Expressões de mais de uma palavra primeiro.
+        { "natural beard growth", "Crescimento Natural da Barba" },
+        { "chevron mustache", "bigode chevron" }, { "chevron moustache", "bigode chevron" },
+        { "toothbrush mustache", "bigode escovinha" }, { "toothbrush moustache", "bigode escovinha" },
+        { "original mustache", "bigode original" }, { "original moustache", "bigode original" },
+        { "chevron bigode", "bigode chevron" }, { "toothbrush bigode", "bigode escovinha" },
+        { "original bigode", "bigode original" }, { "princess trança", "trança de princesa" },
+        { "princess braid", "trança de princesa" }, { "super princess", "superprincesa" },
+        { "twin tails", "maria-chiquinha" }, { "twintails", "maria-chiquinha" },
+        { "dark brown", "castanho-escuro" }, { "light brown", "castanho-claro" },
+        { "strawberry blond", "loiro-avermelhado" }, { "strawberry blonde", "loiro-avermelhado" },
+        { "dirty blond", "loiro-escuro" }, { "dirty blonde", "loiro-escuro" },
+        { "salt and pepper", "grisalho" }, { "shoulder-length", "na altura dos ombros" },
+        { "shoulder length", "na altura dos ombros" }, { "flat top", "flat top" }, { "flattop", "flat top" },
+        { "full beard", "barba cheia" }, { "chin strap", "barba de contorno" }, { "chinstrap", "barba de contorno" },
+        { "mutton chops", "suíças" }, { "muttonchops", "suíças" }, { "soul patch", "mosca" },
+        { "handlebar mustache", "bigode guidão" }, { "handlebar moustache", "bigode guidão" },
+        { "horseshoe mustache", "bigode ferradura" }, { "pencil mustache", "bigode fino" },
+        { "van dyke", "Van Dyke" }, { "clean-shaven", "sem barba" }, { "clean shaven", "sem barba" },
+        { "very dark", "muito escuro" }, { "very light", "muito claro" }, { "side part", "repartido de lado" },
+        { "pixie cut", "pixie" }, { "bob cut", "chanel" }, { "buzz cut", "raspado" },
+        // Cores.
+        { "black", "preto" }, { "blond", "loiro" }, { "blonde", "loiro" }, { "brown", "castanho" },
+        { "gray", "grisalho" }, { "grey", "grisalho" }, { "red", "ruivo" }, { "white", "branco" },
+        { "auburn", "ruivo-escuro" }, { "ginger", "ruivo" }, { "platinum", "platinado" },
+        { "silver", "prateado" }, { "blue", "azul" }, { "green", "verde" }, { "purple", "roxo" },
+        { "pink", "rosa" }, { "orange", "laranja" }, { "yellow", "amarelo" }, { "hazel", "avelã" },
+        { "amber", "âmbar" }, { "violet", "violeta" }, { "teal", "verde-azulado" },
+        // Cortes de cabelo.
+        { "crewcut", "corte militar" }, { "mohawk", "moicano" }, { "bun", "coque" }, { "short", "curto" },
+        { "medium", "médio" }, { "long", "longo" }, { "ponytail", "rabo de cavalo" }, { "afro", "afro" },
+        { "buzzcut", "raspado" }, { "bald", "careca" }, { "braids", "tranças" }, { "braided", "trançado" },
+        { "braid", "trança" }, { "dreadlocks", "dreadlocks" }, { "dreads", "dreadlocks" },
+        { "pigtails", "maria-chiquinha" }, { "bob", "chanel" }, { "pixie", "pixie" }, { "undercut", "undercut" },
+        { "mullet", "mullet" }, { "cornrows", "trancinhas rentes" }, { "curly", "cacheado" }, { "wavy", "ondulado" },
+        { "straight", "liso" }, { "messy", "bagunçado" }, { "spiky", "espetado" }, { "shaved", "raspado" },
+        { "beaded", "com miçangas" }, { "curls", "cachos" }, { "detective", "detetive" }, { "modern", "moderno" },
+        { "puffs", "pompons" }, { "punk", "punk" }, { "amish", "barba amish" }, { "zappa", "Zappa" },
+        { "midnight", "meia-noite" }, { "opal", "opala" },
+        { "topknot", "coque alto" }, { "quiff", "topete" }, { "pompadour", "topete" }, { "fauxhawk", "moicano falso" },
+        // Pelos faciais.
+        { "beard", "barba" }, { "goatee", "cavanhaque" }, { "mustache", "bigode" }, { "moustache", "bigode" },
+        { "sideburns", "costeletas" }, { "stubble", "barba por fazer" }, { "none", "nenhum" },
+        // Pele.
+        { "light", "claro" }, { "dark", "escuro" }, { "tan", "bronzeado" }, { "tanned", "bronzeado" },
+        { "olive", "oliva" }, { "pale", "pálido" }, { "fair", "claro" }, { "freckled", "sardento" },
+        { "freckles", "sardas" }, { "albino", "albino" }
+    };
+    // Na pele (feminino) e nos olhos (plural) algumas palavras mudam.
+    static const std::vector<std::pair<std::string, std::string>> feminino = {
+        { "muito escuro", "muito escura" }, { "muito claro", "muito clara" }, { "claro", "clara" },
+        { "escuro", "escura" }, { "bronzeado", "bronzeada" }, { "pálido", "pálida" }, { "médio", "média" },
+        { "rosa", "rosada" }, { "sardento", "sardenta" }
+    };
+    std::string baixo = texto;
+    std::transform( baixo.begin(), baixo.end(), baixo.begin(), []( unsigned char c ) {
+        return static_cast<char>( std::tolower( c ) );
+    } );
+    // Só mexe se parecer inglês (tem alguma palavra do dicionário inteira).
+    const auto e_letra = []( char c ) {
+        return std::isalpha( static_cast<unsigned char>( c ) ) || c == '-';
+    };
+    std::string r;
+    bool mudou = false;
+    size_t i = 0;
+    while( i < baixo.size() ) {
+        bool achou = false;
+        if( i == 0 || !e_letra( baixo[i - 1] ) ) {
+            for( const auto &par : geral ) {
+                const std::string &en = par.first;
+                if( baixo.compare( i, en.size(), en ) == 0 &&
+                    ( i + en.size() == baixo.size() || !e_letra( baixo[i + en.size()] ) ) ) {
+                    r += par.second;
+                    i += en.size();
+                    achou = true;
+                    mudou = true;
+                    break;
+                }
+            }
+        }
+        if( !achou ) {
+            r += texto[i];
+            ++i;
+        }
+    }
+    if( !mudou ) {
+        return texto;
+    }
+    if( grupo == "Tom de pele" ) {
+        for( const auto &par : feminino ) {
+            size_t p = 0;
+            while( ( p = r.find( par.first, p ) ) != std::string::npos ) {
+                const bool inicio = p == 0 || !e_letra( r[p - 1] );
+                const bool fim = p + par.first.size() >= r.size() || !e_letra( r[p + par.first.size()] );
+                if( inicio && fim ) {
+                    r.replace( p, par.first.size(), par.second );
+                    p += par.second.size();
+                } else {
+                    p += par.first.size();
+                }
+            }
+        }
+    }
+    return r;
+}
+
 // Aparência: "Cabelo: afro" -> grupo "Cabelo", opção "afro". Sem ":" -> grupo "Outras".
 // Com variante (ex.: cor dos olhos): grupo = nome da característica, opção = a variante.
 static std::pair<std::string, std::string> grupo_aparencia( const trait_id &t,
@@ -6353,14 +6464,15 @@ static std::pair<std::string, std::string> grupo_aparencia( const trait_id &t,
     const std::string n = t->name();
     if( var != nullptr ) {
         const size_t dp = n.find( ':' );
-        return { grupo_normalizado( dp == std::string::npos ? n : n.substr( 0, dp ) ),
-                 limpar_espacos( var->alt_name.translated() ) };
+        const std::string g = grupo_normalizado( dp == std::string::npos ? n : n.substr( 0, dp ) );
+        return { g, traduzir_aparencia( g, limpar_espacos( var->alt_name.translated() ) ) };
     }
     const size_t dp = n.find( ':' );
     if( dp == std::string::npos || dp == 0 || dp + 1 >= n.size() ) {
-        return { "Outras", n };
+        return { "Outras", traduzir_aparencia( "Outras", n ) };
     }
-    return { grupo_normalizado( n.substr( 0, dp ) ), limpar_espacos( n.substr( dp + 1 ) ) };
+    const std::string g = grupo_normalizado( n.substr( 0, dp ) );
+    return { g, traduzir_aparencia( g, limpar_espacos( n.substr( dp + 1 ) ) ) };
 }
 
 static void set_traits_novo( tab_manager &tabs, avatar &u, pool_type pool )
