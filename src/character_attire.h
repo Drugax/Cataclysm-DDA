@@ -203,6 +203,11 @@ class outfit
                             std::list<item> &worn_remains, bool &armor_destroyed );
         /** Draws the UI and handles player input for the armor re-ordering window */
         void sort_armor( Character &guy );
+        // Nova interface (tela de roupas): sobe (-1) ou desce (+1) uma peça na ordem das
+        // camadas. Devolve falso se não dá (já no topo/fundo, ou armadura integrada).
+        bool mover_na_ordem( const item &it, int delta );
+        // Arruma tudo pela camada (de dentro para fora), como o "ordenar" da tela antiga.
+        void ordenar_por_camada();
         /*
          * when you break out of a grab you have a chance to lose some things from your pockets
          * that are hanging off your character

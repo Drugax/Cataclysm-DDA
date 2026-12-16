@@ -96,6 +96,7 @@
 #include "input.h"
 #include "ui_atalhos.h"
 #include "ui_avisos.h"
+#include "ui_teclas.h"
 #include "ui_dialogos.h"
 #include "ui_escolha.h"
 #include "ui_comer.h"
@@ -2602,7 +2603,13 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
             break;
 
         case ACTION_ADVANCEDINV:
-            create_advanced_inv();
+            if( ui_dialogos::ativo() ) {
+                // Nova interface: a tela nova de inventário (com "Ao redor"). O inventário
+                // avançado antigo continua num botão lá dentro.
+                inventario_ui::abrir();
+            } else {
+                create_advanced_inv();
+            }
             break;
 
         case ACTION_PICKUP:
@@ -2835,7 +2842,12 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
             break;
 
         case ACTION_SORT_ARMOR:
-            player_character.worn.sort_armor( player_character );
+            if( ui_dialogos::ativo() ) {
+                // Nova interface: a tela de roupas já mostra o estorvo e arruma as camadas.
+                roupas_ui::abrir();
+            } else {
+                player_character.worn.sort_armor( player_character );
+            }
             break;
 
         case ACTION_WAIT:
@@ -3280,8 +3292,29 @@ bool game::handle_action()
                 action = "control_vehicle";
             }
         }
-        // Botão do olho (abaixo do zoom): liga/desliga o cartão do mouse.
+        // Quadro de teclas: clique faz a ação; "editar" abre a escolha; "−" recolhe.
         {
+            const ImVec2 m = ImGui::GetIO().MousePos;
+            std::string acao_tecla;
+            teclas_ui::clique_teclas r = teclas_ui::clique( ctxt.get_raw_input().mouse_pos, false, acao_tecla );
+            if( r == teclas_ui::clique_teclas::nada ) {
+                r = teclas_ui::clique( point( static_cast<int>( m.x ), static_cast<int>( m.y ) ), false, acao_tecla );
+            }
+            if( r == teclas_ui::clique_teclas::consumido ) {
+                invalidate_main_ui_adaptor();
+                return false;
+            }
+            if( r == teclas_ui::clique_teclas::editar ) {
+                teclas_ui::editar();
+                invalidate_main_ui_adaptor();
+                return false;
+            }
+            if( r == teclas_ui::clique_teclas::executar ) {
+                action = acao_tecla;
+            }
+        }
+        // Botão do olho (abaixo do zoom): liga/desliga o cartão do mouse.
+        if( action == "SELECT" ) {
             const ImVec2 m = ImGui::GetIO().MousePos;
             if( avisos_ui::clique_olho( ctxt.get_raw_input().mouse_pos ) ||
                 avisos_ui::clique_olho( point( static_cast<int>( m.x ), static_cast<int>( m.y ) ) ) ) {
@@ -3345,6 +3378,19 @@ bool game::handle_action()
 
     // Nova interface: botão direito no quadro "Ao redor" marca/desmarca o item como lixo.
     if( act == ACTION_NULL && action == "SEC_SELECT" ) {
+        {
+            // Botão direito no quadro de teclas: tira a ação do quadro.
+            const ImVec2 m = ImGui::GetIO().MousePos;
+            std::string nada;
+            teclas_ui::clique_teclas r = teclas_ui::clique( ctxt.get_raw_input().mouse_pos, true, nada );
+            if( r == teclas_ui::clique_teclas::nada ) {
+                r = teclas_ui::clique( point( static_cast<int>( m.x ), static_cast<int>( m.y ) ), true, nada );
+            }
+            if( r != teclas_ui::clique_teclas::nada ) {
+                invalidate_main_ui_adaptor();
+                return false;
+            }
+        }
         avisos_ui::clique_quadro no_quadro = avisos_ui::clique_ao_redor( ctxt.get_raw_input().mouse_pos, true );
         if( no_quadro == avisos_ui::clique_quadro::nada ) {
             const ImVec2 m = ImGui::GetIO().MousePos;

@@ -386,6 +386,14 @@ query_popup::result query_popup::query_once()
         ctxt.register_action( "MOUSE_MOVE" );
         ctxt.register_action( "LEFT" );
         ctxt.register_action( "RIGHT" );
+#if defined(TILES)
+        // Nova interface: sem isso, teclas sem ação aqui (Espaço, 4/5/6 do teclado
+        // numérico) ficam presas dentro do handle_input e nunca chegam ao código
+        // que as transforma em "confirmar" / "esquerda" / "direita".
+        if( popup_estilo_novo() && !anykey ) {
+            ctxt.register_action( "ANY_INPUT" );
+        }
+#endif
     }
     if( anykey ) {
         ctxt.register_action( "ANY_INPUT" );

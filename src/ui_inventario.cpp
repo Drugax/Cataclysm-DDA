@@ -1,4 +1,5 @@
 #include "ui_inventario.h"
+#include "advanced_inv.h"
 
 #include <imgui/imgui.h>
 #include <imgui/imgui_internal.h>
@@ -53,7 +54,8 @@ enum class tipo_acao {
     pegar,          // pega um item do chão ou de um móvel
     largar,         // larga um item carregado no chão
     receitas,       // abre a fabricação mostrando as receitas que usam o item
-    inventario_classico
+    inventario_classico,
+    inventario_avancado
 };
 
 struct pedido_acao {
@@ -277,6 +279,13 @@ class inventario_janela : public cataimgui::window
             ImGui::PushStyleVar( ImGuiStyleVar_FrameBorderSize, 1.0f );
             if( ImGui::Button( "Inventário clássico" ) ) {
                 pedido = pedido_acao{ tipo_acao::inventario_classico, item_location(), item_location() };
+            }
+            ImGui::SameLine();
+            if( ImGui::Button( "Inventário avançado (antigo)" ) ) {
+                pedido = pedido_acao{ tipo_acao::inventario_avancado, item_location(), item_location() };
+            }
+            if( ImGui::IsItemHovered() ) {
+                ImGui::SetTooltip( "A tela antiga de mover itens entre casas, veículos e zonas." );
             }
             ImGui::PopStyleVar();
             ImGui::PopStyleColor( 2 );
@@ -854,6 +863,9 @@ class inventario_janela : public cataimgui::window
                 if( arrastando && pode_guardar( arrastando, loc ) &&
                     ImGui::AcceptDragDropPayload( payload_item ) ) {
                     pedido = pedido_acao{ tipo_acao::guardar, arrastando, loc };
+                } else if( arrastando && arrastando.get_item() != loc.get_item() ) {
+                    // Não cabe: diz por quê enquanto o item está sendo arrastado por cima.
+                    ImGui::SetTooltip( "%s", motivo_nao_cabe( arrastando, loc ).c_str() );
                 }
                 ImGui::EndDragDropTarget();
             }
@@ -894,6 +906,17 @@ class inventario_janela : public cataimgui::window
                 ImGui::BeginDisabled();
                 ImGui::MenuItem( "Não cabe em nenhuma bolsa" );
                 ImGui::EndDisabled();
+                // O motivo, bolsa por bolsa (geralmente o comprimento).
+                for( item_location &bolsa : bolsas_carregadas() ) {
+                    if( bolsa.get_item() == loc.get_item() ) {
+                        continue;
+                    }
+                    const std::string linha = remove_color_tags( bolsa->tname( 1, false ) ) + ": " +
+                                              motivo_nao_cabe( loc, bolsa );
+                    ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
+                    ImGui::TextUnformatted( linha.c_str() );
+                    ImGui::PopStyleColor();
+                }
             }
         }
 
@@ -928,6 +951,33 @@ class inventario_janela : public cataimgui::window
                 return false;
             }
             return onde->can_contain( *oque ).success();
+        }
+
+        // Por que `oque` não entra em `onde` (comprido demais, grande demais…).
+        static std::string motivo_nao_cabe( const item_location &oque, const item_location &onde ) {
+            if( oque->has_item( *onde ) ) {
+                return "Não dá para guardar uma bolsa dentro do que está dentro dela.";
+            }
+            if( oque.has_parent() && oque.parent_item().get_item() == onde.get_item() ) {
+                return "Já está aí dentro.";
+            }
+            const units::length comp = oque->length();
+            const units::length max_comp = onde->max_containable_length();
+            if( comp > max_comp ) {
+                return string_format( "Não cabe: é comprido demais (%d cm; aqui cabe até %d cm).",
+                                      static_cast<int>( units::to_centimeter( comp ) ),
+                                      static_cast<int>( units::to_centimeter( max_comp ) ) );
+            }
+            if( oque->volume() > onde->max_containable_volume() ) {
+                return string_format( "Não cabe: é grande demais (%s L; aqui cabe item de até %s L).",
+                                      format_volume( oque->volume() ), format_volume( onde->max_containable_volume() ) );
+            }
+            if( oque->volume() > onde->get_remaining_capacity() ) {
+                return string_format( "Não cabe: falta espaço (precisa de %s L; sobram %s L).",
+                                      format_volume( oque->volume() ), format_volume( onde->get_remaining_capacity() ) );
+            }
+            const ret_val<void> r = onde->can_contain( *oque );
+            return r.success() ? std::string( "Não dá para guardar aqui." ) : "Não cabe: " + remove_color_tags( r.str() );
         }
 
         bool corresponde_ao_filtro( const item &it ) {
@@ -999,6 +1049,9 @@ bool executar( avatar &u, const pedido_acao &p )
             return false;
         case tipo_acao::inventario_classico:
             game_menus::inv::common();
+            return false;
+        case tipo_acao::inventario_avancado:
+            create_advanced_inv();
             return false;
     }
     return false;

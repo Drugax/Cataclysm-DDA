@@ -602,6 +602,44 @@ static void draw_grid( const catacurses::window &w, int left_pane_w, int mid_pan
     wnoutrefresh( w );
 }
 
+bool outfit::mover_na_ordem( const item &it, int delta )
+{
+    auto atual = std::find_if( worn.begin(), worn.end(), [&it]( const item & i ) {
+        return &i == &it;
+    } );
+    if( atual == worn.end() || it.has_flag( flag_INTEGRATED ) || delta == 0 ) {
+        return false;
+    }
+    if( delta < 0 ) {
+        if( atual == worn.begin() ) {
+            return false;
+        }
+        auto antes = std::prev( atual );
+        if( antes->has_flag( flag_INTEGRATED ) ) {
+            return false;   // não vai para baixo da armadura integrada
+        }
+        worn.splice( antes, worn, atual );
+    } else {
+        auto depois = std::next( atual );
+        if( depois == worn.end() ) {
+            return false;
+        }
+        worn.splice( std::next( depois ), worn, atual );
+    }
+    return true;
+}
+
+void outfit::ordenar_por_camada()
+{
+    worn.sort( []( const item & l, const item & r ) {
+        if( l.has_flag( flag_INTEGRATED ) == r.has_flag( flag_INTEGRATED ) ) {
+            return l.get_layer() < r.get_layer();
+        } else {
+            return l.has_flag( flag_INTEGRATED );
+        }
+    } );
+}
+
 void outfit::sort_armor( Character &guy )
 {
     // FIXME: get_all_body_parts() doesn't return a sorted list

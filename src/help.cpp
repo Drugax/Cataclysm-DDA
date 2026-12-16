@@ -28,6 +28,13 @@
 #include "text_snippets.h"
 #include "translations.h"
 #include "ui_manager.h"
+#if defined(TILES)
+#include <imgui/imgui.h>
+#include "cata_imgui.h"
+#include "input.h"
+#include "ui_dialogos.h"
+#include "ui_estilo.h"
+#endif
 
 help &get_help()
 {
@@ -162,6 +169,169 @@ std::string help::get_note_colors()
 
 void help::display_help() const
 {
+    // Texto de um tópico (com as cores e as teclas do jogador já trocadas).
+    const auto textos_do_topico = [&]( const std::vector<translation> &linhas ) {
+        std::vector<std::string> saida;
+        for( const translation &line : linhas ) {
+            std::string line_proc = line.translated();
+            if( line_proc == "<DRAW_NOTE_COLORS>" ) {
+                line_proc = get_note_colors();
+            } else if( line_proc == "<HELP_DRAW_DIRECTIONS>" ) {
+                line_proc = get_dir_grid();
+            }
+            size_t pos = line_proc.find( "<press_", 0, 7 );
+            while( pos != std::string::npos ) {
+                size_t pos2 = line_proc.find( ">", pos, 1 );
+                std::string action = line_proc.substr( pos + 7, pos2 - pos - 7 );
+                std::string replace = "<color_light_blue>" +
+                                      press_x( look_up_action( action ), "", "" ) + "</color>";
+                line_proc = string_replace( line_proc, "<press_" + std::move( action ) + ">", replace );
+                pos = line_proc.find( "<press_", pos2, 7 );
+            }
+            saida.push_back( line_proc );
+        }
+        return saida;
+    };
+#if defined(TILES)
+    if( ui_dialogos::ativo() ) {
+        // Nova interface: tópicos à esquerda, texto à direita, busca em tudo.
+        struct topico {
+            std::string nome;
+            std::vector<std::string> paragrafos;
+            std::string busca;   // texto sem cores, para a busca
+        };
+        std::vector<topico> topicos;
+        for( const auto &t : help_texts ) {
+            topico novo;
+            novo.nome = remove_color_tags( t.second.first.translated() );
+            novo.paragrafos = textos_do_topico( t.second.second );
+            novo.busca = novo.nome;
+            for( const std::string &par : novo.paragrafos ) {
+                novo.busca += "\n" + remove_color_tags( par );
+            }
+            topicos.push_back( std::move( novo ) );
+        }
+        if( topicos.empty() ) {
+            return;
+        }
+        const ui_estilo::tema &tema = ui_estilo::azul;
+        ui_dialogos::janela_livre j( "##ajuda", tema, 1180.0f, 0.9f );
+        size_t sel = 0;
+        bool rolar_lista = true;
+        bool topo_texto = true;
+        float rolar_texto = 0.0f;
+        bool fechar = false;
+        std::vector<size_t> visiveis;
+        j.corpo = [&]() {
+            ImGui::PushStyleColor( ImGuiCol_Text, tema.texto_claro );
+            ImGui::SetWindowFontScale( 1.3f );
+            ImGui::TextUnformatted( "Ajuda" );
+            ImGui::SetWindowFontScale( 1.0f );
+            ImGui::PopStyleColor();
+            ImGui::SameLine();
+            ui_estilo::suave( "   o manual do jogo, por assunto" );
+            j.desenhar_filtro();
+            const std::string filtro = j.get_filter();
+            visiveis.clear();
+            for( size_t i = 0; i < topicos.size(); ++i ) {
+                if( filtro.empty() || lcmatch( topicos[i].busca, filtro ) ) {
+                    visiveis.push_back( i );
+                }
+            }
+            if( !visiveis.empty() && std::find( visiveis.begin(), visiveis.end(), sel ) == visiveis.end() ) {
+                sel = visiveis.front();
+                topo_texto = true;
+            }
+            const float alt = ImGui::GetContentRegionAvail().y - ImGui::GetTextLineHeightWithSpacing() - 6.0f;
+            // Lista de tópicos.
+            ImGui::BeginChild( "##topicos", ImVec2( 300.0f, alt ), true );
+            for( const size_t i : visiveis ) {
+                ImGui::PushID( static_cast<int>( i ) );
+                if( ImGui::Selectable( topicos[i].nome.c_str(), i == sel, 0,
+                                       ImVec2( 0.0f, ImGui::GetTextLineHeight() + 8.0f ) ) ) {
+                    if( sel != i ) {
+                        topo_texto = true;
+                    }
+                    sel = i;
+                }
+                if( rolar_lista && i == sel ) {
+                    ImGui::SetScrollHereY( 0.5f );
+                }
+                ImGui::PopID();
+            }
+            if( visiveis.empty() ) {
+                ui_estilo::suave( "Nada encontrado." );
+            }
+            rolar_lista = false;
+            ImGui::EndChild();
+            ImGui::SameLine();
+            // Texto do tópico.
+            ImGui::BeginChild( "##texto", ImVec2( 0.0f, alt ), true );
+            if( topo_texto ) {
+                ImGui::SetScrollY( 0.0f );
+                topo_texto = false;
+            }
+            if( rolar_texto != 0.0f ) {
+                ImGui::SetScrollY( std::max( 0.0f, ImGui::GetScrollY() + rolar_texto ) );
+                rolar_texto = 0.0f;
+            }
+            if( !visiveis.empty() && sel < topicos.size() ) {
+                ImGui::PushStyleColor( ImGuiCol_Text, tema.texto_claro );
+                ImGui::SetWindowFontScale( 1.15f );
+                ImGui::TextUnformatted( topicos[sel].nome.c_str() );
+                ImGui::SetWindowFontScale( 1.0f );
+                ImGui::PopStyleColor();
+                ImGui::Spacing();
+                const float larg = ImGui::GetContentRegionAvail().x - 8.0f;
+                for( const std::string &par : topicos[sel].paragrafos ) {
+                    size_t ini = 0;
+                    while( ini <= par.size() ) {
+                        size_t fim = par.find( '\n', ini );
+                        if( fim == std::string::npos ) {
+                            fim = par.size();
+                        }
+                        const std::string linha = par.substr( ini, fim - ini );
+                        if( linha.empty() ) {
+                            ImGui::Dummy( ImVec2( 1.0f, ImGui::GetTextLineHeight() * 0.5f ) );
+                        } else {
+                            cataimgui::draw_colored_text( linha, c_light_gray, larg );
+                        }
+                        ini = fim + 1;
+                    }
+                    ImGui::Dummy( ImVec2( 1.0f, ImGui::GetTextLineHeight() * 0.6f ) );
+                }
+            }
+            ImGui::EndChild();
+            ui_estilo::suave( "8/2: assunto · 9/3 ou PgUp/PgDn: rolar o texto · / : buscar em tudo · Esc: fechar" );
+        };
+        while( !fechar ) {
+            const int ch = j.proxima_tecla();
+            j.pegar_acao();
+            if( ch == KEY_ESCAPE ) {
+                fechar = true;
+                continue;
+            }
+            if( ch == 0 || visiveis.empty() ) {
+                continue;
+            }
+            const int np = ui_dialogos::tecla_numpad( ch );
+            auto pos = std::find( visiveis.begin(), visiveis.end(), sel );
+            const size_t k = pos == visiveis.end() ? 0 : static_cast<size_t>( pos - visiveis.begin() );
+            if( ch == KEY_UP || np == '8' ) {
+                sel = visiveis[k == 0 ? visiveis.size() - 1 : k - 1];
+                rolar_lista = topo_texto = true;
+            } else if( ch == KEY_DOWN || np == '2' ) {
+                sel = visiveis[( k + 1 ) % visiveis.size()];
+                rolar_lista = topo_texto = true;
+            } else if( ch == KEY_PPAGE || np == '9' ) {
+                rolar_texto = -400.0f;
+            } else if( ch == KEY_NPAGE || np == '3' ) {
+                rolar_texto = 400.0f;
+            }
+        }
+        return;
+    }
+#endif
     catacurses::window w_help_border;
     catacurses::window w_help;
 
@@ -237,35 +407,7 @@ void help::display_help() const
                 continue;
             }
             if( input == hotkey_entry.second ) {
-                std::vector<std::string> i18n_help_texts;
-                i18n_help_texts.reserve( help_text_it->second.second.size() );
-                std::transform( help_text_it->second.second.begin(), help_text_it->second.second.end(),
-                std::back_inserter( i18n_help_texts ), [&]( const translation & line ) {
-                    std::string line_proc = line.translated();
-                    if( line_proc == "<DRAW_NOTE_COLORS>" ) {
-                        line_proc = get_note_colors();
-                    } else if( line_proc == "<HELP_DRAW_DIRECTIONS>" ) {
-                        line_proc = get_dir_grid();
-                    }
-                    size_t pos = line_proc.find( "<press_", 0, 7 );
-                    while( pos != std::string::npos ) {
-                        size_t pos2 = line_proc.find( ">", pos, 1 );
-
-                        std::string action = line_proc.substr( pos + 7, pos2 - pos - 7 );
-                        std::string replace = "<color_light_blue>" +
-                                              press_x( look_up_action( action ), "", "" ) + "</color>";
-
-                        if( replace.empty() ) {
-                            debugmsg( "Help json: Unknown action: %s", action );
-                        } else {
-                            line_proc = string_replace(
-                                            line_proc, "<press_" + std::move( action ) + ">", replace );
-                        }
-
-                        pos = line_proc.find( "<press_", pos2, 7 );
-                    }
-                    return line_proc;
-                } );
+                std::vector<std::string> i18n_help_texts = textos_do_topico( help_text_it->second.second );
 
                 if( !i18n_help_texts.empty() ) {
                     ui.on_screen_resize( nullptr );

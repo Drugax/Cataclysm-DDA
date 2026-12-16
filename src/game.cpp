@@ -210,6 +210,7 @@
 #include "ui_avisos.h"
 #include "ui_escolha.h"
 #include "ui_coleta.h"
+#include "ui_comer.h"
 #include "ui_largar.h"
 #include "ui_coluna.h"
 #include "ui_manager.h"
@@ -2458,6 +2459,23 @@ int game::inventory_item_menu( item_location locThisItem,
                 case 'E':
                     if( !locThisItem.get_item()->is_container() ) {
                         avatar_action::eat( u, locThisItem );
+                    } else if( ui_dialogos::ativo() ) {
+                        // Nova interface: come/bebe direto o que está dentro (água da garrafa…),
+                        // sem a lista antiga. Se houver mais de uma coisa, abre a tela nova de comer.
+                        std::vector<item *> dentro;
+                        for( item *conteudo : locThisItem->all_items_top( pocket_type::CONTAINER ) ) {
+                            if( conteudo->is_comestible() || conteudo->is_medication() ) {
+                                dentro.push_back( conteudo );
+                            }
+                        }
+                        if( dentro.size() == 1 ) {
+                            avatar_action::eat_or_use( u, item_location( locThisItem, dentro.front() ) );
+                        } else if( dentro.empty() ) {
+                            add_msg( m_info, "Não tem nada para comer ou beber dentro de %s.",
+                                     locThisItem->tname() );
+                        } else {
+                            comer_ui::abrir();
+                        }
                     } else {
                         avatar_action::eat_or_use( u, game_menus::inv::consume( locThisItem ) );
                     }

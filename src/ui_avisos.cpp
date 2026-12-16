@@ -40,6 +40,7 @@
 #include "ui_menu_mapa.h"
 #include "ui_atalhos.h"
 #include "ui_estilo.h"
+#include "ui_teclas.h"
 
 namespace
 {
@@ -1215,6 +1216,25 @@ void avisos_ui::desenhar()
     desenhar_aviso( dl, tela );
     desenhar_alerta( dl, tela );
     desenhar_botoes( dl );
+    {
+        // Quadro de teclas: abaixo do olho, acima do "Ao redor" (ou da barra / fim da tela).
+        estado_avisos &e = estado();
+        float x_ini = 0.0f;
+        float x_fim = tela.x;
+        atalhos_ui::faixa_do_mapa( x_ini, x_fim );
+        const float x0 = x_ini + 12.0f;
+        float base = tela.y - 12.0f;
+        ImVec2 barra_min;
+        ImVec2 barra_max;
+        atalhos_ui::area_da_barra( barra_min, barra_max );
+        if( barra_max.x > barra_min.x && x0 < barra_max.x + 8.0f && x0 + 260.0f > barra_min.x - 8.0f ) {
+            base = barra_min.y - 8.0f;
+        }
+        if( e.quadro_desenhado ) {
+            base = std::min( base, e.quadro_min.y - 10.0f );
+        }
+        teclas_ui::desenhar( dl, x0, e.botao_olho_max.y + 14.0f, base );
+    }
     desenhar_dirigindo( dl, tela );
     desenhar_visao_mouse( dl, tela );
 #endif
@@ -1316,6 +1336,7 @@ bool avisos_ui::mouse_sobre_quadro()
     const estado_avisos &e = estado();
     const bool agora = ImGui::GetCurrentContext() != nullptr &&
                        ( ( e.quadro_desenhado && mouse_em( e.quadro_min, e.quadro_max ) ) ||
+                         teclas_ui::mouse_sobre() ||
                          ( e.dirigindo_desenhado && mouse_em( e.dirigindo_min, e.dirigindo_max ) ) );
     const bool r = agora || antes;
     antes = agora;

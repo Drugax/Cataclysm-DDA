@@ -61,6 +61,8 @@ struct info_receita {
 struct linha_req {
     std::string texto;
     bool tem = false;
+    // Cada alternativa do grupo ("graveto", "tábua"…) e se você tem aquela.
+    std::vector<std::pair<std::string, bool>> alternativas;
 };
 
 enum class tipo_pedido { fabricar, classico_na_receita, classico };
@@ -102,8 +104,11 @@ void montar_linhas( const std::vector<std::vector<T>> &grupos, const inventory &
             if( i > 0 ) {
                 linha.texto += " ou ";
             }
-            linha.texto += remove_color_tags( grupo[i].to_string( 1 ) );
-            if( grupo[i].has( inv, filtro, 1, craft_flags::start_only ) ) {
+            const std::string alt = remove_color_tags( grupo[i].to_string( 1 ) );
+            const bool tem_alt = grupo[i].has( inv, filtro, 1, craft_flags::start_only );
+            linha.texto += alt;
+            linha.alternativas.emplace_back( alt, tem_alt );
+            if( tem_alt ) {
                 linha.tem = true;
             }
         }
@@ -508,9 +513,44 @@ class fabricacao_janela : public cataimgui::window
             }
         }
 
+        // Listas compridas de alternativas ficam resumidas; "+N outras" abre a lista toda.
+        const recipe *expandidos_de = nullptr;
+        std::set<std::string> expandidos;
+
+        // Texto resumido de uma linha: mostra primeiro o que você tem (até 3), ou as 4
+        // primeiras alternativas; o resto vira "+N outras".
+        static std::string resumo( const linha_req &l, int &escondidas ) {
+            constexpr size_t max_tem = 3;
+            constexpr size_t max_falta = 4;
+            std::vector<std::string> mostrar;
+            if( l.tem ) {
+                for( const auto &a : l.alternativas ) {
+                    if( a.second && mostrar.size() < max_tem ) {
+                        mostrar.push_back( a.first );
+                    }
+                }
+            } else {
+                for( const auto &a : l.alternativas ) {
+                    if( mostrar.size() < max_falta ) {
+                        mostrar.push_back( a.first );
+                    }
+                }
+            }
+            escondidas = static_cast<int>( l.alternativas.size() ) - static_cast<int>( mostrar.size() );
+            std::string t;
+            for( size_t i = 0; i < mostrar.size(); ++i ) {
+                t += ( i == 0 ? "" : " ou " ) + mostrar[i];
+            }
+            return t;
+        }
+
         void secao( const char *titulo, const std::vector<linha_req> &linhas ) {
             if( linhas.empty() ) {
                 return;
+            }
+            if( expandidos_de != selecionada ) {
+                expandidos.clear();
+                expandidos_de = selecionada;
             }
             ImGui::Spacing();
             ui_estilo::suave( titulo );
@@ -523,9 +563,32 @@ class fabricacao_janela : public cataimgui::window
                     ui_estilo::pilula( "falta", ui_estilo::cor_falta_fundo, ui_estilo::cor_falta );
                 }
                 ImGui::SameLine( x0 + largura_pilula );
+                const std::string chave = std::string( titulo ) + "#" + std::to_string( &l - linhas.data() );
+                const bool aberto = expandidos.count( chave ) > 0;
+                int escondidas = 0;
+                const std::string texto = aberto ? l.texto : resumo( l, escondidas );
+                ImGui::BeginGroup();
                 ImGui::PushStyleColor( ImGuiCol_Text, l.tem ? ui_estilo::cor_texto : ui_estilo::cor_falta );
-                ImGui::TextWrapped( "%s", l.texto.c_str() );
+                ImGui::TextWrapped( "%s", texto.c_str() );
                 ImGui::PopStyleColor();
+                if( escondidas > 0 || aberto ) {
+                    const std::string rot = aberto ? std::string( "mostrar menos" ) :
+                                            string_format( l.tem ? "+%d outras que também servem" : "+%d outras opções",
+                                                    escondidas );
+                    ImGui::PushID( chave.c_str() );
+                    ImGui::PushStyleColor( ImGuiCol_Text, tema_fab.destaque_claro );
+                    if( ImGui::Selectable( rot.c_str(), false, ImGuiSelectableFlags_None,
+                                           ImVec2( ImGui::CalcTextSize( rot.c_str() ).x, 0.0f ) ) ) {
+                        if( aberto ) {
+                            expandidos.erase( chave );
+                        } else {
+                            expandidos.insert( chave );
+                        }
+                    }
+                    ImGui::PopStyleColor();
+                    ImGui::PopID();
+                }
+                ImGui::EndGroup();
             }
         }
 
@@ -563,6 +626,13 @@ class fabricacao_janela : public cataimgui::window
             if( it != receitas.end() ) {
                 pilula_situacao( *it );
             }
+            // O botão fica em cima, para não precisar rolar até o fim da lista de ferramentas.
+            ImGui::SameLine( 0.0f, 16.0f );
+            ImGui::BeginDisabled( sit != situacao::pode );
+            if( ui_estilo::botao_principal( eh_treino ? "Treinar" : "Fabricar", tema_fab, ImVec2( 200.0f, 0.0f ) ) ) {
+                pedido = pedido_fabricacao{ tipo_pedido::fabricar, &r };
+            }
+            ImGui::EndDisabled();
             ImGui::Spacing();
             if( eh_treino ) {
                 ImGui::PushStyleColor( ImGuiCol_Text, tema_fab.destaque_claro );
@@ -606,11 +676,6 @@ class fabricacao_janela : public cataimgui::window
 
             ImGui::Spacing();
             ImGui::Spacing();
-            ImGui::BeginDisabled( sit != situacao::pode );
-            if( ui_estilo::botao_principal( eh_treino ? "Treinar" : "Fabricar", tema_fab ) ) {
-                pedido = pedido_fabricacao{ tipo_pedido::fabricar, &r };
-            }
-            ImGui::EndDisabled();
             if( ui_estilo::botao_secundario( "Abrir esta receita na fabricação clássica" ) ) {
                 pedido = pedido_fabricacao{ tipo_pedido::classico_na_receita, &r };
             }

@@ -252,6 +252,12 @@ static bool pick_one_up( item_location &loc, int quantity, bool &got_water, bool
         } else {
             option = CANCEL;
         }
+    } else if( !autopickup && !newit.count_by_charges() && !player_character.get_wielded_item() &&
+               player_character.can_pickWeight( newit, false ) && !player_character.can_stash( newit ) &&
+               player_character.can_wield( newit ).success() ) {
+        // Doug Edition: não cabe em nenhuma bolsa, mas as mãos estão livres: leva na mão
+        // (porrete, lança, tábua…), em vez de "Alguns itens não foram pegados!".
+        option = WIELD;
     } else if( !player_character.can_pickWeight_partial( newit, false ) ||
                !player_character.can_stash_partial( newit, false ) ) {
         option = CANCEL;
