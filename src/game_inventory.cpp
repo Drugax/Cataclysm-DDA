@@ -517,6 +517,11 @@ class liquid_inventory_selector_preset : public inventory_selector_preset
 item_location game_menus::inv::container_for( Character &you, const item &liquid, int radius,
         const item *const avoid )
 {
+#if defined(TILES)
+    if( ui_dialogos::ativo() && you.is_avatar() ) {
+        return escolha_ui::recipiente_para_liquido( liquid, avoid );
+    }
+#endif
     return inv_internal( you, liquid_inventory_selector_preset( liquid, avoid ),
                          string_format( _( "Pour %s | %s %s into" ), liquid.display_name( liquid.charges ),
                                         format_volume( liquid.volume() ), volume_units_abbr() ), radius,

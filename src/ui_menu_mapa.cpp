@@ -27,6 +27,12 @@
 #include "point.h"
 #include "string_formatter.h"
 #include "ui_construcao.h"
+#include "activity_actor_definitions.h"
+#include "game.h"
+#include "itype.h"
+#include "mapdata.h"
+#include "messages.h"
+#include "uistate.h"
 #include "ui_estilo.h"
 #include "ui_manager.h"
 
@@ -280,6 +286,35 @@ static menu_mapa_ui::escolha rodar_menu( const std::string &titulo, const std::v
 }
 
 // As opções do quadro para a casa `alvo` (e o título do quadro).
+
+// Água (ou outra bebida) que dá para beber direto de `p`, sem risco de doença:
+// a que está no chão/tanque ou a do próprio terreno. Devolve o item (cópia de um gole)
+// e, se vier de um item no mapa, o ponteiro dele (para gastar).
+static std::optional<std::pair<item, item *>> fonte_de_bebida( const tripoint_bub_ms &p )
+{
+    map &here = get_map();
+    avatar &u = get_avatar();
+    const auto segura = [&u]( const item & it ) {
+        return it.made_of( phase_id::LIQUID ) && it.is_comestible() && u.can_consume_as_is( it ) &&
+               it.get_comestible()->contamination.empty() && it.get_comestible()->quench > 0;
+    };
+    for( item &it : here.i_at( p ) ) {
+        if( segura( it ) ) {
+            item gole = it;
+            gole.charges = 1;
+            return std::make_pair( gole, &it );
+        }
+    }
+    if( here.has_flag( ter_furn_flag::TFLAG_LIQUID, p ) ) {
+        item agua = here.liquid_from( p );
+        if( !agua.is_null() && segura( agua ) ) {
+            agua.charges = 1;
+            return std::make_pair( agua, static_cast<item *>( nullptr ) );
+        }
+    }
+    return std::nullopt;
+}
+
 static std::vector<opcao> montar_opcoes( const tripoint_bub_ms &alvo, std::string &titulo,
         bool atualizar_inventario )
 {
@@ -316,6 +351,9 @@ static std::vector<opcao> montar_opcoes( const tripoint_bub_ms &alvo, std::strin
         }
         if( tem_zumbi_caido( here, alvo ) ) {
             opcoes.push_back( { escolha::esmagar, "Esmagar a cabeça do zumbi caído" } );
+        }
+        if( u.get_thirst() > 0 && fonte_de_bebida( alvo ) ) {
+            opcoes.push_back( { escolha::beber_ate, "Beber até matar a sede" } );
         }
         opcoes.push_back( { escolha::inventario, "Abrir o inventário" } );
         if( !here.i_at( alvo ).empty() ) {
@@ -379,6 +417,9 @@ static std::vector<opcao> montar_opcoes( const tripoint_bub_ms &alvo, std::strin
             } else {
                 opcoes.push_back( { escolha::examinar, "Examinar" } );
             }
+            if( u.get_thirst() > 0 && fonte_de_bebida( alvo ) ) {
+                opcoes.push_back( { escolha::beber_ate, "Beber até matar a sede" } );
+            }
             if( !here.i_at( alvo ).empty() ) {
                 opcoes.push_back( { escolha::pegar, string_format( "Pegar itens (%d)",
                                     static_cast<int>( here.i_at( alvo ).size() ) ) } );
@@ -425,4 +466,42 @@ menu_mapa_ui::escolha menu_mapa_ui::perguntar( const std::string &titulo,
         opcoes.push_back( { e.first, e.second } );
     }
     return rodar_menu( titulo, opcoes, true );
+}
+
+void menu_mapa_ui::beber_ate_matar_sede( const tripoint_bub_ms &fonte )
+{
+    avatar &u = get_avatar();
+    if( u.get_thirst() <= 0 ) {
+        add_msg( m_good, "Você matou a sede." );
+        return;
+    }
+    if( square_dist( u.pos_bub().xy(), fonte.xy() ) > 1 || u.pos_bub().z() != fonte.z() ) {
+        return;
+    }
+    std::optional<std::pair<item, item *>> f = fonte_de_bebida( fonte );
+    if( !f ) {
+        add_msg( m_info, "Acabou o que beber aí." );
+        return;
+    }
+    const ret_val<edible_rating> pode = u.will_eat( f->first, false );
+    if( !pode.success() ) {
+        add_msg( m_info, "Você parou de beber: %s", pode.str() );
+        return;
+    }
+    u.assign_activity( consume_activity_actor( f->first ) );
+    if( f->second != nullptr ) {
+        item *origem = f->second;
+        origem->charges--;
+        if( origem->charges <= 0 ) {
+            get_map().i_rem( fonte, origem );
+        }
+    }
+    // Quando terminar o gole, bebe outro (se não aparecer perigo).
+    uistate.open_menu = [fonte]() {
+        if( g->is_hostile_nearby() != nullptr ) {
+            add_msg( m_warning, "Você parou de beber: tem perigo por perto." );
+            return;
+        }
+        menu_mapa_ui::beber_ate_matar_sede( fonte );
+    };
 }

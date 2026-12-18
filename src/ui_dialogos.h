@@ -30,6 +30,11 @@ float largura_dobra( float pixels );
 // true quando o visual novo deve ser usado (versão com gráficos, sem leitor de tela).
 bool ativo();
 
+// Reabre uma tela quando a ação que ela começou terminar (desmontar, guardar,
+// fabricar…), para continuar sem abrir o menu de novo. Não reabre se houver
+// inimigo por perto (aí o jogador precisa ver o mapa).
+void reabrir_depois( const std::function<void()> &abrir );
+
 // Caixa para digitar um texto. Devolve std::nullopt se a pessoa cancelar.
 // `max_largura` <= 0: sem limite. `so_digitos`: aceita só números (e '-').
 // `proibidos`: caracteres que não podem ser digitados (ex.: '/' em nome de arquivo).

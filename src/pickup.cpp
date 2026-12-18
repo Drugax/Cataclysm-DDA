@@ -1,4 +1,5 @@
 #include "pickup.h"
+#include "ui_inventario.h"
 
 #include <algorithm>
 #include <array>
@@ -320,6 +321,10 @@ static bool pick_one_up( item_location &loc, int quantity, bool &got_water, bool
             if( picked_up ) {
                 // Update info
                 info.set_dst( added_it );
+                if( added_it && added_it != item_location::nowhere ) {
+                    // Nova interface: aparece no cartão "Pegos por último" do inventário.
+                    inventario_ui::lembrar_pego( added_it );
+                }
             }
             break;
         }

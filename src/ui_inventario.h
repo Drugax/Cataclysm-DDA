@@ -17,4 +17,10 @@ namespace inventario_ui
 void abrir();
 } // namespace inventario_ui
 
+class item_location;
+namespace inventario_ui
+{
+void lembrar_pego( const item_location &loc );
+} // namespace inventario_ui
+
 #endif // CATA_SRC_UI_INVENTARIO_H

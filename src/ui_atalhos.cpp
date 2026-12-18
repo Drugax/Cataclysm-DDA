@@ -23,6 +23,7 @@
 #include "panels.h"
 #include "path_info.h"
 #include "string_formatter.h"
+#include "ui_escolha.h"
 #include "ui_estilo.h"
 
 static const flag_id flag_FROZEN( "FROZEN" );
@@ -123,6 +124,44 @@ std::vector<item_location> carregados( const std::string &tipo )
     return r;
 }
 
+// Atalho de item feito para arremessar (pedra, faca de arremesso…)? Guarda a
+// "família" (todas as pedras juntas) ou vazio se não for de arremesso.
+const std::string &familia_de_arremesso( const std::string &tipo )
+{
+    static std::map<std::string, std::string> cache;
+    const auto it = cache.find( tipo );
+    if( it != cache.end() ) {
+        return it->second;
+    }
+    std::string fam;
+    const itype_id id( tipo );
+    if( id.is_valid() ) {
+        const item modelo( id );
+        if( escolha_ui::feito_para_arremessar( modelo ) ) {
+            fam = escolha_ui::familia_arremesso( modelo );
+        }
+    }
+    return cache.emplace( tipo, fam ).first->second;
+}
+
+// O que o atalho conta: o tipo exato ou, se for de arremesso, a família toda.
+std::vector<item_location> carregados_do_atalho( const std::string &tipo )
+{
+    const std::string &fam = familia_de_arremesso( tipo );
+    if( fam.empty() ) {
+        return carregados( tipo );
+    }
+    avatar &u = get_avatar();
+    std::vector<item_location> r;
+    for( item_location &loc : u.all_items_loc() ) {
+        if( loc && !loc->is_null() && !u.is_worn( *loc ) && !loc->is_container() &&
+            escolha_ui::familia_arremesso( *loc ) == fam ) {
+            r.push_back( loc );
+        }
+    }
+    return r;
+}
+
 int quantidade( const std::vector<item_location> &locs )
 {
     int n = 0;
@@ -205,7 +244,13 @@ int desenhar_conteudo( ImDrawList *dl, const ImVec2 &a, const ImVec2 &b, float l
         }
         return pode ? 1 : 0;
     }
-    const int n = quantidade( carregados( at.tipo ) );
+    const bool de_arremesso = !familia_de_arremesso( at.tipo ).empty();
+    const int n = quantidade( carregados_do_atalho( at.tipo ) );
+    if( de_arremesso ) {
+        // Marquinha coral no canto: este atalho já entra mirando.
+        dl->AddTriangleFilled( ImVec2( b.x - 13.0f, a.y + 2.0f ), ImVec2( b.x - 2.0f, a.y + 2.0f ),
+                               ImVec2( b.x - 2.0f, a.y + 13.0f ), ImGui::GetColorU32( ui_estilo::coral.destaque_claro ) );
+    }
     if( !ui_estilo::sprite_do_tipo( at.tipo, at.variante, c, lado - 14.0f, dl ) ) {
         dl->AddRectFilled( ImVec2( c.x - 8.0f, c.y - 8.0f ), ImVec2( c.x + 8.0f, c.y + 8.0f ),
                            ImGui::GetColorU32( ui_estilo::cor_suave ), 4.0f );
@@ -291,12 +336,37 @@ void atalhos_ui::usar( int slot )
         u.cast_spell( *sp, false, std::nullopt );
         return;
     }
-    std::vector<item_location> locs = carregados( a.tipo );
+    std::vector<item_location> locs = carregados_do_atalho( a.tipo );
     if( locs.empty() ) {
         add_msg( m_info, "Você não está carregando nenhum item do atalho %s.", rotulo_tecla( slot ) );
         return;
     }
     avatar &u = get_avatar();
+    if( !familia_de_arremesso( a.tipo ).empty() ) {
+        // Item de arremesso: vai direto para a mira. Prefere o que já está na mão,
+        // depois o mesmo tipo do atalho, depois qualquer um da família.
+        const item_location mao = u.get_wielded_item();
+        item_location escolhido;
+        for( item_location &l : locs ) {
+            if( mao && l.get_item() == mao.get_item() ) {
+                escolhido = l;
+                break;
+            }
+        }
+        if( !escolhido ) {
+            for( item_location &l : locs ) {
+                if( l->typeId().str() == a.tipo ) {
+                    escolhido = l;
+                    break;
+                }
+            }
+        }
+        if( !escolhido ) {
+            escolhido = locs.front();
+        }
+        avatar_action::plthrow( u, escolhido );
+        return;
+    }
     const item_location na_mao = u.get_wielded_item();
     // Apertou o atalho da arma que já está na mão: guarda (deixa a mão livre).
     if( na_mao && na_mao->typeId().str() == a.tipo && !na_mao->is_comestible() &&

@@ -22,6 +22,8 @@
 #include "map.h"
 #include "map_selector.h"
 #include "output.h"
+#include "path_info.h"
+#include "filesystem.h"
 #include "string_formatter.h"
 #include "ui_dialogos.h"
 #include "ui_estilo.h"
@@ -61,7 +63,7 @@ std::string direcao( const point_rel_ms &d )
 }
 
 void agrupar( const escolha_ui::config &c, const std::vector<item_location> &itens, const std::string &lugar,
-              std::vector<entrada> &saida )
+              std::vector<entrada> &saida, bool solto = false )
 {
     const size_t inicio = saida.size();
     for( const item_location &loc : itens ) {
@@ -74,7 +76,10 @@ void agrupar( const escolha_ui::config &c, const std::vector<item_location> &ite
         bool juntou = false;
         for( size_t i = inicio; i < saida.size(); ++i ) {
             entrada &g = saida[i];
-            if( g.locais.front()->display_stacked_with( *loc ) ) {
+            const bool igual = solto ? g.tipo == loc->typeId().str() &&
+                               g.locais.front()->count_by_charges() == loc->count_by_charges() :
+                               g.locais.front()->display_stacked_with( *loc );
+            if( igual ) {
                 g.locais.push_back( loc );
                 g.maximo += g.por_cargas ? loc->charges : 1;
                 juntou = true;
@@ -90,7 +95,7 @@ void agrupar( const escolha_ui::config &c, const std::vector<item_location> &ite
         g.lugar = lugar;
         g.tipo = loc->typeId().str();
         g.variante = loc->has_itype_variant() ? loc->itype_variant().id : std::string();
-        g.por_cargas = loc->count_by_charges() && loc->charges > 1;
+        g.por_cargas = loc->count_by_charges() && ( loc->charges > 1 || solto );
         g.maximo = g.por_cargas ? loc->charges : 1;
         if( c.negar ) {
             g.negado = remove_color_tags( c.negar( loc ) );
@@ -122,11 +127,17 @@ std::vector<entrada> juntar( const escolha_ui::config &c )
             return lugares.back().second;
         };
         const item_location na_mao = u.get_wielded_item();
+        std::vector<std::vector<item_location>> destacados( c.destaque_nomes.size() );
         for( item_location &loc : u.all_items_loc() ) {
             if( !loc || loc->is_null() ) {
                 continue;
             }
             std::string nome;
+            const int nivel = c.destaque ? c.destaque( loc ) : 0;
+            if( nivel > 0 && static_cast<size_t>( nivel ) <= c.destaque_nomes.size() ) {
+                destacados[nivel - 1].push_back( loc );
+                continue;
+            }
             if( na_mao && loc.get_item() == na_mao.get_item() ) {
                 nome = "Na mão";
             } else if( loc.has_parent() ) {
@@ -140,6 +151,10 @@ std::vector<entrada> juntar( const escolha_ui::config &c )
         std::stable_partition( lugares.begin(), lugares.end(), []( const auto & l ) {
             return l.first != "Vestindo";
         } );
+        // Os grupos em destaque vêm antes de tudo, numa linha por tipo.
+        for( size_t k = 0; k < destacados.size(); ++k ) {
+            agrupar( c, destacados[k], c.destaque_nomes[k], r, true );
+        }
         for( const auto &l : lugares ) {
             agrupar( c, l.second, l.first, r );
         }
@@ -610,6 +625,68 @@ item_location escolha_ui::para_empunhar()
     return escolher( c );
 }
 
+namespace
+{
+std::string &memoria_arremesso()
+{
+    static std::string m;
+    static bool lido = false;
+    if( !lido ) {
+        lido = true;
+        read_from_file_optional( PATH_INFO::config_dir() + "nova_arremesso.txt", [&]( std::istream & in ) {
+            std::getline( in, m );
+        } );
+    }
+    return m;
+}
+
+// Objetos pequenos e "brutos" (sem uso, sem qualidade de ferramenta, não comida,
+// não recipiente) se juntam pelo material: pedra, pedra afiada, sílex… = "pedras".
+bool objeto_bruto( const item &it )
+{
+    return !it.type->has_use() && it.type->qualities.empty() && !it.is_comestible() && !it.is_container() &&
+           !it.is_book() && !it.is_gun() && !it.is_armor() && it.volume() / std::max( 1, it.count() ) <= 750_ml;
+}
+} // namespace
+
+std::string escolha_ui::familia_arremesso( const item &it )
+{
+    if( objeto_bruto( it ) ) {
+        return "material:" + it.get_base_material().id.str();
+    }
+    return "tipo:" + it.typeId().str();
+}
+
+bool escolha_ui::feito_para_arremessar( const item &it )
+{
+    if( it.has_flag( flag_NPC_THROWN ) ) {
+        return true;
+    }
+    if( !objeto_bruto( it ) ) {
+        return false;
+    }
+    const std::string mat = it.get_base_material().id.str();
+    return mat == "stone" || mat == "rock";
+}
+
+void escolha_ui::lembrar_arremesso( const item &it )
+{
+    std::string &m = memoria_arremesso();
+    const std::string novo = familia_arremesso( it );
+    if( novo == m ) {
+        return;
+    }
+    m = novo;
+    write_to_file( PATH_INFO::config_dir() + "nova_arremesso.txt", [&]( std::ostream & out ) {
+        out << m << "\n";
+    }, nullptr );
+}
+
+std::string escolha_ui::ultimo_arremesso()
+{
+    return memoria_arremesso();
+}
+
 item_location escolha_ui::para_arremessar( const std::optional<tripoint_bub_ms> &alvo )
 {
     avatar &u = get_avatar();
@@ -653,6 +730,19 @@ item_location escolha_ui::para_arremessar( const std::optional<tripoint_bub_ms> 
         const int alcance = u.throw_range( *loc );
         return alcance > 0 ? string_format( "alcance %d", alcance ) : std::string( "pesado" );
     };
+    // No topo: o que é parecido com o último arremesso e o que é feito para jogar,
+    // juntando o que está espalhado em bolsos e bolsas diferentes.
+    const std::string ultimo = ultimo_arremesso();
+    c.destaque_nomes = { "Parecidos com o último que você jogou", "Feitos para arremessar" };
+    c.destaque = [ultimo, &u]( const item_location & loc ) {
+        if( u.is_worn( *loc ) || ( loc->is_container() && !loc->empty_container() ) ) {
+            return 0;
+        }
+        if( !ultimo.empty() && escolha_ui::familia_arremesso( *loc ) == ultimo ) {
+            return 1;
+        }
+        return escolha_ui::feito_para_arremessar( *loc ) ? 2 : 0;
+    };
     c.detalhes = [&u]( const item_location & loc ) {
         std::vector<std::pair<std::string, std::string>> r;
         r.emplace_back( "Alcance", string_format( "%d casas", std::max( 0, u.throw_range( *loc ) ) ) );
@@ -684,6 +774,49 @@ item_location escolha_ui::recipiente_para_guardar()
         std::vector<std::pair<std::string, std::string>> r;
         r.emplace_back( "Espaço livre", string_format( "%s de %s %s", format_volume( loc->get_remaining_capacity() ),
                         format_volume( loc->get_total_capacity() ), volume_units_abbr() ) );
+        return r;
+    };
+    return escolher( c );
+}
+
+item_location escolha_ui::recipiente_para_liquido( const item &liquido, const item *evitar )
+{
+    // Quanto do líquido cabe (em porções), com as mesmas regras da tela antiga.
+    const auto cabe = [&liquido]( const item_location & loc ) -> int {
+        Character *carrier = loc.carrier();
+        if( carrier != nullptr )
+        {
+            return loc->get_remaining_capacity_for_liquid( liquido, *carrier );
+        }
+        return loc->get_remaining_capacity_for_liquid( liquido, loc.where() == item_location::type::map );
+    };
+    const units::volume por_porcao = liquido.charges > 0 ? liquido.volume() / liquido.charges : liquido.volume();
+    const auto litros = [por_porcao]( int porcoes ) {
+        return string_format( "%s %s", format_volume( por_porcao * porcoes ), volume_units_abbr() );
+    };
+    config c;
+    c.titulo = "Encher com " + remove_color_tags( liquido.tname( 1, false ) );
+    c.dica = string_format( "Há %s. Escolha onde pôr: na mão, nas bolsas ou no chão em volta.",
+                            litros( std::max( 1, liquido.charges ) ) );
+    c.tema = &ui_estilo::azul;
+    c.verbo = "Encher";
+    c.perto = true;
+    c.vazio = "Você não tem nenhum recipiente com espaço para esse líquido.";
+    c.mostrar = [evitar, cabe]( const item_location & loc ) {
+        return loc.get_item() != evitar && cabe( loc ) > 0;
+    };
+    c.resumo = [cabe, litros]( const item_location & loc ) {
+        return "cabe " + litros( cabe( loc ) );
+    };
+    c.detalhes = [cabe, litros]( const item_location & loc ) {
+        std::vector<std::pair<std::string, std::string>> r;
+        r.emplace_back( "Cabe", litros( cabe( loc ) ) );
+        if( !loc->empty_container() ) {
+            const std::list<const item *> dentro = loc->all_items_top();
+            if( !dentro.empty() ) {
+                r.emplace_back( "Já tem", remove_color_tags( dentro.front()->tname( dentro.front()->count() ) ) );
+            }
+        }
         return r;
     };
     return escolher( c );

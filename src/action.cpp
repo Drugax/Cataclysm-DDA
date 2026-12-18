@@ -1,4 +1,6 @@
 #include "action.h"
+#include "ui_salvamentos.h"
+#include "ui_dialogos.h"
 
 #include <algorithm>
 #include <climits>
@@ -1067,7 +1069,20 @@ action_id handle_main_menu()
     REGISTER_ACTION( ACTION_WORLD_MODS );
     REGISTER_ACTION( ACTION_ACTIONMENU );
     REGISTER_ACTION( ACTION_QUICKSAVE );
-    REGISTER_ACTION( ACTION_SAVE );
+    // Doug Edition: "Salvar jogo…" e "Carregar jogo…" abrem a tela de jogos salvos;
+    // "Salvar e sair" e "Sair sem salvar" ficam separados.
+    constexpr int salvar_e_sair = NUM_ACTIONS + 1;
+    constexpr int sair_sem_salvar = NUM_ACTIONS + 2;
+    if( ui_dialogos::ativo() ) {
+        REGISTER_ACTION( ACTION_SAVE );
+        entries.back().txt = "Salvar jogo…";
+        REGISTER_ACTION( ACTION_QUICKLOAD );
+        entries.back().txt = "Carregar jogo…";
+        entries.emplace_back( salvar_e_sair, true, 'x', std::string( "Salvar e sair" ) );
+        entries.emplace_back( sair_sem_salvar, true, 'q', std::string( "Sair sem salvar" ) );
+    } else {
+        REGISTER_ACTION( ACTION_SAVE );
+    }
     REGISTER_ACTION( ACTION_DEBUG, 'd' );
 
     uilist smenu;
@@ -1075,6 +1090,22 @@ action_id handle_main_menu()
     smenu.entries = entries;
     smenu.query();
     int selection = smenu.ret;
+
+    if( selection == salvar_e_sair ) {
+        if( g->save() ) {
+            salvamentos_ui::salvar_espaco( salvamentos_ui::tipo::automatico );
+            get_avatar().set_moves( 0 );
+            g->uquit = QUIT_SAVED;
+        }
+        return ACTION_NULL;
+    }
+    if( selection == sair_sem_salvar ) {
+        if( query_yn( "Sair sem salvar?  O que aconteceu desde o último salvamento será perdido." ) ) {
+            get_avatar().set_moves( 0 );
+            g->uquit = QUIT_NOSAVED;
+        }
+        return ACTION_NULL;
+    }
 
     if( selection < 0 || selection >= NUM_ACTIONS ) {
         return ACTION_NULL;

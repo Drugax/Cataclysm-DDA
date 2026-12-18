@@ -38,8 +38,13 @@ enum class escolha {
     descer,      // descer a escada onde o personagem está
     subir,       // subir a escada onde o personagem está
     cavar,       // cavar um buraco na casa ao lado (se der)
-    construir    // abrir a tela de construção mirando a casa ao lado
+    construir,   // abrir a tela de construção mirando a casa ao lado
+    beber_ate    // beber da fonte (tanque, poça…) até matar a sede ou acabar
 };
+
+// Bebe um gole da fonte em `fonte` e, quando terminar, bebe de novo, até matar a
+// sede ou a água acabar (para também se ficar cheio ou aparecer inimigo).
+void beber_ate_matar_sede( const tripoint_bub_ms &fonte );
 
 // Abre o menu para o quadrado `alvo` e devolve a escolha (nada = cancelou).
 escolha escolher( const tripoint_bub_ms &alvo, bool pelo_teclado = false );

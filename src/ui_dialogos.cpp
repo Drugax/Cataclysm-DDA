@@ -21,6 +21,9 @@
 #include "string_formatter.h"
 #include "ui_estilo.h"
 #include "ui_manager.h"
+#include "game.h"
+#include "messages.h"
+#include "uistate.h"
 #include <memory>
 
 #if defined(TILES)
@@ -742,3 +745,17 @@ void ui_dialogos::texto_de_janela( const catacurses::window &, int )
 {
 }
 #endif
+
+void ui_dialogos::reabrir_depois( const std::function<void()> &abrir )
+{
+    if( !ativo() ) {
+        return;
+    }
+    uistate.open_menu = [abrir]() {
+        if( g->is_hostile_nearby() != nullptr ) {
+            add_msg( m_info, "Tem perigo por perto: a tela não reabriu." );
+            return;
+        }
+        abrir();
+    };
+}

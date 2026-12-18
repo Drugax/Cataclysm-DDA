@@ -28,6 +28,8 @@
 #include "output.h"
 #include "recipe.h"
 #include "recipe_dictionary.h"
+#include "player_activity.h"
+#include "ui_dialogos.h"
 #include "requirements.h"
 #include "skill.h"
 #include "string_formatter.h"
@@ -195,6 +197,23 @@ class fabricacao_janela : public cataimgui::window
         input_context ctxt;
         bool filtrando = false;
         std::optional<pedido_fabricacao> pedido;
+        bool fabricar_tudo = false;
+        int rolar_ate = -1;   // índice em `visiveis` para rolar a lista até lá (uma vez)
+
+        // Abre na aba certa com `r` marcada (fabricar de novo, "fabricar isto"…).
+        void escolher_receita( const recipe *r ) {
+            selecionada = r;
+            const auto it = std::find_if( receitas.begin(), receitas.end(), [r]( const info_receita & i ) {
+                return i.rec == r;
+            } );
+            aba = 2;
+            if( it != receitas.end() ) {
+                aba = it->treino ? 3 : it->sit == situacao::pode ? 0 : it->sit == situacao::pouco ? 1 : 2;
+            }
+            escolher_aba = true;
+            rolar_para_selecionada = true;
+        }
+        bool rolar_para_selecionada = false;
 
         void draw() override {
             const ui_estilo::escopo estilo( tema_fab );
@@ -468,6 +487,17 @@ class fabricacao_janela : public cataimgui::window
             const std::string recuo_icone( static_cast<size_t>( ( lado_icone + 16.0f ) / espaco ) + 1, ' ' );
             ImGuiListClipper clipper;
             clipper.Begin( static_cast<int>( visiveis.size() ) );
+            int indice_sel = -1;
+            if( rolar_para_selecionada ) {
+                for( size_t k = 0; k < visiveis.size(); ++k ) {
+                    if( receitas[visiveis[k]].rec == selecionada ) {
+                        indice_sel = static_cast<int>( k );
+                    }
+                }
+                if( indice_sel >= 0 ) {
+                    clipper.IncludeItemByIndex( indice_sel );
+                }
+            }
             while( clipper.Step() ) {
                 for( int linha = clipper.DisplayStart; linha < clipper.DisplayEnd; ++linha ) {
                     const info_receita &info = receitas[visiveis[static_cast<size_t>( linha )]];
@@ -477,10 +507,15 @@ class fabricacao_janela : public cataimgui::window
                     const std::string rotulo = ( info.treino ? "  " : recuo_icone ) + info.nome;
                     if( ImGui::Selectable( rotulo.c_str(), sel, ImGuiSelectableFlags_AllowDoubleClick,
                                            ImVec2( 0.0f, altura_linha ) ) ) {
+                        rolar_para_selecionada = false;
                         selecionada = info.rec;
                         if( ImGui::IsMouseDoubleClicked( ImGuiMouseButton_Left ) && info.sit == situacao::pode ) {
                             pedido = pedido_fabricacao{ tipo_pedido::fabricar, info.rec };
                         }
+                    }
+                    if( linha == indice_sel ) {
+                        ImGui::SetScrollHereY( 0.4f );
+                        rolar_para_selecionada = false;
                     }
                     {
                         const ImVec2 a = ImGui::GetItemRectMin();
@@ -629,7 +664,8 @@ class fabricacao_janela : public cataimgui::window
             // O botão fica em cima, para não precisar rolar até o fim da lista de ferramentas.
             ImGui::SameLine( 0.0f, 16.0f );
             ImGui::BeginDisabled( sit != situacao::pode );
-            if( ui_estilo::botao_principal( eh_treino ? "Treinar" : "Fabricar", tema_fab, ImVec2( 200.0f, 0.0f ) ) ) {
+            if( ui_estilo::botao_principal( eh_treino ? "Treinar" : fabricar_tudo ? "Fabricar o máximo" : "Fabricar",
+                                            tema_fab, ImVec2( 200.0f, 0.0f ) ) ) {
                 pedido = pedido_fabricacao{ tipo_pedido::fabricar, &r };
             }
             ImGui::EndDisabled();
@@ -704,7 +740,8 @@ bool pode_comecar( avatar &u, const recipe &r )
 
 namespace
 {
-void abrir_tela( const std::optional<itype_id> &componente, const std::optional<tripoint_bub_ms> &bancada );
+void abrir_tela( const std::optional<itype_id> &componente, const std::optional<tripoint_bub_ms> &bancada,
+                 const recipe_id &inicial = recipe_id(), bool tudo = false );
 } // namespace
 
 void fabricacao_ui::abrir()
@@ -722,14 +759,26 @@ void fabricacao_ui::abrir_na_bancada( const tripoint_bub_ms &bancada )
     abrir_tela( std::nullopt, bancada );
 }
 
+bool fabricacao_ui::classico_pedido = false;
+
+void fabricacao_ui::abrir_com( const recipe_id &receita, const std::optional<tripoint_bub_ms> &onde, bool tudo )
+{
+    abrir_tela( std::nullopt, onde, receita, tudo );
+}
+
 namespace
 {
-void abrir_tela( const std::optional<itype_id> &componente, const std::optional<tripoint_bub_ms> &bancada )
+void abrir_tela( const std::optional<itype_id> &componente, const std::optional<tripoint_bub_ms> &bancada,
+                 const recipe_id &inicial, bool tudo )
 {
     avatar &u = get_avatar();
     std::optional<pedido_fabricacao> pedido;
     {
         fabricacao_janela janela( u, componente, bancada );
+        if( !inicial.str().empty() && inicial.is_valid() ) {
+            janela.escolher_receita( &inicial.obj() );
+        }
+        janela.fabricar_tudo = tudo;
         while( true ) {
             ui_manager::redraw();
             if( janela.pedido ) {
@@ -769,14 +818,30 @@ void abrir_tela( const std::optional<itype_id> &componente, const std::optional<
     switch( pedido->tipo ) {
         case tipo_pedido::fabricar:
             if( pedido->rec != nullptr && pode_comecar( u, *pedido->rec ) ) {
-                u.make_craft( pedido->rec->ident(), 1, bancada );
+                if( tudo ) {
+                    u.make_all_craft( pedido->rec->ident(), 1, bancada );
+                } else {
+                    u.make_craft( pedido->rec->ident(), 1, bancada );
+                }
+                if( !u.activity.is_null() ) {
+                    // Terminou de fabricar: a tela volta, na mesma receita.
+                    const recipe_id feita = pedido->rec->ident();
+                    const std::optional<tripoint_bub_ms> onde = bancada;
+                    ui_dialogos::reabrir_depois( [feita, onde]() {
+                        abrir_tela( std::nullopt, onde, feita, false );
+                    } );
+                }
             }
             break;
         case tipo_pedido::classico_na_receita:
+            fabricacao_ui::classico_pedido = true;
             u.craft( bancada, pedido->rec != nullptr ? pedido->rec->ident() : recipe_id() );
+            fabricacao_ui::classico_pedido = false;
             break;
         case tipo_pedido::classico:
+            fabricacao_ui::classico_pedido = true;
             u.craft( bancada );
+            fabricacao_ui::classico_pedido = false;
             break;
     }
 }

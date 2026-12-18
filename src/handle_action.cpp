@@ -97,6 +97,7 @@
 #include "ui_atalhos.h"
 #include "ui_avisos.h"
 #include "ui_teclas.h"
+#include "ui_salvamentos.h"
 #include "ui_dialogos.h"
 #include "ui_escolha.h"
 #include "ui_comer.h"
@@ -2972,6 +2973,11 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
             break;
 
         case ACTION_SAVE:
+            if( ui_dialogos::ativo() ) {
+                // Doug Edition: a tela de jogos salvos (salvar num espaço, salvar e sair, carregar).
+                salvamentos_ui::abrir_no_jogo();
+                break;
+            }
             if( query_yn( _( "Save and quit?" ) ) ) {
                 if( save() ) {
                     player_character.set_moves( 0 );
@@ -2985,6 +2991,10 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
             return false;
 
         case ACTION_QUICKLOAD:
+            if( ui_dialogos::ativo() ) {
+                salvamentos_ui::abrir_no_jogo();
+                return false;
+            }
             quickload();
             return false;
 
@@ -3580,6 +3590,9 @@ bool game::handle_action()
                         return false;
                     case escolha::construir:
                         construcao_ui::abrir_em( *mouse_target );
+                        return false;
+                    case escolha::beber_ate:
+                        menu_mapa_ui::beber_ate_matar_sede( *mouse_target );
                         return false;
                 }
             }

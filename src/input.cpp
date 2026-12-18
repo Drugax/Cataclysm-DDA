@@ -185,6 +185,39 @@ void input_manager::init()
         throw std::runtime_error( err.what() );
     }
 
+    // Doug Edition: F5 (salvamento rápido) e F9 (carregar rápido) vêm de fábrica. Quem já
+    // tinha um arquivo de teclas salvo guardou essas ações sem tecla; se ainda estiverem
+    // sem tecla e a tecla padrão estiver livre, aplica o padrão.
+    {
+        t_actions &modo = action_contexts["DEFAULTMODE"];
+        const t_actions &padrao = basic_action_contexts["DEFAULTMODE"];
+        for( const char *acao : { "quicksave", "quickload" } ) {
+            const auto atual = modo.find( acao );
+            const auto base = padrao.find( acao );
+            if( base == padrao.end() || base->second.input_events.empty() ||
+                ( atual != modo.end() && !atual->second.input_events.empty() ) ) {
+                continue;
+            }
+            bool livre = true;
+            for( const auto &outra : modo ) {
+                for( const input_event &ev : outra.second.input_events ) {
+                    for( const input_event &quero : base->second.input_events ) {
+                        if( ev == quero ) {
+                            livre = false;
+                        }
+                    }
+                }
+            }
+            if( livre ) {
+                if( atual == modo.end() ) {
+                    modo[acao] = base->second;
+                } else {
+                    atual->second.input_events = base->second.input_events;
+                }
+            }
+        }
+    }
+
     if( keymap_file_loaded_from.empty() || ( keymap.empty() && unbound_keymap.empty() ) ) {
         // No keymap file was loaded, or the file has no mappings and no unmappings,
         // we can skip the remaining part of the function, especially the save function

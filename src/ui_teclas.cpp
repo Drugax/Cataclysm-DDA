@@ -58,7 +58,8 @@ const std::map<std::string, std::string> &nomes_curtos()
         { "mutations", "Mutações" }, { "sort_armor", "Camadas de roupa" }, { "cast_spell", "Lançar feitiço" },
         { "zones", "Zonas" }, { "loot", "Arrumar zonas" }, { "haul", "Arrastar itens" },
         { "grab", "Agarrar / puxar" }, { "peek", "Espiar" }, { "factions", "Facções" },
-        { "quicksave", "Salvar rápido" }, { "save", "Salvar e sair" }, { "keybindings", "Teclas do jogo" },
+        { "quicksave", "Salvamento rápido" }, { "save", "Jogos salvos (salvar/carregar)" },
+        { "quickload", "Jogos salvos (carregar)" }, { "keybindings", "Teclas do jogo" },
         { "options", "Opções" }, { "help", "Ajuda" }, { "action_menu", "Menu de ações" },
         { "item_action", "Ações de item" }, { "fire_burst", "Rajada" }
     };

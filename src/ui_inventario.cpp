@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <list>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -41,6 +42,16 @@
 
 namespace
 {
+// Itens pegos por último (o endereço do item e o tipo, para conferir que é o mesmo).
+struct pego {
+    const item *ptr;
+    std::string tipo;
+};
+std::vector<pego> &pegos_recentes()
+{
+    static std::vector<pego> p;
+    return p;
+}
 
 // Cor do modo inventário: turquesa (a fabricação usa laranja). Ver ui_estilo.
 const ui_estilo::tema &tema_inv = ui_estilo::turquesa;
@@ -187,6 +198,8 @@ class inventario_janela : public cataimgui::window
         item_location selecionado;
         item_location arrastando;
         int mostrados = 0;
+        // Grupos "rocha ×12" abertos (chave: bolsa + tipo).
+        std::set<std::string> grupos_abertos;
         // Menus suspensos são abertos um quadro depois do clique: o jogo entrega
         // "apertar" e "soltar" do mouse no mesmo quadro, e o ImGui fecharia na
         // hora um menu aberto nesse mesmo quadro.
@@ -437,6 +450,7 @@ class inventario_janela : public cataimgui::window
                 desenhar_item( arma, true );
                 ui_estilo::terminar_cartao();
             }
+            desenhar_pegos_recentes( arma );
             std::vector<item_location> soltos;
             for( item_location &loc : u.top_items_loc() ) {
                 if( eh_bolsa( *loc ) ) {
@@ -456,6 +470,50 @@ class inventario_janela : public cataimgui::window
                 ImGui::TextWrapped( "Nenhum item seu corresponde a \"%s\".", get_filter().c_str() );
                 ImGui::PopStyleColor();
             }
+        }
+
+        // Cartão com os últimos itens pegos do chão, estejam no bolso que estiverem.
+        void desenhar_pegos_recentes( const item_location &arma ) {
+            std::vector<pego> &lista = pegos_recentes();
+            if( lista.empty() ) {
+                return;
+            }
+            std::vector<item_location> achados;
+            std::vector<pego> ainda;
+            for( item_location &loc : u.all_items_loc() ) {
+                if( !loc || ( arma && loc.get_item() == arma.get_item() ) || u.is_worn( *loc ) ) {
+                    continue;
+                }
+                for( const pego &p : lista ) {
+                    if( p.ptr == loc.get_item() && p.tipo == loc->typeId().str() ) {
+                        achados.push_back( loc );
+                        break;
+                    }
+                }
+            }
+            // Ordem: o mais recente primeiro; esquece o que já não está com você.
+            std::vector<item_location> ordenados;
+            for( auto it = lista.rbegin(); it != lista.rend(); ++it ) {
+                for( item_location &l : achados ) {
+                    if( l.get_item() == it->ptr ) {
+                        ordenados.push_back( l );
+                        ainda.insert( ainda.begin(), *it );
+                        break;
+                    }
+                }
+            }
+            lista = ainda;
+            if( ordenados.empty() ) {
+                return;
+            }
+            ui_estilo::comecar_cartao( "pegos", false, tema_inv );
+            ui_estilo::suave( "Pegos por último" );
+            ImGui::SameLine();
+            if( ImGui::SmallButton( "limpar##pegos" ) ) {
+                lista.clear();
+            }
+            grade( ordenados, true );
+            ui_estilo::terminar_cartao();
         }
 
         // Se o item arrastado é seu, soltar aqui pede "largar" na casa `onde`.
@@ -688,17 +746,84 @@ class inventario_janela : public cataimgui::window
             ImGui::PopID();
         }
 
+        // Um grupo de montes do mesmo tipo: linha com seta, nome e total; aberta,
+        // mostra cada monte (que pode ser arrastado, clicado etc. como sempre).
+        void linha_grupo( const std::vector<item_location> &grupo, bool carregado ) {
+            const item &primeiro = *grupo.front();
+            int total = 0;
+            for( const item_location &l : grupo ) {
+                total += l->count();
+            }
+            const std::string chave = string_format( "%p|%s", static_cast<const void *>(
+                                          grupo.front().has_parent() ? grupo.front().parent_item().get_item() : nullptr ),
+                                      primeiro.typeId().str() );
+            const bool aberto = grupos_abertos.count( chave ) > 0;
+            ImGui::PushID( chave.c_str() );
+            if( ImGui::Selectable( "##grupo", false, 0,
+                                   ImVec2( 0.0f, std::max( ImGui::GetTextLineHeight(), lado_icone ) ) ) ) {
+                if( aberto ) {
+                    grupos_abertos.erase( chave );
+                } else {
+                    grupos_abertos.insert( chave );
+                }
+            }
+            if( ImGui::IsItemHovered() ) {
+                ImGui::SetTooltip( "%s", aberto ? "Clique para fechar o grupo." :
+                                   "Vários montes do mesmo item. Clique para ver cada um." );
+            }
+            const ImVec2 a = ImGui::GetItemRectMin();
+            const ImVec2 b = ImGui::GetItemRectMax();
+            ImDrawList *dl = ImGui::GetWindowDrawList();
+            const float y_texto = a.y + ( b.y - a.y - ImGui::GetTextLineHeight() ) * 0.5f;
+            ImGui::RenderArrow( dl, ImVec2( a.x, y_texto ), ImGui::GetColorU32( ui_estilo::cor_suave ),
+                                aberto ? ImGuiDir_Down : ImGuiDir_Right, 0.7f );
+            const float x_icone = a.x + ImGui::GetFontSize() * 0.8f;
+            icone( primeiro, ImVec2( x_icone + lado_icone * 0.5f, ( a.y + b.y ) * 0.5f ) );
+            const std::string qtd = string_format( "×%d  ·  %d montes", total, static_cast<int>( grupo.size() ) );
+            const float wq = ImGui::CalcTextSize( qtd.c_str() ).x;
+            dl->AddText( ImVec2( b.x - 4.0f - wq, y_texto ), ImGui::GetColorU32( ui_estilo::cor_suave ), qtd.c_str() );
+            const std::string nome = remove_color_tags( item::nname( primeiro.typeId(), total ) );
+            const float x_nome = x_icone + lado_icone + 8.0f;
+            const float limite = std::max( x_nome + 20.0f, b.x - wq - 12.0f );
+            ImGui::RenderTextEllipsis( dl, ImVec2( x_nome, y_texto ), ImVec2( limite, y_texto + ImGui::GetTextLineHeight() ),
+                                       limite, limite, nome.c_str(), nullptr, nullptr );
+            if( aberto ) {
+                ImGui::Indent( 14.0f );
+                for( const item_location &l : grupo ) {
+                    linha_item( l, carregado );
+                }
+                ImGui::Unindent( 14.0f );
+            }
+            ImGui::PopID();
+        }
+
         // Itens em grade de 2 colunas (ou 1 quando falta largura); bolsas dentro
         // de bolsas ficam abaixo da grade, cada uma com a sua lista.
         void grade( const std::vector<item_location> &itens, bool carregado, int colunas = 0 ) {
-            std::vector<item_location> folhas;
+            std::vector<item_location> soltas;
             std::vector<item_location> bolsas;
             for( const item_location &loc : itens ) {
                 if( !loc || !corresponde_ao_filtro( *loc ) ) {
                     continue;
                 }
                 const bool tem_dentro = !loc->all_items_top( pocket_type::CONTAINER ).empty();
-                ( tem_dentro ? bolsas : folhas ).push_back( loc );
+                ( tem_dentro ? bolsas : soltas ).push_back( loc );
+            }
+            // Itens do mesmo tipo espalhados em montes diferentes viram um grupo só
+            // ("rocha ×12"), que abre para mostrar cada monte.
+            std::vector<std::vector<item_location>> folhas;
+            for( const item_location &loc : soltas ) {
+                bool juntou = false;
+                for( std::vector<item_location> &g : folhas ) {
+                    if( g.front()->typeId() == loc->typeId() ) {
+                        g.push_back( loc );
+                        juntou = true;
+                        break;
+                    }
+                }
+                if( !juntou ) {
+                    folhas.push_back( { loc } );
+                }
             }
             if( colunas == 0 ) {
                 colunas = ImGui::GetContentRegionAvail().x > 440.0f ? 2 : 1;
@@ -706,13 +831,17 @@ class inventario_janela : public cataimgui::window
             // A grade tem o próprio espaçamento (a tabela das colunas usa zero na vertical).
             ImGui::PushStyleVar( ImGuiStyleVar_CellPadding, ImVec2( 8.0f, 5.0f ) );
             if( !folhas.empty() && ImGui::BeginTable( "grade", colunas, ImGuiTableFlags_SizingStretchSame ) ) {
-                for( const item_location &loc : folhas ) {
+                for( const std::vector<item_location> &grupo : folhas ) {
                     ImGui::TableNextColumn();
                     // Cada item no seu "quadradinho": contorno suave em volta da célula,
                     // para os vizinhos não se misturarem.
                     const ImVec2 ini = ImGui::GetCursorScreenPos();
                     const float larg = ImGui::GetContentRegionAvail().x;
-                    linha_item( loc, carregado );
+                    if( grupo.size() == 1 ) {
+                        linha_item( grupo.front(), carregado );
+                    } else {
+                        linha_grupo( grupo, carregado );
+                    }
                     const float fim_y = ImGui::GetItemRectMax().y;
                     ImDrawList *dl = ImGui::GetWindowDrawList();
                     const ImVec2 a( ini.x - 5.0f, ini.y - 3.0f );
@@ -950,11 +1079,18 @@ class inventario_janela : public cataimgui::window
             if( oque.has_parent() && oque.parent_item().get_item() == onde.get_item() ) {
                 return false;
             }
+            // Recipiente aberto com líquido (tigela, balde): derramaria dentro da bolsa.
+            if( oque->is_bucket_nonempty() ) {
+                return false;
+            }
             return onde->can_contain( *oque ).success();
         }
 
         // Por que `oque` não entra em `onde` (comprido demais, grande demais…).
         static std::string motivo_nao_cabe( const item_location &oque, const item_location &onde ) {
+            if( oque->is_bucket_nonempty() ) {
+                return "É aberto e tem líquido dentro: derramaria. Beba, despeje ou passe para uma garrafa antes.";
+            }
             if( oque->has_item( *onde ) ) {
                 return "Não dá para guardar uma bolsa dentro do que está dentro dela.";
             }
@@ -1058,6 +1194,22 @@ bool executar( avatar &u, const pedido_acao &p )
 }
 
 } // namespace
+
+void inventario_ui::lembrar_pego( const item_location &loc )
+{
+    if( !loc ) {
+        return;
+    }
+    std::vector<pego> &lista = pegos_recentes();
+    const item *ptr = loc.get_item();
+    lista.erase( std::remove_if( lista.begin(), lista.end(), [ptr]( const pego & p ) {
+        return p.ptr == ptr;
+    } ), lista.end() );
+    lista.push_back( { ptr, loc->typeId().str() } );
+    if( lista.size() > 12 ) {
+        lista.erase( lista.begin() );
+    }
+}
 
 void inventario_ui::abrir()
 {

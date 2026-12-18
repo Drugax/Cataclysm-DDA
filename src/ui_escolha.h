@@ -39,6 +39,11 @@ struct config {
     std::function<std::string( const item_location & )> resumo;
     // Linhas "rótulo: valor" extras nos detalhes do item marcado.
     std::function<std::vector<std::pair<std::string, std::string>>( const item_location & )> detalhes;
+    // Grupos em destaque no topo da lista: devolve 0 (normal) ou 1, 2… = índice+1 em
+    // `destaque_nomes`. Nesses grupos, itens do mesmo tipo viram uma linha só, mesmo
+    // vindo de bolsos diferentes ou com pequenas diferenças (peso, dano).
+    std::function<int( const item_location & )> destaque;
+    std::vector<std::string> destaque_nomes;
     bool perto = false;                  // também o chão e veículos em volta
     bool so_perto = false;               // só o chão e veículos em volta (sem o que você carrega)
     std::string vazio = "Nada para escolher.";
@@ -54,8 +59,19 @@ item_location recipiente_para_guardar();
 // Guardar, 2º passo: o que pôr dentro de `recipiente` (vários, com quantidade).
 drop_locations o_que_guardar( const item_location &recipiente );
 
+// Encher (água do tanque, do rio…): em qual recipiente pôr `liquido`.
+item_location recipiente_para_liquido( const item &liquido, const item *evitar );
+
 // Desmontar (tecla "("): o que dá para desmontar, com o que rende e o tempo.
 item_location para_desmontar();
+
+// Arremesso: "família" do item (pedras de vários tipos são uma família só) e se ele
+// é feito para ser jogado (pedra, faca de arremesso, dardo…).
+std::string familia_arremesso( const item &it );
+bool feito_para_arremessar( const item &it );
+// Guarda a família do último item arremessado (fica salvo em config/nova_arremesso.txt).
+void lembrar_arremesso( const item &it );
+std::string ultimo_arremesso();
 
 // Um item (ou nada, se cancelou).
 item_location escolher( const config &c );

@@ -1,4 +1,5 @@
 #include "main_menu.h"
+#include "ui_salvamentos.h"
 
 #include <algorithm>
 #include <array>
@@ -734,6 +735,7 @@ class menu_principal_novo : public cataimgui::window
         int foco = 0;               // 0 = botões da esquerda, 1 = submenu da direita
         bool confirmar = false;     // pedir "CONFIRM" com sel1/sel2 atuais
         bool continuar = false;     // carregar o último jogo
+        bool abrir_salvamentos = false;   // botão "Jogos salvos"
         std::string apagar_mundo;   // pedido de apagar este mundo (lixeira no cartão)
         std::string continuar_mundo;
         std::string continuar_personagem;
@@ -1303,6 +1305,17 @@ class menu_principal_novo : public cataimgui::window
                     break;
                 case main_menu_opts::LOADCHAR: {
                     titulo( "Carregar", "Escolha o mundo; depois, o personagem." );
+                    {
+                        // Doug Edition: os jogos salvos em espaços (automático, rápidos, seus).
+                        const int n_espacos = salvamentos_ui::quantos();
+                        const std::string rot = string_format( "Jogos salvos (%d)", n_espacos );
+                        if( ui_estilo::botao_principal( rot.c_str(), ui_estilo::violeta, ImVec2( 220.0f, 0.0f ) ) ) {
+                            abrir_salvamentos = true;
+                        }
+                        ImGui::SameLine( 0.0f, 10.0f );
+                        ui_estilo::suave( "voltar a um momento salvo (até depois de morrer)" );
+                        ImGui::Dummy( ImVec2( 1.0f, 8.0f ) );
+                    }
                     const size_t n = world_generator->get_all_worlds().size();
                     if( n == 0 ) {
                         ui_estilo::suave( "Nenhum mundo criado ainda. Comece um Novo jogo." );
@@ -1466,6 +1479,10 @@ bool main_menu::opening_screen()
     } );
     ui.mark_resize();
 
+    if( !queued_world_to_load.empty() && !salvamentos_ui::aplicar_pendente() ) {
+        queued_world_to_load.clear();
+        queued_save_id_to_load.clear();
+    }
     if( !queued_world_to_load.empty() ) {
         save_t const &save_to_load = queued_save_id_to_load.empty() ? world_generator->get_world(
                                          queued_world_to_load )->world_saves.front() : save_t::from_save_id( queued_save_id_to_load );
@@ -1485,6 +1502,21 @@ bool main_menu::opening_screen()
         ui_manager::redraw();
         std::string action;
         input_event sInput;
+        if( novo && novo->abrir_salvamentos ) {
+            novo->abrir_salvamentos = false;
+            novo.reset();
+            std::string mundo;
+            std::string id;
+            if( salvamentos_ui::escolher_no_menu( mundo, id ) && world_generator->get_world( mundo ) != nullptr ) {
+                start = main_menu::load_game( mundo, save_t::from_save_id( id ) );
+            }
+            if( start ) {
+                load_game = true;
+            } else {
+                novo = std::make_unique<menu_principal_novo>( *this );
+            }
+            continue;
+        }
         if( novo && novo->continuar ) {
             // "Continuar": carrega o último personagem jogado.
             novo->continuar = false;

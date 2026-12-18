@@ -1,6 +1,7 @@
 #include "crafting.h"
 #include "ui_escolha.h"
 #include "ui_dialogos.h"
+#include "ui_fabricacao.h"
 
 #include <algorithm>
 #include <climits>
@@ -401,6 +402,24 @@ bool Character::has_morale_to_craft() const
 void Character::craft( const std::optional<tripoint_bub_ms> &loc, const recipe_id &goto_recipe,
                        const std::string &filterstring )
 {
+    if( is_avatar() && ui_dialogos::ativo() && !fabricacao_ui::classico_pedido ) {
+        // Nova interface: a tela nova de fabricação, já na receita pedida (se houver).
+        recipe_id alvo = goto_recipe;
+        if( alvo.str().empty() && filterstring.rfind( "r:", 0 ) == 0 ) {
+            // "Fabricar isto" da ficha do item: a primeira receita conhecida que faz esse item.
+            const std::string nome = filterstring.substr( 2 );
+            for( const auto &par : recipe_dict ) {
+                const recipe &r = par.second;
+                if( !r.obsolete && r.result()->nname( 1U ) == nome &&
+                    get_group_available_recipes().contains( &r ) ) {
+                    alvo = r.ident();
+                    break;
+                }
+            }
+        }
+        fabricacao_ui::abrir_com( alvo, loc, false );
+        return;
+    }
     int batch_size = 0;
     const auto [crafter, rec] = select_crafter_and_crafting_recipe( batch_size, goto_recipe, this,
                                 filterstring );
@@ -428,6 +447,10 @@ void Character::recraft( const std::optional<tripoint_bub_ms> &loc )
 void Character::long_craft( const std::optional<tripoint_bub_ms> &loc,
                             const recipe_id &goto_recipe )
 {
+    if( is_avatar() && ui_dialogos::ativo() && !fabricacao_ui::classico_pedido ) {
+        fabricacao_ui::abrir_com( goto_recipe, loc, true );
+        return;
+    }
     int batch_size = 0;
     const auto [crafter, rec] = select_crafter_and_crafting_recipe( batch_size, goto_recipe, this );
     if( rec ) {
@@ -1779,7 +1802,20 @@ const requirement_data *Character::select_requirements(
         std::vector<std::string> component_lines =
             req->get_folded_components_list( TERMX - 4, c_light_gray, inv, filter, batch, "",
                                              requirement_display_flags::no_unavailable );
-        menu.addentry_desc( "", string_join( component_lines, "\n" ) );
+        // Doug Edition: a linha do menu mostra o resumo ("1 steel wire + 1 grampo"),
+        // em vez de ficar vazia (o detalhe continua na descrição embaixo).
+        std::string resumo;
+        for( const std::string &linha : component_lines ) {
+            std::string t = remove_color_tags( linha );
+            while( !t.empty() && ( t.front() == '>' || t.front() == ' ' ) ) {
+                t.erase( t.begin() );
+            }
+            if( t.empty() ) {
+                continue;
+            }
+            resumo += ( resumo.empty() ? "" : " + " ) + t;
+        }
+        menu.addentry_desc( resumo, string_join( component_lines, "\n" ) );
     }
 
     menu.allow_cancel = true;
@@ -2637,7 +2673,14 @@ bool Character::disassemble()
 {
     // Nova interface: a tela genérica de escolher item.
     if( is_avatar() && ui_dialogos::ativo() ) {
-        return disassemble( escolha_ui::para_desmontar(), false );
+        const bool comecou = disassemble( escolha_ui::para_desmontar(), false );
+        if( comecou ) {
+            // Terminou de desmontar: a tela volta, para desmontar a próxima coisa.
+            ui_dialogos::reabrir_depois( []() {
+                get_avatar().disassemble();
+            } );
+        }
+        return comecou;
     }
     return disassemble( game_menus::inv::disassemble( *this ), false );
 }

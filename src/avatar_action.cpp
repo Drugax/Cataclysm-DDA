@@ -1115,6 +1115,8 @@ void avatar_action::plthrow( avatar &you, item_location loc,
             you.remove_weapon();
         }
     }
+    // Nova interface: lembra o tipo do que foi jogado (para a lista e a barra de atalhos).
+    escolha_ui::lembrar_arremesso( thrown );
     you.throw_item( trajectory.back(), thrown, blind_throw_from_pos );
     g->reenter_fullscreen();
 }

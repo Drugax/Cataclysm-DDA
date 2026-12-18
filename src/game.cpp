@@ -1,5 +1,6 @@
 #include "game.h"
 #include "ui_dialogos.h"
+#include "ui_salvamentos.h"
 #include "ui_item.h"
 #include "ui_morte.h"
 
@@ -2838,9 +2839,9 @@ input_context get_default_mode_input_context()
     ctxt.register_action( "workout" );
     ctxt.register_action( "save" );
     ctxt.register_action( "quicksave" );
-#if !defined(RELEASE)
+    // Doug Edition: sempre disponível (abre a tela de jogos salvos); no original só
+    // existia nas versões de teste.
     ctxt.register_action( "quickload" );
-#endif
     ctxt.register_action( "SUICIDE" );
     ctxt.register_action( "player_data" );
     ctxt.register_action( "map" );
@@ -10100,6 +10101,12 @@ void game::insert_item()
     }
 
     game_menus::inv::insert_items( item_loc );
+    if( ui_dialogos::ativo() && !u.activity.is_null() ) {
+        // Terminou de guardar: a tela volta, para guardar mais coisas.
+        ui_dialogos::reabrir_depois( []() {
+            g->insert_item();
+        } );
+    }
 }
 
 void game::unload_container()
@@ -13912,6 +13919,9 @@ void game::init_autosave()
     last_save_timestamp = std::time( nullptr );
 }
 
+// Doug Edition: quicksave() chamado pelo salvamento automático (vai para o espaço "automático").
+static bool salvando_automatico = false;
+
 void game::quicksave()
 {
     //Don't autosave if the player hasn't done anything since the last autosave/quicksave,
@@ -13928,7 +13938,11 @@ void game::quicksave()
     time_t now = std::time( nullptr ); //timestamp for start of saving procedure
 
     //perform save
-    save();
+    if( save() && ui_dialogos::ativo() ) {
+        // Doug Edition: guarda também num espaço (automático ou um dos 4 rápidos).
+        salvamentos_ui::salvar_espaco( salvando_automatico ? salvamentos_ui::tipo::automatico :
+                                       salvamentos_ui::tipo::rapido );
+    }
     //Now reset counters for autosaving, so we don't immediately autosave after a quicksave or autosave.
     moves_since_last_save = 0;
     last_save_timestamp = now;
@@ -13967,7 +13981,9 @@ void game::autosave()
     if( std::time( nullptr ) < last_save_timestamp + 60 * get_option<int>( "AUTOSAVE_MINUTES" ) ) {
         return;
     }
+    salvando_automatico = true;
     quicksave();    //Driving checks are handled by quicksave()
+    salvando_automatico = false;
 }
 
 void game::start_calendar()

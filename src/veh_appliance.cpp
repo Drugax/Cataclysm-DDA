@@ -34,6 +34,7 @@
 #include "string_input_popup.h"
 #include "translations.h"
 #include "ui_manager.h"
+#include "ui_dialogos.h"
 #include "uilist.h"
 #include "units.h"
 #include "veh_appliance.h"
@@ -178,6 +179,8 @@ static bool has_battery_in_grid( map &here, vehicle *veh )
     return !veh->search_connected_batteries( here ).empty();
 }
 
+static std::string info_em_texto( map &here, vehicle *veh, bool tem_bateria_na_rede );
+
 void veh_app_interact::init_ui_windows( map &here )
 {
     imenu.reset();
@@ -233,7 +236,77 @@ void veh_app_interact::init_ui_windows( map &here )
 
     imenu.allow_cancel = true;
     imenu.border_color = c_white;
+#if defined(TILES)
+    if( ui_dialogos::ativo() ) {
+        // Tudo numa janela só, no meio do mapa: nome, informações e ações.
+        imenu.title = veh->name;
+        imenu.text = info_em_texto( here, veh, has_battery_in_grid( here, veh ) );
+        imenu.desired_bounds = { -1.0f, -1.0f, std::max( 560.0f, size.x ), -1.0f };
+    }
+#endif
     imenu.setup();
+}
+
+// Nova interface: as mesmas informações de draw_info, como texto com cores, para
+// aparecer dentro da janela do menu (em vez da caixa ASCII em cima dele).
+static std::string info_em_texto( map &here, vehicle *veh, bool tem_bateria_na_rede )
+{
+    std::string t;
+    const auto potencia = []( units::power rate ) {
+        std::string rstr;
+        if( rate > 10_kW || rate < -10_kW ) {
+            rstr = string_format( "%+.1f kW", units::to_watt( rate ) / 1000.f );
+        } else {
+            rstr = string_format( "%+.1f W", units::to_milliwatt( rate ) / 1000.f );
+        }
+        const char *cor = rate < 0_W ? "light_red" : rate > 0_W ? "light_green" : "yellow";
+        return string_format( "<color_%s>%s</color>", cor, rstr );
+    };
+    const auto linha = [&t]( const std::string & rotulo, const std::string & valor ) {
+        t += "<color_light_gray>" + rotulo + "</color>  " + valor + "\n";
+    };
+    for( const itype_id &f : veh->get_printable_fuel_types( here ) ) {
+        const int64_t tem = veh->fuel_left( here, f );
+        const int cap = veh->fuel_capacity( here, f );
+        const char *cor = tem == 0 ? "light_red" : tem >= cap ? "light_green" : "yellow";
+        linha( item::nname( f ), string_format( "<color_%s>%d / %d</color>", cor, static_cast<int>( tem ), cap ) );
+    }
+    if( !veh->batteries.empty() ) {
+        const std::pair<int, int> b = veh->battery_power_level();
+        const char *cor = b.second <= 0 ? "yellow" : b.first == 0 ? "light_red" :
+                          b.first == b.second ? "light_green" : "yellow";
+        linha( "Bateria própria", string_format( "<color_%s>%d / %d</color>", cor, b.first, b.second ) );
+    }
+    if( !tem_bateria_na_rede ) {
+        t += "<color_light_red>Não está ligado a nenhuma bateria: a energia gerada se perde.</color>\n";
+    }
+    units::power fluxo = 0_W;
+    for( const std::pair<vehicle *const, float> &par : veh->search_connected_vehicles( here ) ) {
+        fluxo += par.first->net_battery_charge_rate( here, /* include_reactors = */ true );
+    }
+    linha( "Energia entrando/saindo das baterias da rede", potencia( fluxo ) );
+    if( !veh->reactors.empty() ) {
+        linha( "Reator", potencia( veh->active_reactor_epower( here ) ) );
+    }
+    if( !veh->wind_turbines.empty() ) {
+        linha( "Vento", potencia( veh->total_wind_epower( here ) ) );
+    }
+    if( !veh->solar_panels.empty() ) {
+        linha( "Sol (painéis)", potencia( veh->total_solar_epower( here ) ) );
+    }
+    if( !veh->water_wheels.empty() ) {
+        linha( "Roda d'água", potencia( veh->total_water_wheel_epower( here ) ) );
+    }
+    if( !veh->alternators.empty() ) {
+        linha( "Alternador", potencia( veh->total_alternator_epower( here ) ) );
+    }
+    if( !veh->accessories.empty() || veh->has_part( "RECHARGE" ) ) {
+        linha( "Consumo dos aparelhos", potencia( veh->total_accessory_epower() + veh->recharge_epower_this_turn ) );
+    }
+    if( !t.empty() && t.back() == '\n' ) {
+        t.pop_back();
+    }
+    return t;
 }
 
 void veh_app_interact::draw_info( map &here )
@@ -614,14 +687,14 @@ void veh_app_interact::populate_app_actions( map &here )
     imenu.addentry( -1, true, ctxt.keys_bound_to( "PLUG" ).front(),
                     string_format( "%s%s", ctxt.get_action_name( "PLUG" ),
                                    //~ An addendum to Plug In's description, as in: Plug in appliance / merge power grid".
-                                   veh->is_powergrid() ? _( " / merge power grid" ) : "" ) );
+                                   veh->is_powergrid() ? std::string( " / juntar redes elétricas" ) : std::string() ) );
 #if defined(TILES)
     // Hide
     if( use_tiles && vp->info().has_flag( flag_WIRING ) ) {
         app_actions.emplace_back( [this]() {
             hide();
         } );
-        imenu.addentry( -1, true, 0, "Hide/Unhide wiring" );
+        imenu.addentry( -1, true, 0, "Esconder/mostrar a fiação" );
     }
 #endif
 
@@ -659,6 +732,11 @@ shared_ptr_fast<ui_adaptor> veh_app_interact::create_or_get_ui_adaptor( map &her
         } );
         current_ui->mark_resize();
         current_ui->on_redraw( [&here, this]( const ui_adaptor & ) {
+#if defined(TILES)
+            if( ui_dialogos::ativo() ) {
+                return;   // a caixa ASCII não aparece; o texto vai dentro do menu
+            }
+#endif
             draw_border( w_border, c_white, veh->name, c_white );
             wnoutrefresh( w_border );
             draw_info( here );
