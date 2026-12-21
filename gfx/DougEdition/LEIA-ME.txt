@@ -1,10 +1,14 @@
 Desenhos da Doug Edition
 ========================
-Desenhos extras para itens que o tileset UltimateCataclysm (UltiCa) ainda não tem.
+Desenhos extras para itens e monstros que o tileset UltimateCataclysm (UltiCa) ainda não tem.
 O jogo usa estes desenhos só para o que falta no UltiCa; nada do UltiCa é trocado.
 
 Para desligar: crie o arquivo config/nova_desenhos.txt com o conteúdo 0 e reinicie o jogo.
 
-Feitos para a Doug Edition, no estilo do UltiCa. Licença: CC BY-SA 3.0, como o jogo.
-Dois desenhos são cópias de desenhos do próprio UltiCa (para itens que são a mesma coisa
-com outro nome); o crédito deles é dos autores do UltiCa.
+Licença: CC BY-SA 3.0, como o jogo e o UltiCa.
+- Os desenhos de itens foram feitos para a Doug Edition, no estilo do UltiCa
+  (dois deles são cópias de desenhos do próprio UltiCa, para itens que são a mesma coisa
+  com outro nome).
+- Os desenhos de monstros foram feitos a partir de desenhos do UltiCa (recoloridos,
+  com partes tiradas ou acrescentadas) ou são cópias deles para monstros equivalentes.
+  O crédito dos desenhos originais é dos autores do UltiCa.

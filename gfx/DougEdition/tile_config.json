@@ -524,12 +524,504 @@
      "fg": 82
     },
     {
-     "id": "super_glue",
+     "id": [
+      "338lapua_api",
+      "338lapua_fmjbt",
+      "338lapua_hpbt",
+      "450_ftx",
+      "450_penetrator"
+     ],
      "fg": 83
     },
     {
-     "id": "money",
+     "id": [
+      "273x110canister",
+      "273x110flock",
+      "273x44flare",
+      "273x44thermobaric",
+      "273x44trainer"
+     ],
      "fg": 84
+    },
+    {
+     "id": [
+      "folding_stock",
+      "folding_stock_folded",
+      "m26_mass_stock",
+      "scout_stock",
+      "stock_none",
+      "tail_hook_stock",
+      "under_folding_stock",
+      "under_folding_stock_folded",
+      "wire_stock",
+      "wire_stock_folded",
+      "butt_hook",
+      "cheek_pad",
+      "stock_mount"
+     ],
+     "fg": 85
+    },
+    {
+     "id": [
+      "choke",
+      "compensator",
+      "muzzle_brake",
+      "muzzle_weight",
+      "barrel_ported",
+      "barrel_small"
+     ],
+     "fg": 86
+    },
+    {
+     "id": [
+      "dias",
+      "glocksear",
+      "llink",
+      "m240semi",
+      "m249semi",
+      "match_trigger",
+      "tec9_auto_parts",
+      "bars",
+      "sub2000_folding_mechanism",
+      "sub2000_folding_mechanism_folded",
+      "upstest"
+     ],
+     "fg": 87
+    },
+    {
+     "id": [
+      "rail_mount",
+      "underbarrel_mount",
+      "sights_mount_launcher",
+      "sights_mount_pistol",
+      "improve_sights",
+      "offset_sights",
+      "belt_clip"
+     ],
+     "fg": 88
+    },
+    {
+     "id": [
+      "bipod",
+      "bipod_handguard",
+      "bipod_handguard_deployed",
+      "scout_bipod",
+      "scout_bipod_deployed",
+      "arisaka_monopod",
+      "arisaka_monopod_deployed",
+      "ree_33_tripod",
+      "modern_handguard"
+     ],
+     "fg": 89
+    },
+    {
+     "id": [
+      "beam_scatterer",
+      "effective_emitter",
+      "high_density_capacitor",
+      "electrolaser_conversion",
+      "condenser_pristine"
+     ],
+     "fg": 90
+    },
+    {
+     "id": [
+      "arredondo_chute",
+      "arredondo_chute_benelli_sa",
+      "arredondo_chute_mossberg_930",
+      "arredondo_chute_remington_870",
+      "arredondo_chute_remington_870_breacher"
+     ],
+     "fg": 91
+    },
+    {
+     "id": [
+      "bow_silencer",
+      "bow_stabilizer",
+      "bow_stabilizer_set",
+      "primitive_bow_silencer"
+     ],
+     "fg": 92
+    },
+    {
+     "id": "baklava",
+     "fg": 93
+    },
+    {
+     "id": [
+      "bologna",
+      "lunchmeat"
+     ],
+     "fg": 94
+    },
+    {
+     "id": "candy3",
+     "fg": 95
+    },
+    {
+     "id": "fchicken",
+     "fg": 96
+    },
+    {
+     "id": "frenchtoast",
+     "fg": 97
+    },
+    {
+     "id": [
+      "hallula",
+      "cloutie_dumpling"
+     ],
+     "fg": 98
+    },
+    {
+     "id": "hardtack_cracker",
+     "fg": 99
+    },
+    {
+     "id": [
+      "iskender",
+      "kiymali_pide",
+      "lahmacun"
+     ],
+     "fg": 100
+    },
+    {
+     "id": "lutefisk",
+     "fg": 101
+    },
+    {
+     "id": "marshmallow_fluff",
+     "fg": 102
+    },
+    {
+     "id": [
+      "mascarpone",
+      "yogurt_starter_culture"
+     ],
+     "fg": 103
+    },
+    {
+     "id": "salca",
+     "fg": 104
+    },
+    {
+     "id": "pekmez",
+     "fg": 105
+    },
+    {
+     "id": [
+      "sauerkraut",
+      "succotash"
+     ],
+     "fg": 106
+    },
+    {
+     "id": "paella_valenciana",
+     "fg": 107
+    },
+    {
+     "id": "tiramisu",
+     "fg": 108
+    },
+    {
+     "id": "sarma",
+     "fg": 109
+    },
+    {
+     "id": [
+      "nopalitos",
+      "cholla_bud",
+      "japanese_knotweed_stem"
+     ],
+     "fg": 110
+    },
+    {
+     "id": [
+      "escargot",
+      "gastropod_purged"
+     ],
+     "fg": 111
+    },
+    {
+     "id": [
+      "jerusalem_artichoke",
+      "hominy"
+     ],
+     "fg": 112
+    },
+    {
+     "id": [
+      "malted_grain",
+      "malting_grain",
+      "chaff"
+     ],
+     "fg": 113
+    },
+    {
+     "id": [
+      "camp_meal_large",
+      "camp_meal_medium",
+      "camp_meal_small"
+     ],
+     "fg": 114
+    },
+    {
+     "id": [
+      "foodplace_food",
+      "foodplace_snack_bar"
+     ],
+     "fg": 115
+    },
+    {
+     "id": "hijab",
+     "fg": 116
+    },
+    {
+     "id": "niqab",
+     "fg": 117
+    },
+    {
+     "id": "nun_wimple",
+     "fg": 118
+    },
+    {
+     "id": "abaya",
+     "fg": 119
+    },
+    {
+     "id": [
+      "leotard",
+      "unitard",
+      "zentai"
+     ],
+     "fg": 120
+    },
+    {
+     "id": "obi_gi",
+     "fg": 121
+    },
+    {
+     "id": "tallit_gadol",
+     "fg": 122
+    },
+    {
+     "id": [
+      "nape_protector",
+      "kevlar_nape_protector",
+      "mesh_nape_protector"
+     ],
+     "fg": 123
+    },
+    {
+     "id": "bat_anklet",
+     "fg": 124
+    },
+    {
+     "id": "flower_anklet",
+     "fg": 125
+    },
+    {
+     "id": "woven_anklet",
+     "fg": 126
+    },
+    {
+     "id": "faux_fur_cat_tail",
+     "fg": 127
+    },
+    {
+     "id": "fur_cat_tail",
+     "fg": 128
+    },
+    {
+     "id": "devil_tail",
+     "fg": 129
+    },
+    {
+     "id": [
+      "gauntlet_fencing",
+      "gauntlet_fencing_l"
+     ],
+     "fg": 130
+    },
+    {
+     "id": [
+      "c4",
+      "c4armed"
+     ],
+     "fg": 131
+    },
+    {
+     "id": "hammock",
+     "fg": 132
+    },
+    {
+     "id": "pizza_cutter",
+     "fg": 133
+    },
+    {
+     "id": [
+      "hygrometer",
+      "pyrometer",
+      "hygroscope",
+      "weather_reader",
+      "nre_recorder"
+     ],
+     "fg": 134
+    },
+    {
+     "id": "pillbox",
+     "fg": 135
+    },
+    {
+     "id": "plectrum",
+     "fg": 136
+    },
+    {
+     "id": "old_key",
+     "fg": 137
+    },
+    {
+     "id": "sextant",
+     "fg": 138
+    },
+    {
+     "id": "sharpener",
+     "fg": 139
+    },
+    {
+     "id": "menorah",
+     "fg": 140
+    },
+    {
+     "id": "super_glue",
+     "fg": 141
+    },
+    {
+     "id": "money",
+     "fg": 142
+    }
+   ]
+  },
+  {
+   "file": "doug_grande.png",
+   "sprite_width": 64,
+   "sprite_height": 64,
+   "sprite_offset_x": -16,
+   "sprite_offset_y": -32,
+   "tiles": [
+    {
+     "id": "mon_cave_lion",
+     "fg": 144
+    },
+    {
+     "id": "mon_sabcat",
+     "fg": 145
+    },
+    {
+     "id": "mon_american_zebra",
+     "fg": 146
+    },
+    {
+     "id": [
+      "mon_bison",
+      "mon_bison_calf"
+     ],
+     "fg": 147
+    },
+    {
+     "id": "mon_catoblepas",
+     "fg": 148
+    },
+    {
+     "id": "mon_mammoth",
+     "fg": 149
+    },
+    {
+     "id": "mon_mastodon",
+     "fg": 150
+    },
+    {
+     "id": "mon_crocodile",
+     "fg": 151
+    },
+    {
+     "id": "mon_electric_demon",
+     "fg": 152
+    },
+    {
+     "id": "mon_nightmare_sheep",
+     "fg": 153
+    }
+   ]
+  },
+  {
+   "file": "doug_normal.png",
+   "sprite_width": 32,
+   "sprite_height": 32,
+   "sprite_offset_x": 0,
+   "sprite_offset_y": 0,
+   "tiles": [
+    {
+     "id": "mon_titanis_walleri",
+     "fg": 154
+    },
+    {
+     "id": "mon_dilophosaurus",
+     "fg": 155
+    },
+    {
+     "id": "mon_rattlesnake_mega",
+     "fg": 156
+    },
+    {
+     "id": "mon_ferret",
+     "fg": 157
+    },
+    {
+     "id": "mon_skunk",
+     "fg": 158
+    },
+    {
+     "id": "mon_octupus_stalker",
+     "fg": 159
+    },
+    {
+     "id": "mon_wisp",
+     "fg": 160
+    }
+   ]
+  },
+  {
+   "file": "doug_alto.png",
+   "sprite_width": 32,
+   "sprite_height": 64,
+   "sprite_offset_x": 0,
+   "sprite_offset_y": -32,
+   "tiles": [
+    {
+     "id": "mon_stirge",
+     "fg": 164
+    }
+   ]
+  },
+  {
+   "file": "doug_corpo.png",
+   "sprite_width": 32,
+   "sprite_height": 48,
+   "sprite_offset_x": 0,
+   "sprite_offset_y": -16,
+   "tiles": [
+    {
+     "id": "mon_goblin_warrior",
+     "fg": 174
+    },
+    {
+     "id": "mon_orc_warrior",
+     "fg": 175
+    },
+    {
+     "id": "mon_goblin_bugbear",
+     "fg": 176
     }
    ]
   }
