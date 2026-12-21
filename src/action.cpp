@@ -1,5 +1,6 @@
 #include "action.h"
 #include "ui_salvamentos.h"
+#include "ui_traducao.h"
 #include "ui_dialogos.h"
 
 #include <algorithm>
@@ -1073,6 +1074,7 @@ action_id handle_main_menu()
     // "Salvar e sair" e "Sair sem salvar" ficam separados.
     constexpr int salvar_e_sair = NUM_ACTIONS + 1;
     constexpr int sair_sem_salvar = NUM_ACTIONS + 2;
+    constexpr int traduzir = NUM_ACTIONS + 3;
     if( ui_dialogos::ativo() ) {
         REGISTER_ACTION( ACTION_SAVE );
         entries.back().txt = "Salvar jogo…";
@@ -1080,6 +1082,7 @@ action_id handle_main_menu()
         entries.back().txt = "Carregar jogo…";
         entries.emplace_back( salvar_e_sair, true, 'x', std::string( "Salvar e sair" ) );
         entries.emplace_back( sair_sem_salvar, true, 'q', std::string( "Sair sem salvar" ) );
+        entries.emplace_back( traduzir, true, MENU_AUTOASSIGN, std::string( "Traduzir o jogo…" ) );
     } else {
         REGISTER_ACTION( ACTION_SAVE );
     }
@@ -1097,6 +1100,10 @@ action_id handle_main_menu()
             get_avatar().set_moves( 0 );
             g->uquit = QUIT_SAVED;
         }
+        return ACTION_NULL;
+    }
+    if( selection == traduzir ) {
+        traducao_ui::abrir();
         return ACTION_NULL;
     }
     if( selection == sair_sem_salvar ) {

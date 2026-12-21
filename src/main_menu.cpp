@@ -1,5 +1,7 @@
 #include "main_menu.h"
 #include "ui_salvamentos.h"
+#include "traducao_doug.h"
+#include "ui_traducao.h"
 
 #include <algorithm>
 #include <array>
@@ -535,6 +537,8 @@ void main_menu::init_strings()
     vSettingsSubItems.emplace_back( pgettext( "Main Menu|Settings", "Colo<r|R>s" ) );
     vSettingsSubItems.emplace_back( pgettext( "Main Menu|Settings", "ImGui <S|s>tyles" ) );
     vSettingsSubItems.emplace_back( pgettext( "Main Menu|Settings", "<I|i>mGui Demo Screen" ) );
+    // Doug Edition (índice 7).
+    vSettingsSubItems.emplace_back( "<T|t>raduzir o jogo" );
 
     vSettingsHotkeys.clear();
     for( const std::string &item : vSettingsSubItems ) {
@@ -1357,10 +1361,11 @@ class menu_principal_novo : public cataimgui::window
                         "Quais monstros avisam quando aparecem.",
                         "Cores do texto do jogo.",
                         "Tema das janelas.",
-                        "Demonstração da biblioteca de janelas (para testes)."
+                        "Demonstração da biblioteca de janelas (para testes).",
+                        "Traduza o jogo para qualquer idioma (itens e monstros: dentro do jogo, Esc → Traduzir)."
                     };
                     for( size_t i = 0; i < mm.vSettingsSubItems.size(); ++i ) {
-                        cartao( static_cast<int>( i ), sem_marcas( mm.vSettingsSubItems[i] ), i < 7 ? descricoes[i] : "" );
+                        cartao( static_cast<int>( i ), sem_marcas( mm.vSettingsSubItems[i] ), i < 8 ? descricoes[i] : "" );
                     }
                     break;
                 }
@@ -1402,6 +1407,8 @@ class menu_principal_novo : public cataimgui::window
 
 bool main_menu::opening_screen()
 {
+    // Doug Edition: a tradução feita pelo jogador (se houver) vale desde o menu.
+    traducao_doug::iniciar();
     // set holiday based on local system time
     current_holiday = get_holiday_from_time();
 
@@ -1859,6 +1866,9 @@ bool main_menu::opening_screen()
                     } else if( sel2 == 6 ) { /// ImGui demo
                         imgui_demo_ui demo;
                         demo.run();
+                    } else if( sel2 == 7 ) { /// Doug Edition: traduzir o jogo
+                        traducao_ui::abrir();
+                        init_strings();
                     }
                     break;
                 case main_menu_opts::WORLD:

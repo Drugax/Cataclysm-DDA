@@ -6,6 +6,8 @@
 #include <vector>
 
 #include "avatar.h"
+#include "calendar.h"
+#include "messages.h"
 #include "cata_imgui.h"
 #include "cata_utility.h"
 #include "character.h"
@@ -406,6 +408,12 @@ std::vector<size_t> executar( const escolha_ui::config &c, std::vector<entrada> 
         if( !pronto ) {
             ImGui::PopStyleVar();
         }
+        if( varios ) {
+            ImGui::SameLine( 0.0f, 8.0f );
+            if( ui_estilo::botao_secundario( "Marcar todos  (a)", ImVec2( 0.0f, 0.0f ) ) ) {
+                pedido = "todos";
+            }
+        }
         ImGui::SameLine( 0.0f, 8.0f );
         if( ui_estilo::botao_secundario( "Cancelar  (Esc)", ImVec2( 0.0f, 0.0f ) ) ) {
             pedido = "cancelar";
@@ -416,7 +424,7 @@ std::vector<size_t> executar( const escolha_ui::config &c, std::vector<entrada> 
             ImGui::PopStyleColor();
         } else {
             ui_estilo::suave( varios ?
-                              "8/2 ou setas: andar  ·  Espaço ou 5: marcar  ·  4/6: quantidade  ·  f ou /: buscar  ·  Enter: confirmar  ·  Esc: cancelar" :
+                              "8/2 ou setas: andar  ·  Espaço ou 5: marcar  ·  a: marcar todos  ·  4/6: quantidade  ·  f ou /: buscar  ·  Enter: confirmar  ·  Esc: cancelar" :
                               "8/2 ou setas: andar  ·  Enter ou 5: escolher  ·  f ou /: buscar  ·  Esc: cancelar" );
         }
     };
@@ -438,6 +446,22 @@ std::vector<size_t> executar( const escolha_ui::config &c, std::vector<entrada> 
             return;
         }
         itens[sel].marcado = !itens[sel].marcado;
+        aviso.clear();
+    };
+    // Marca (ou desmarca, se já estavam todos marcados) tudo o que está visível e pode ser escolhido.
+    const auto marcar_todos = [&]() {
+        bool todos = true;
+        for( const size_t i : visiveis ) {
+            if( pode( i ) && !itens[i].marcado ) {
+                todos = false;
+            }
+        }
+        for( const size_t i : visiveis ) {
+            if( pode( i ) ) {
+                itens[i].marcado = !todos;
+                itens[i].quantidade = itens[i].maximo;
+            }
+        }
         aviso.clear();
     };
     const auto confirmar = [&]() -> bool {
@@ -478,6 +502,10 @@ std::vector<size_t> executar( const escolha_ui::config &c, std::vector<entrada> 
             marcar();
             continue;
         }
+        if( a == "todos" ) {
+            marcar_todos();
+            continue;
+        }
         if( a == "confirmar" ) {
             if( confirmar() ) {
                 break;
@@ -500,6 +528,8 @@ std::vector<size_t> executar( const escolha_ui::config &c, std::vector<entrada> 
             mover( 10 );
         } else if( varios && ( ch == ' ' || np == '5' ) ) {
             marcar();
+        } else if( varios && ( ch == 'a' || ch == 'A' ) ) {
+            marcar_todos();
         } else if( varios && ( ch == KEY_LEFT || np == '4' || ch == '-' ) && sel < itens.size() ) {
             entrada &g = itens[sel];
             g.quantidade = std::max( 1, g.quantidade - 1 );
@@ -779,26 +809,97 @@ item_location escolha_ui::recipiente_para_guardar()
     return escolher( c );
 }
 
+namespace
+{
+// Os recipientes marcados de uma vez no "Encher" (ver recipiente_para_liquido).
+struct fila_de_encher {
+    itype_id liquido;
+    time_point turno = calendar::turn_zero;
+    item_location atual;
+    std::vector<item_location> resto;
+    int total = 0;
+    int feitos = 0;
+};
+fila_de_encher &fila_encher()
+{
+    static fila_de_encher f;
+    return f;
+}
+
+// Quanto do líquido cabe (em porções), com as mesmas regras da tela antiga.
+// Igual ao Character::pour_into: um recipiente mole dentro de uma bolsa cheia não
+// consegue crescer, então conta também o espaço da bolsa de fora. (Sem isso, um galão
+// dentro de uma bolsa lotada aparecia na lista, recebia 0 e o jogo travava pedindo de novo.)
+int cabe_liquido( const item_location &loc, const item &liquido )
+{
+    if( !loc ) {
+        return 0;
+    }
+    Character *carrier = loc.carrier();
+    std::string erro;
+    int n = carrier != nullptr ? loc->get_remaining_capacity_for_liquid( liquido, *carrier, &erro ) :
+            loc->get_remaining_capacity_for_liquid( liquido, loc.where() == item_location::type::map, &erro );
+    if( !erro.empty() ) {
+        return 0;
+    }
+    if( n > 0 && !loc->all_pockets_rigid() ) {
+        n = std::min( n, loc.max_charges_by_parent_recursive( liquido ).value() );
+    }
+    return std::max( n, 0 );
+}
+
+// Tira da fila o próximo recipiente em que ainda cabe o líquido.
+item_location tirar_da_fila( const item &liquido, const item *evitar )
+{
+    fila_de_encher &f = fila_encher();
+    while( !f.resto.empty() ) {
+        item_location loc = f.resto.front();
+        f.resto.erase( f.resto.begin() );
+        f.feitos++;
+        if( !loc || loc.get_item() == evitar || cabe_liquido( loc, liquido ) <= 0 ) {
+            continue;
+        }
+        f.atual = loc;
+        f.turno = calendar::turn;
+        add_msg( m_info, "Agora enchendo: %s (%d de %d).", remove_color_tags( loc->tname( 1, false ) ),
+                 f.feitos + 1, f.total );
+        return loc;
+    }
+    f = fila_de_encher();
+    return item_location();
+}
+} // namespace
+
+item_location escolha_ui::proximo_para_encher( const item *cheio, const item &liquido )
+{
+    fila_de_encher &f = fila_encher();
+    if( f.resto.empty() || cheio == nullptr || f.atual.get_item() != cheio ||
+        f.liquido != liquido.typeId() ) {
+        return item_location();
+    }
+    return tirar_da_fila( liquido, nullptr );
+}
+
 item_location escolha_ui::recipiente_para_liquido( const item &liquido, const item *evitar )
 {
+    {
+        // Ainda sobra líquido no mesmo instante (ex.: despejando de um galão): o jogo
+        // pergunta de novo, e a resposta já está na fila dos que você marcou.
+        fila_de_encher &f = fila_encher();
+        if( !f.resto.empty() && f.liquido == liquido.typeId() && f.turno == calendar::turn ) {
+            item_location proximo = tirar_da_fila( liquido, evitar );
+            if( proximo ) {
+                return proximo;
+            }
+        }
+        f = fila_de_encher();
+    }
     // Quanto do líquido cabe (em porções), com as mesmas regras da tela antiga.
     // Igual ao Character::pour_into: um recipiente mole dentro de uma bolsa cheia não
     // consegue crescer, então conta também o espaço da bolsa de fora. (Sem isso, um galão
     // dentro de uma bolsa lotada aparecia na lista, recebia 0 e o jogo travava pedindo de novo.)
     const auto cabe = [&liquido]( const item_location & loc ) -> int {
-        Character *carrier = loc.carrier();
-        std::string erro;
-        int n = carrier != nullptr ? loc->get_remaining_capacity_for_liquid( liquido, *carrier, &erro ) :
-                loc->get_remaining_capacity_for_liquid( liquido, loc.where() == item_location::type::map, &erro );
-        if( !erro.empty() )
-        {
-            return 0;
-        }
-        if( n > 0 && !loc->all_pockets_rigid() )
-        {
-            n = std::min( n, loc.max_charges_by_parent_recursive( liquido ).value() );
-        }
-        return std::max( n, 0 );
+        return cabe_liquido( loc, liquido );
     };
     const units::volume por_porcao = liquido.charges > 0 ? liquido.volume() / liquido.charges : liquido.volume();
     const auto litros = [por_porcao]( int porcoes ) {
@@ -806,7 +907,9 @@ item_location escolha_ui::recipiente_para_liquido( const item &liquido, const it
     };
     config c;
     c.titulo = "Encher com " + remove_color_tags( liquido.tname( 1, false ) );
-    c.dica = string_format( "Há %s. Escolha onde pôr: na mão, nas bolsas ou no chão em volta.",
+    c.dica = liquido.charges >= item::INFINITE_CHARGES / 2 ?
+             std::string( "Fonte sem fim. Enter enche um; Espaço ou 5 marca vários, \"a\" marca todos." ) :
+             string_format( "Há %s. Enter enche um; Espaço ou 5 marca vários, \"a\" marca todos.",
                             litros( std::max( 1, liquido.charges ) ) );
     c.tema = &ui_estilo::azul;
     c.verbo = "Encher";
@@ -829,7 +932,29 @@ item_location escolha_ui::recipiente_para_liquido( const item &liquido, const it
         }
         return r;
     };
-    return escolher( c );
+    const drop_locations marcados = escolher_varios( c );
+    if( marcados.empty() ) {
+        return item_location();
+    }
+    fila_de_encher &f = fila_encher();
+    f = fila_de_encher();
+    for( const drop_location &d : marcados ) {
+        if( d.first ) {
+            f.resto.push_back( d.first );
+        }
+    }
+    if( f.resto.empty() ) {
+        return item_location();
+    }
+    f.liquido = liquido.typeId();
+    f.turno = calendar::turn;
+    f.atual = f.resto.front();
+    f.resto.erase( f.resto.begin() );
+    f.total = static_cast<int>( f.resto.size() ) + 1;
+    if( f.total > 1 ) {
+        add_msg( m_info, "Enchendo %d recipientes, um depois do outro.", f.total );
+    }
+    return f.atual;
 }
 
 drop_locations escolha_ui::o_que_guardar( const item_location &recipiente )

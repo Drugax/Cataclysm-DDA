@@ -1,18 +1,22 @@
 ﻿# Monta uma cópia do jogo para distribuir, só com o necessário.
 #
-# Fica de fora: saves, mundos, personagens, configurações, memoriais, cemitério,
-# modelos de personagem, logs e o pacote de som Otopack (que não é nosso).
+# Fica de fora: saves, mundos, personagens, jogos salvos em espaços (salvamentos),
+# configurações, memoriais, cemitério, modelos de personagem, logs, a pasta de trabalho
+# das traduções e o pacote de som Otopack (que não é nosso).
 #
 # Uso (no PowerShell, dentro de C:\dev\cdda):
 #     powershell -ExecutionPolicy Bypass -File .\empacotar.ps1
 # Opcional:
 #     -Versao "0.1"             vai no nome do zip
 #     -Destino "C:\dev\dist"    onde a pasta e o zip são criados
+#     -Traducoes                leva junto as suas traduções (traducoes\*.csv) para
+#                               data\traducoes, para quem baixar poder usá-las
 
 param(
     [string]$Origem = "C:\dev\cdda",
     [string]$Destino = "C:\dev\distribuicao",
-    [string]$Versao = (Get-Date -Format "yyyy-MM-dd")
+    [string]$Versao = (Get-Date -Format "yyyy-MM-dd"),
+    [switch]$Traducoes
 )
 
 $ErrorActionPreference = "Stop"
@@ -57,6 +61,22 @@ if (Test-Path (Join-Path $Origem "lang\mo")) {
 } else {
     Write-Host "Aviso: não achei lang\mo; o jogo sairá só em inglês." -ForegroundColor Yellow
 }
+# Traduções feitas na tela "Traduzir o jogo" (só com -Traducoes). Vão para data\traducoes;
+# ficam de fora a lista de textos vistos (_vistos.txt) e os arquivos de exportação (" - ").
+if ($Traducoes) {
+    $trad = Join-Path $Origem "traducoes"
+    if (Test-Path $trad) {
+        $destTrad = Join-Path $pasta "data\traducoes"
+        New-Item -ItemType Directory -Path $destTrad -Force | Out-Null
+        Get-ChildItem $trad -Filter "*.csv" | Where-Object { $_.Name -notlike "_*" -and $_.Name -notlike "* - *" } |
+            ForEach-Object {
+                Copy-Item $_.FullName $destTrad
+                Write-Host "Tradução incluída: $($_.BaseName)"
+            }
+    } else {
+        Write-Host "Aviso: pedi -Traducoes, mas não achei a pasta traducoes." -ForegroundColor Yellow
+    }
+}
 # Licenças e créditos (obrigatórias pela licença CC BY-SA).
 Get-ChildItem $Origem -Filter "LICENSE*.txt" | Copy-Item -Destination $pasta
 foreach ($f in @("README.md", "VERSION.txt")) {
@@ -70,7 +90,8 @@ if (Test-Path $leiame) { Copy-Item $leiame $pasta } else {
 # 4. Conferência: nada pessoal nem gerado pelo jogo pode ir junto.
 #    (Se o jogo for aberto nesta pasta, ele cria cache, config, mods etc.; o cache
 #    levado no zip causa os avisos "Stale game data detected" em quem baixar.)
-$proibidos = @("save", "config", "memorial", "graveyard", "templates", "cache", "mods", "debug.log", "error.log")
+$proibidos = @("save", "config", "memorial", "graveyard", "templates", "cache", "mods", "debug.log", "error.log",
+                "salvamentos", "traducoes")
 foreach ($p in $proibidos) {
     if (Test-Path (Join-Path $pasta $p)) {
         Write-Host "ERRO: $p foi copiado; apagando." -ForegroundColor Red

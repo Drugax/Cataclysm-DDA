@@ -5,6 +5,7 @@
 #include "get_version.h"
 #include "path_info.h"
 #include "text_snippets.h"
+#include "traducao_doug.h"
 #include "translations.h"
 #include "translation_gendered.h"
 
@@ -15,6 +16,14 @@ static int current_language_version = INVALID_LANGUAGE_VERSION + 1;
 int detail::get_current_language_version()
 {
     return current_language_version;
+}
+
+// Doug Edition: a tradução do jogador mudou; tudo precisa ser traduzido de novo.
+void traducao_doug::invalidar_cache()
+{
+    do {
+        current_language_version++;
+    } while( current_language_version == INVALID_LANGUAGE_VERSION );
 }
 
 #if defined(LOCALIZE)

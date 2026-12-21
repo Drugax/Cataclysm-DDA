@@ -60,7 +60,12 @@ item_location recipiente_para_guardar();
 drop_locations o_que_guardar( const item_location &recipiente );
 
 // Encher (água do tanque, do rio…): em qual recipiente pôr `liquido`.
+// Dá para marcar vários (Espaço/5, ou "a" para todos): o jogo devolve o primeiro e
+// guarda os outros numa fila, que vai sendo usada conforme cada um enche.
 item_location recipiente_para_liquido( const item &liquido, const item *evitar );
+// Encher vários: `cheio` acabou de encher; devolve o próximo recipiente marcado em
+// que ainda cabe `liquido` (ou nada, e a fila acaba).
+item_location proximo_para_encher( const item *cheio, const item &liquido );
 
 // Desmontar (tecla "("): o que dá para desmontar, com o que rende e o tempo.
 item_location para_desmontar();

@@ -18,6 +18,7 @@
 
 #include "activity_actor.h"
 #include "avatar.h"
+#include "ui_escolha.h"
 #include "avatar_action.h"
 #include "bionics.h"
 #include "bodypart.h"
@@ -425,6 +426,16 @@ void activity_handlers::fill_liquid_do_turn( player_activity *act, Character *yo
         const int removed_charges = original_charges - liquid.charges;
         if( removed_charges == 0 ) {
             // Nothing has been transferred, target must be full.
+            // Doug Edition: "encher vários" — passa para o próximo recipiente marcado.
+            if( you->is_avatar() &&
+                static_cast<liquid_target_type>( act_ref.values.at( 2 ) ) == liquid_target_type::CONTAINER &&
+                !act_ref.targets.empty() ) {
+                item_location proximo = escolha_ui::proximo_para_encher( act_ref.targets.at( 0 ).get_item(), liquid );
+                if( proximo ) {
+                    act_ref.targets.at( 0 ) = proximo;
+                    return;
+                }
+            }
             act_ref.set_to_null();
             return;
         }
