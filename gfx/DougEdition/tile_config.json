@@ -893,12 +893,256 @@
      "fg": 140
     },
     {
-     "id": "super_glue",
+     "id": [
+      "fridge",
+      "apartment_fridge",
+      "display_fridge"
+     ],
      "fg": 141
     },
     {
-     "id": "money",
+     "id": "household_washing_machine",
      "fg": 142
+    },
+    {
+     "id": "household_dishwasher",
+     "fg": 143
+    },
+    {
+     "id": "armchair",
+     "fg": 144
+    },
+    {
+     "id": "deck_chair",
+     "fg": 145
+    },
+    {
+     "id": "piano",
+     "fg": 146
+    },
+    {
+     "id": "dao",
+     "fg": 147
+    },
+    {
+     "id": "kris",
+     "fg": 148
+    },
+    {
+     "id": "khopesh",
+     "fg": 149
+    },
+    {
+     "id": [
+      "knuckle_impact",
+      "knuckle_skewer"
+     ],
+     "fg": 150
+    },
+    {
+     "id": "knuckle_katar",
+     "fg": 151
+    },
+    {
+     "id": "bullwhip",
+     "fg": 152
+    },
+    {
+     "id": [
+      "riding_crop",
+      "dressage_whip"
+     ],
+     "fg": 153
+    },
+    {
+     "id": [
+      "advanced_gpnvg",
+      "enhanced_nvg"
+     ],
+     "fg": 154
+    },
+    {
+     "id": [
+      "shield_visor",
+      "sun_shield",
+      "outsert_breach",
+      "outsert_clear",
+      "outsert_sunlight",
+      "insert_vision_correction"
+     ],
+     "fg": 155
+    },
+    {
+     "id": "bostonchan_wig",
+     "fg": 156
+    },
+    {
+     "id": "angel_halo_headband",
+     "fg": 157
+    },
+    {
+     "id": "tail_bunny_playboy",
+     "fg": 158
+    },
+    {
+     "id": "fursuit",
+     "fg": 159
+    },
+    {
+     "id": [
+      "tefillin_hand_l",
+      "tefillin_hand_r",
+      "tefillin_head"
+     ],
+     "fg": 160
+    },
+    {
+     "id": "trousers_eod",
+     "fg": 161
+    },
+    {
+     "id": [
+      "lame_foil",
+      "lame_saber"
+     ],
+     "fg": 162
+    },
+    {
+     "id": "service_medal",
+     "fg": 163
+    },
+    {
+     "id": "necronomicon",
+     "fg": 164
+    },
+    {
+     "id": [
+      "bone_fossil",
+      "bone_plaster"
+     ],
+     "fg": 165
+    },
+    {
+     "id": "bouquet",
+     "fg": 166
+    },
+    {
+     "id": [
+      "butterfly_net_collapsible",
+      "butterfly_net_collapsible_extended"
+     ],
+     "fg": 167
+    },
+    {
+     "id": [
+      "drum_percussion",
+      "drum_percussion_primitive"
+     ],
+     "fg": 168
+    },
+    {
+     "id": "pressurized_canister",
+     "fg": 169
+    },
+    {
+     "id": "nitrox",
+     "fg": 170
+    },
+    {
+     "id": "acetylene",
+     "fg": 171
+    },
+    {
+     "id": [
+      "c4_payload",
+      "tear_gas_payload"
+     ],
+     "fg": 172
+    },
+    {
+     "id": [
+      "toilet_travel",
+      "toilet_travel_folded"
+     ],
+     "fg": 173
+    },
+    {
+     "id": "well_pump",
+     "fg": 174
+    },
+    {
+     "id": "still",
+     "fg": 175
+    },
+    {
+     "id": [
+      "jabberwock_heart",
+      "jabberwock_heart_desiccated"
+     ],
+     "fg": 176
+    },
+    {
+     "id": "mortar_m224",
+     "fg": 177
+    },
+    {
+     "id": [
+      "rubber_tire_chunk",
+      "rubber_tire_strip"
+     ],
+     "fg": 178
+    },
+    {
+     "id": "mounted_spare_tire",
+     "fg": 179
+    },
+    {
+     "id": [
+      "condensor_coil",
+      "evaporator_coil",
+      "crude_heating_element",
+      "thermostat",
+      "power_supply"
+     ],
+     "fg": 180
+    },
+    {
+     "id": "toy_figurine",
+     "fg": 181
+    },
+    {
+     "id": "horse_tack",
+     "fg": 182
+    },
+    {
+     "id": "staff_sling",
+     "fg": 183
+    },
+    {
+     "id": [
+      "delay_fuze",
+      "impact_fuze"
+     ],
+     "fg": 184
+    },
+    {
+     "id": [
+      "starch",
+      "crystallizing_sugar"
+     ],
+     "fg": 185
+    },
+    {
+     "id": "fertilizer",
+     "fg": 186
+    },
+    {
+     "id": "super_glue",
+     "fg": 187
+    },
+    {
+     "id": "money",
+     "fg": 188
     }
    ]
   },
@@ -911,78 +1155,78 @@
    "tiles": [
     {
      "id": "mon_cave_lion",
-     "fg": 144
+     "fg": 192
     },
     {
      "id": "mon_sabcat",
-     "fg": 145
+     "fg": 193
     },
     {
      "id": "mon_american_zebra",
-     "fg": 146
+     "fg": 194
     },
     {
      "id": [
       "mon_bison",
       "mon_bison_calf"
      ],
-     "fg": 147
+     "fg": 195
     },
     {
      "id": "mon_catoblepas",
-     "fg": 148
+     "fg": 196
     },
     {
      "id": "mon_mammoth",
-     "fg": 149
+     "fg": 197
     },
     {
      "id": "mon_mastodon",
-     "fg": 150
+     "fg": 198
     },
     {
      "id": "mon_crocodile",
-     "fg": 151
+     "fg": 199
     },
     {
      "id": "mon_electric_demon",
-     "fg": 152
+     "fg": 200
     },
     {
      "id": "mon_nightmare_sheep",
-     "fg": 153
+     "fg": 201
     },
     {
      "id": "mon_large_claw_sloth",
-     "fg": 154
+     "fg": 202
     },
     {
      "id": "mon_owlbear",
-     "fg": 155
+     "fg": 203
     },
     {
      "id": "mon_shrubox",
-     "fg": 156
+     "fg": 204
     },
     {
      "id": "mon_woodox",
-     "fg": 157
+     "fg": 205
     },
     {
      "id": "mon_glyptotherium",
-     "fg": 158
+     "fg": 206
     },
     {
      "id": "mon_shambling_mound",
-     "fg": 159
+     "fg": 207
     },
     {
      "id": "mon_treant",
-     "fg": 160
+     "fg": 208
     },
     {
      "id": "mon_brackenwight",
-     "fg": 161
+     "fg": 209
     },
     {
      "id": [
@@ -993,15 +1237,15 @@
       "mon_toad_zombie",
       "mon_zombtreefrog"
      ],
-     "fg": 162
+     "fg": 210
     },
     {
      "id": "mon_frog_shocker",
-     "fg": 163
+     "fg": 211
     },
     {
      "id": "mon_balrog",
-     "fg": 164
+     "fg": 212
     }
    ]
   },
@@ -1014,46 +1258,46 @@
    "tiles": [
     {
      "id": "mon_titanis_walleri",
-     "fg": 169
+     "fg": 217
     },
     {
      "id": "mon_dilophosaurus",
-     "fg": 170
+     "fg": 218
     },
     {
      "id": "mon_rattlesnake_mega",
-     "fg": 171
+     "fg": 219
     },
     {
      "id": "mon_ferret",
-     "fg": 172
+     "fg": 220
     },
     {
      "id": "mon_skunk",
-     "fg": 173
+     "fg": 221
     },
     {
      "id": "mon_octupus_stalker",
-     "fg": 174
+     "fg": 222
     },
     {
      "id": "mon_wisp",
-     "fg": 175
+     "fg": 223
     },
     {
      "id": "mon_dimorphodon",
-     "fg": 176
+     "fg": 224
     },
     {
      "id": [
       "mon_shrubox_calf",
       "mon_woodox_calf"
      ],
-     "fg": 177
+     "fg": 225
     },
     {
      "id": "mon_dragon_black_wyrmling",
-     "fg": 178
+     "fg": 226
     }
    ]
   },
@@ -1066,7 +1310,7 @@
    "tiles": [
     {
      "id": "mon_stirge",
-     "fg": 179
+     "fg": 227
     }
    ]
   },
@@ -1079,15 +1323,15 @@
    "tiles": [
     {
      "id": "mon_goblin_warrior",
-     "fg": 189
+     "fg": 237
     },
     {
      "id": "mon_orc_warrior",
-     "fg": 190
+     "fg": 238
     },
     {
      "id": "mon_goblin_bugbear",
-     "fg": 191
+     "fg": 239
     }
    ]
   },
@@ -1100,15 +1344,31 @@
    "tiles": [
     {
      "id": "mon_stegosaurus",
-     "fg": 199
+     "fg": 247
     },
     {
      "id": "mon_ankylosaurus",
-     "fg": 200
+     "fg": 248
     },
     {
      "id": "mon_apatosaurus",
-     "fg": 201
+     "fg": 249
+    },
+    {
+     "id": "mon_tyrannosaurus",
+     "fg": 250
+    },
+    {
+     "id": "mon_allosaurus",
+     "fg": 251
+    },
+    {
+     "id": "mon_spinosaurus",
+     "fg": 252
+    },
+    {
+     "id": "mon_utahraptor",
+     "fg": 253
     }
    ]
   }
