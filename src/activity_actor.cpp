@@ -593,7 +593,9 @@ bool aim_activity_actor::load_RAS_weapon()
         return false;
     }
 
-
+    // Doug Edition: lembra a munição escolhida (funda, arco…), para não perguntar a cada
+    // tiro. Só pergunta de novo quando esse monte acabar ou ficar longe.
+    you.ammo_location = opt.ammo;
     reload_loc = opt.ammo;
     return true;
 }

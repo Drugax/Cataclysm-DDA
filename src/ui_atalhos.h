@@ -47,6 +47,10 @@ void faixa_do_mapa( float &x_ini, float &x_fim );
 void area_da_barra( ImVec2 &a, ImVec2 &b );
 // Texto da tecla do quadrado: "1".."9", "0".
 std::string tecla_do_slot( int slot );
+// Começou um personagem novo: barra de atalhos vazia (não herda de outro jogo).
+void novo_personagem();
+// Deixa as mãos livres: guarda o que está na mão numa bolsa (ou o jogo pergunta onde).
+void guardar_na_mao();
 } // namespace atalhos_ui
 
 #endif // CATA_SRC_UI_ATALHOS_H

@@ -926,10 +926,14 @@ std::optional<tripoint_bub_ms> spell::select_target( Creature *source )
                 } else {
                     target_is_valid = false;
                 }
+                if( trajectory.empty() ) {
+                    // Doug Edition: Esc/cancelar na mira = desistir (sem pergunta em inglês).
+                    return std::nullopt;
+                }
                 if( !target_is_valid ) {
-                    if( query_yn( _( "Stop targeting?  Time spent will be lost." ) ) ) {
-                        return std::nullopt;
-                    }
+                    // Alvo que o feitiço não alcança ou não aceita: avisa e continua mirando.
+                    add_msg( m_info, "Esse alvo não serve para %s (longe demais, fora da vista ou de um tipo "
+                             "que o feitiço não atinge).  Escolha outro ou aperte Esc.", name() );
                 }
             } while( !target_is_valid );
         } else if( source->is_npc() ) {

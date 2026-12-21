@@ -503,6 +503,10 @@ class cata_tiles
 
         // Nova interface: monstro parecido (com desenho) para um monstro sem desenho.
         const std::string &substituto_de_monstro( const std::string &id ) const;
+        // Doug Edition: o mesmo para itens sem desenho (id de um item parecido com desenho, ou vazio).
+        const std::string &substituto_de_item( const std::string &id ) const;
+        // Doug Edition: escreve config/desenhos_faltando.txt (monstros e itens sem desenho próprio).
+        void auditar_desenhos() const;
         std::optional<tile_lookup_res>
         find_tile_looks_like( const std::string &id, TILE_CATEGORY category, const std::string &variant,
                               int looks_like_jumps_limit = 10 ) const;

@@ -16,6 +16,7 @@
 
 #include "activity_actor_definitions.h"
 #include "avatar.h"
+#include "ui_inventario.h"
 #include "calendar.h"
 #include "cata_utility.h"
 #include "character.h"
@@ -444,6 +445,10 @@ std::vector<item_location> drop_on_map( Character &you, item_drop_reason reason,
     you.recoil = MAX_RECOIL;
     you.invalidate_weight_carried_cache();
 
+    if( you.is_avatar() && !items_dropped.empty() ) {
+        // Nova interface: aparece em "Colocados por último" no inventário.
+        inventario_ui::lembrar_no_chao( items_dropped );
+    }
     return items_dropped;
 }
 

@@ -25,6 +25,7 @@
 #include "string_formatter.h"
 #include "ui_escolha.h"
 #include "ui_estilo.h"
+#include "worldfactory.h"
 
 static const flag_id flag_FROZEN( "FROZEN" );
 
@@ -57,16 +58,32 @@ std::string arquivo()
     return PATH_INFO::config_dir() + "nova_atalhos.txt";
 }
 
-// Formato: uma linha por atalho: "personagem|slot|tipo|variante".
+// De quem são os atalhos: mundo + personagem (um personagem novo com o mesmo nome em
+// outro mundo não herda a barra; num personagem novo, start_game limpa a barra).
+std::string chave_personagem()
+{
+    std::string mundo = world_generator->active_world != nullptr ? world_generator->active_world->world_name :
+                        std::string();
+    for( char &c : mundo ) {
+        if( c == '|' ) {
+            c = '_';
+        }
+    }
+    return mundo + "/" + get_avatar().get_name();
+}
+
+// Formato: uma linha por atalho: "mundo/personagem|slot|tipo|variante".
 void carregar_se_preciso()
 {
     estado_atalhos &e = estado();
-    const std::string nome = get_avatar().get_name();
+    const std::string nome = chave_personagem();
     if( e.de_quem == nome ) {
         return;
     }
     e.de_quem = nome;
     e.slots = {};
+    bool achou = false;
+    std::array<atalho, total_slots> antigos{};
     read_from_file_optional( arquivo(), [&]( std::istream & in ) {
         std::string linha;
         while( std::getline( in, linha ) ) {
@@ -76,15 +93,24 @@ void carregar_se_preciso()
                 partes.push_back( linha.substr( ini, fim - ini ) );
             }
             partes.push_back( linha.substr( ini ) );
-            if( partes.size() < 4 || partes[0] != nome ) {
+            if( partes.size() < 4 ) {
                 continue;
             }
             const int s = std::atoi( partes[1].c_str() );
-            if( s >= 0 && s < total_slots ) {
+            if( s < 0 || s >= total_slots ) {
+                continue;
+            }
+            if( partes[0] == nome ) {
                 e.slots[s] = { partes[2], partes[3] };
+                achou = true;
+            } else if( partes[0] == get_avatar().get_name() ) {
+                antigos[s] = { partes[2], partes[3] };   // formato antigo (só o nome)
             }
         }
     } );
+    if( !achou ) {
+        e.slots = antigos;
+    }
 }
 
 void salvar()
@@ -288,7 +314,14 @@ void definir( int s, const item &it )
             alvo = dentro;
         }
     }
-    e.slots[s] = { alvo->typeId().str(), alvo->has_itype_variant() ? alvo->itype_variant().id : std::string() };
+    const atalho novo{ alvo->typeId().str(), alvo->has_itype_variant() ? alvo->itype_variant().id : std::string() };
+    // O mesmo item em dois quadrados não faz sentido: tira dos outros.
+    for( int k = 0; k < total_slots; ++k ) {
+        if( k != s && e.slots[k].tipo == novo.tipo && e.slots[k].variante == novo.variante ) {
+            e.slots[k] = {};
+        }
+    }
+    e.slots[s] = novo;
     salvar();
 }
 
@@ -626,4 +659,17 @@ void atalhos_ui::desenhar_para_feiticos( const char *payload )
         }
         ImGui::PopID();
     }
+}
+
+void atalhos_ui::novo_personagem()
+{
+    estado_atalhos &e = estado();
+    e.de_quem = chave_personagem();
+    e.slots = {};
+    salvar();
+}
+
+void atalhos_ui::guardar_na_mao()
+{
+    guardar_arma( get_avatar() );
 }

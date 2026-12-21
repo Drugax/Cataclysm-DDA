@@ -11,6 +11,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <cctype>
 #include <functional>
 #include <iterator>
 #include <optional>
@@ -1334,6 +1335,14 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
     if( !g ) {
         return;
     }
+    {
+        // Doug Edition: uma vez por tileset, anota o que não tem desenho próprio.
+        static std::string auditado;
+        if( tileset_ptr != nullptr && auditado != tileset_ptr->get_tileset_id() ) {
+            auditado = tileset_ptr->get_tileset_id();
+            auditar_desenhos();
+        }
+    }
 
 #if defined(__ANDROID__)
     // Attempted bugfix for Google Play crash - prevent divide-by-zero if no tile
@@ -2502,6 +2511,161 @@ const std::string &cata_tiles::substituto_de_monstro( const std::string &id ) co
     return res;
 }
 
+// Doug Edition: "tipo" grosseiro de um item, para só trocar desenho entre coisas do mesmo tipo.
+static std::string tipo_grosseiro( const itype &t )
+{
+    if( t.gun ) {
+        return "arma";
+    }
+    if( t.magazine ) {
+        return "carregador";
+    }
+    if( t.ammo ) {
+        return "municao";
+    }
+    if( t.gunmod ) {
+        return "acessorio";
+    }
+    if( t.bionic ) {
+        return "bionico";
+    }
+    if( t.book ) {
+        return "livro";
+    }
+    if( t.comestible ) {
+        return "comida";
+    }
+    if( t.armor ) {
+        return "roupa";
+    }
+    if( t.engine || t.wheel ) {
+        return "veiculo";
+    }
+    if( t.tool ) {
+        return "ferramenta";
+    }
+    return "outro";
+}
+
+// Palavras de um id ("22_ar15mag_10" -> ar15mag), sem números soltos nem letras sozinhas.
+static std::set<std::string> palavras_do_id( const std::string &id )
+{
+    std::set<std::string> r;
+    std::string atual;
+    const auto fecha = [&]() {
+        bool so_numero = !atual.empty();
+        for( const char c : atual ) {
+            if( !std::isdigit( static_cast<unsigned char>( c ) ) ) {
+                so_numero = false;
+            }
+        }
+        if( atual.size() > 1 && !so_numero ) {
+            r.insert( atual );
+        }
+        atual.clear();
+    };
+    for( const char c : id ) {
+        if( c == '_' || c == '-' || c == ' ' ) {
+            fecha();
+        } else {
+            atual += static_cast<char>( std::tolower( static_cast<unsigned char>( c ) ) );
+        }
+    }
+    fecha();
+    return r;
+}
+
+const std::string &cata_tiles::substituto_de_item( const std::string &id ) const
+{
+    struct candidato {
+        const itype *t;
+        std::string tipo;
+        std::set<std::string> palavras;
+    };
+    static std::unordered_map<std::string, std::string> guardados;
+    static std::vector<candidato> candidatos;
+    static std::string tileset_dos_guardados;
+    static const std::string vazio;
+    if( tileset_ptr == nullptr ) {
+        return vazio;
+    }
+    if( tileset_dos_guardados != tileset_ptr->get_tileset_id() ) {
+        guardados.clear();
+        candidatos.clear();
+        tileset_dos_guardados = tileset_ptr->get_tileset_id();
+    }
+    const auto achou = guardados.find( id );
+    if( achou != guardados.end() ) {
+        return achou->second;
+    }
+    if( candidatos.empty() ) {
+        // Todos os itens que têm desenho próprio (feito uma vez por tileset).
+        for( const itype *c : item_controller->all() ) {
+            if( find_tile_with_season( c->get_id().str() ) ) {
+                candidatos.push_back( { c, tipo_grosseiro( *c ), palavras_do_id( c->get_id().str() + "_" + c->nname( 1 ) ) } );
+            }
+        }
+    }
+    std::string &res = guardados[id];
+    const itype_id iid( id );
+    if( !item::type_is_defined( iid ) ) {
+        return res;
+    }
+    const itype &alvo = *item::find_type( iid );
+    const std::string meu_tipo = tipo_grosseiro( alvo );
+    const std::set<std::string> minhas = palavras_do_id( id + "_" + alvo.nname( 1 ) );
+    int melhor = 0;
+    for( const candidato &c : candidatos ) {
+        if( c.tipo != meu_tipo ) {
+            continue;
+        }
+        int pontos = 0;
+        int comuns = 0;
+        for( const std::string &w : c.palavras ) {
+            if( minhas.count( w ) ) {
+                ++comuns;
+            }
+        }
+        pontos += comuns * 3;
+        bool mesma_municao = false;
+        if( alvo.ammo && c.t->ammo && alvo.ammo->type == c.t->ammo->type ) {
+            mesma_municao = true;
+        }
+        if( alvo.magazine && c.t->magazine && alvo.magazine->type == c.t->magazine->type ) {
+            mesma_municao = true;
+        }
+        if( alvo.gun && c.t->gun && alvo.gun->ammo == c.t->gun->ammo ) {
+            mesma_municao = true;
+        }
+        if( mesma_municao ) {
+            pontos += 5;
+        }
+        if( alvo.default_mat == c.t->default_mat ) {
+            pontos += 2;
+        }
+        if( alvo.sym == c.t->sym ) {
+            pontos += 1;
+        }
+        const double va = units::to_milliliter( alvo.volume );
+        const double vc = units::to_milliliter( c.t->volume );
+        if( va > 0 && vc > 0 && std::max( va, vc ) / std::min( va, vc ) < 2.0 ) {
+            pontos += 1;
+        }
+        // Precisa de algum parentesco de verdade: nome em comum ou mesma munição.
+        if( comuns == 0 && !mesma_municao ) {
+            continue;
+        }
+        if( pontos > melhor ) {
+            melhor = pontos;
+            res = c.t->get_id().str();
+        }
+    }
+    if( melhor < 4 ) {
+        res.clear();
+    }
+    return res;
+}
+
 std::optional<tile_lookup_res>
 cata_tiles::find_tile_looks_like( const std::string &id, TILE_CATEGORY category,
                                   const std::string &variant,
@@ -2644,8 +2808,19 @@ cata_tiles::find_tile_looks_like( const std::string &id, TILE_CATEGORY category,
                 return std::nullopt;
             }
             const itype *new_it = item::find_type( itype_id( id ) );
-            return find_tile_looks_like( new_it->looks_like.str(), category, "",
-                                         looks_like_jumps_limit - 1 );
+            if( auto ret = find_tile_looks_like( new_it->looks_like.str(), category, "",
+                                                 looks_like_jumps_limit - 1 ) ) {
+                return ret;
+            }
+            // Doug Edition: item sem desenho nenhum (aparecia como letra). Usa o desenho
+            // do item mais parecido que tem desenho (mesmo tipo, palavras do nome, material).
+            const std::string &sub = substituto_de_item( id );
+            if( !sub.empty() ) {
+                if( auto ret = find_tile_with_season( sub ) ) {
+                    return ret;
+                }
+            }
+            return std::nullopt;
         }
 
         default:
@@ -5824,3 +5999,86 @@ std::vector<options_manager::id_and_option> cata_tiles::build_display_list()
 }
 
 #endif // SDL_TILES
+
+// Doug Edition: lista em config/desenhos_faltando.txt os monstros e itens que não têm
+// desenho próprio no tileset atual, dizendo o que aparece no lugar (um parecido ou a letra).
+void cata_tiles::auditar_desenhos() const
+{
+    if( tileset_ptr == nullptr ) {
+        return;
+    }
+    std::ofstream f( PATH_INFO::config_dir() + "desenhos_faltando.txt", std::ios::trunc );
+    if( !f ) {
+        return;
+    }
+    const auto tem_proprio = [this]( const std::string & id ) {
+        return static_cast<bool>( find_tile_with_season( id ) );
+    };
+    int mon_total = 0;
+    int mon_sem = 0;
+    int mon_letra = 0;
+    std::vector<std::string> linhas_mon;
+    for( const mtype &m : MonsterGenerator::generator().get_all_mtypes() ) {
+        const std::string id = m.id.str();
+        if( id == "mon_null" ) {
+            continue;
+        }
+        ++mon_total;
+        if( tem_proprio( id ) ) {
+            continue;
+        }
+        ++mon_sem;
+        std::string no_lugar;
+        if( !m.looks_like.empty() && find_tile_looks_like( m.looks_like, TILE_CATEGORY::MONSTER, "" ) ) {
+            no_lugar = "parecido do jogo: " + m.looks_like;
+        } else {
+            const std::string &sub = substituto_de_monstro( id );
+            if( !sub.empty() ) {
+                no_lugar = "parecido escolhido pela Doug Edition: " + sub;
+            } else {
+                no_lugar = "LETRA (sem desenho nenhum)";
+                ++mon_letra;
+            }
+        }
+        linhas_mon.push_back( id + " | " + m.nname() + " | " + no_lugar );
+    }
+    int item_total = 0;
+    int item_sem = 0;
+    int item_letra = 0;
+    std::vector<std::string> linhas_item;
+    for( const itype *t : item_controller->all() ) {
+        const std::string id = t->get_id().str();
+        ++item_total;
+        if( tem_proprio( id ) ) {
+            continue;
+        }
+        ++item_sem;
+        std::string no_lugar;
+        if( !t->looks_like.is_empty() && find_tile_looks_like( t->looks_like.str(), TILE_CATEGORY::ITEM, "" ) ) {
+            no_lugar = "parecido do jogo: " + t->looks_like.str();
+        } else if( !substituto_de_item( id ).empty() ) {
+            no_lugar = "parecido escolhido pela Doug Edition: " + substituto_de_item( id );
+        } else if( find_tile_looks_like( id, TILE_CATEGORY::ITEM, "" ) ) {
+            no_lugar = "genérico da categoria";
+        } else {
+            no_lugar = "LETRA (sem desenho nenhum)";
+            ++item_letra;
+        }
+        linhas_item.push_back( id + " | " + t->nname( 1 ) + " | " + no_lugar );
+    }
+    std::sort( linhas_mon.begin(), linhas_mon.end() );
+    std::sort( linhas_item.begin(), linhas_item.end() );
+    f << "Desenhos faltando no tileset " << tileset_ptr->get_tileset_id() << "\n";
+    f << "Monstros: " << mon_sem << " de " << mon_total << " sem desenho próprio (" << mon_letra
+      << " aparecem como letra)\n";
+    f << "Itens: " << item_sem << " de " << item_total << " sem desenho próprio (" << item_letra
+      << " aparecem como letra)\n\n";
+    f << "== MONSTROS (id | nome | o que aparece no lugar) ==\n";
+    for( const std::string &l : linhas_mon ) {
+        f << l << "\n";
+    }
+    f << "\n== ITENS (id | nome | o que aparece no lugar) ==\n";
+    for( const std::string &l : linhas_item ) {
+        f << l << "\n";
+    }
+}

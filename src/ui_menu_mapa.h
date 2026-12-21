@@ -39,12 +39,16 @@ enum class escolha {
     subir,       // subir a escada onde o personagem está
     cavar,       // cavar um buraco na casa ao lado (se der)
     construir,   // abrir a tela de construção mirando a casa ao lado
-    beber_ate    // beber da fonte (tanque, poça…) até matar a sede ou acabar
+    beber_ate,   // beber da fonte (tanque, poça…) até matar a sede ou acabar
+    continuar_fabricacao   // voltar a trabalhar num item em progresso que está no chão
 };
 
 // Bebe um gole da fonte em `fonte` e, quando terminar, bebe de novo, até matar a
 // sede ou a água acabar (para também se ficar cheio ou aparecer inimigo).
 void beber_ate_matar_sede( const tripoint_bub_ms &fonte );
+
+// Volta a trabalhar no primeiro item em progresso (fabricação pela metade) em `onde`.
+void continuar_fabricacao( const tripoint_bub_ms &onde );
 
 // Abre o menu para o quadrado `alvo` e devolve a escolha (nada = cancelou).
 escolha escolher( const tripoint_bub_ms &alvo, bool pelo_teclado = false );

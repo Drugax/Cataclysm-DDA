@@ -1767,6 +1767,12 @@ static void read()
 
     if( loc ) {
         item the_book = *loc.get_item();
+        // Doug Edition: depois de folhear um livro desconhecido, a tela de leitura volta.
+        if( loc->is_book() && !player_character.has_identified( the_book.typeId() ) ) {
+            ui_dialogos::reabrir_depois( []() {
+                read();
+            } );
+        }
         if( avatar_action::check_stealing( get_player_character(), the_book ) ) {
             item_location parent_loc = loc.parent_item();
             if( loc->type->can_use( "learn_spell" ) ) {
@@ -3593,6 +3599,9 @@ bool game::handle_action()
                         return false;
                     case escolha::beber_ate:
                         menu_mapa_ui::beber_ate_matar_sede( *mouse_target );
+                        return false;
+                    case escolha::continuar_fabricacao:
+                        menu_mapa_ui::continuar_fabricacao( *mouse_target );
                         return false;
                 }
             }

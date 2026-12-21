@@ -290,6 +290,24 @@ static menu_mapa_ui::escolha rodar_menu( const std::string &titulo, const std::v
 // Água (ou outra bebida) que dá para beber direto de `p`, sem risco de doença:
 // a que está no chão/tanque ou a do próprio terreno. Devolve o item (cópia de um gole)
 // e, se vier de um item no mapa, o ponteiro dele (para gastar).
+
+// O primeiro item em progresso (fabricação deixada pela metade) na casa.
+static item *fabricacao_em( const tripoint_bub_ms &p )
+{
+    for( item &it : get_map().i_at( p ) ) {
+        if( it.is_craft() ) {
+            return &it;
+        }
+    }
+    return nullptr;
+}
+
+static std::string rotulo_continuar( const item &it )
+{
+    return string_format( "Continuar fabricando %s (%d%%)", remove_color_tags( it.get_making().result_name() ),
+                          static_cast<int>( it.item_counter / 100000 ) );
+}
+
 static std::optional<std::pair<item, item *>> fonte_de_bebida( const tripoint_bub_ms &p )
 {
     map &here = get_map();
@@ -355,6 +373,9 @@ static std::vector<opcao> montar_opcoes( const tripoint_bub_ms &alvo, std::strin
         if( u.get_thirst() > 0 && fonte_de_bebida( alvo ) ) {
             opcoes.push_back( { escolha::beber_ate, "Beber até matar a sede" } );
         }
+        if( const item *em_progresso = fabricacao_em( alvo ) ) {
+            opcoes.push_back( { escolha::continuar_fabricacao, rotulo_continuar( *em_progresso ) } );
+        }
         opcoes.push_back( { escolha::inventario, "Abrir o inventário" } );
         if( !here.i_at( alvo ).empty() ) {
             opcoes.push_back( { escolha::pegar, "Pegar itens do chão" } );
@@ -419,6 +440,9 @@ static std::vector<opcao> montar_opcoes( const tripoint_bub_ms &alvo, std::strin
             }
             if( u.get_thirst() > 0 && fonte_de_bebida( alvo ) ) {
                 opcoes.push_back( { escolha::beber_ate, "Beber até matar a sede" } );
+            }
+            if( const item *em_progresso = fabricacao_em( alvo ) ) {
+                opcoes.push_back( { escolha::continuar_fabricacao, rotulo_continuar( *em_progresso ) } );
             }
             if( !here.i_at( alvo ).empty() ) {
                 opcoes.push_back( { escolha::pegar, string_format( "Pegar itens (%d)",
@@ -504,4 +528,25 @@ void menu_mapa_ui::beber_ate_matar_sede( const tripoint_bub_ms &fonte )
         }
         menu_mapa_ui::beber_ate_matar_sede( fonte );
     };
+}
+
+void menu_mapa_ui::continuar_fabricacao( const tripoint_bub_ms &onde )
+{
+    avatar &u = get_avatar();
+    item *it = fabricacao_em( onde );
+    if( it == nullptr ) {
+        add_msg( m_info, "Não tem nada em progresso aí." );
+        return;
+    }
+    if( u.cant_do_mounted() || !u.can_continue_craft( *it ) ) {
+        return;
+    }
+    const recipe &rec = it->get_making();
+    if( !u.has_recipe( &rec ) ) {
+        add_msg( m_info, "Você não conhece a receita de %s, então não consegue continuar.", rec.result_name() );
+        return;
+    }
+    add_msg( m_info, "Você volta a trabalhar em %s.", rec.result_name() );
+    item_location loc( map_cursor( onde ), it );
+    u.assign_activity( craft_activity_actor( loc, false ) );
 }

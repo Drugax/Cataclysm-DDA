@@ -30,6 +30,7 @@
 #include "recipe_dictionary.h"
 #include "player_activity.h"
 #include "ui_dialogos.h"
+#include "input.h"
 #include "requirements.h"
 #include "skill.h"
 #include "string_formatter.h"
@@ -72,6 +73,7 @@ enum class tipo_pedido { fabricar, classico_na_receita, classico };
 struct pedido_fabricacao {
     tipo_pedido tipo;
     const recipe *rec;
+    int lote = 1;   // quantas de uma vez
 };
 
 // Quantos grupos de requisitos não têm nenhuma alternativa disponível.
@@ -198,7 +200,46 @@ class fabricacao_janela : public cataimgui::window
         bool filtrando = false;
         std::optional<pedido_fabricacao> pedido;
         bool fabricar_tudo = false;
+        int lote = 1;                     // quantas fazer de uma vez
+        const recipe *lote_de = nullptr;  // a receita a que `lote` se refere
         int rolar_ate = -1;   // índice em `visiveis` para rolar a lista até lá (uma vez)
+
+        // ---------- teclado ----------
+        // Sobe/desce na lista (a receita marcada é a que aparece nos detalhes).
+        void mover_selecao( int delta ) {
+            if( visiveis.empty() ) {
+                return;
+            }
+            int k = -1;
+            for( size_t i = 0; i < visiveis.size(); ++i ) {
+                if( receitas[visiveis[i]].rec == selecionada ) {
+                    k = static_cast<int>( i );
+                }
+            }
+            const int n = static_cast<int>( visiveis.size() );
+            k = k < 0 ? 0 : std::clamp( k + delta, 0, n - 1 );
+            selecionada = receitas[visiveis[k]].rec;
+            rolar_para_selecionada = true;
+        }
+        void proxima_ordem() {
+            ordem = ( ordem + 1 ) % 3;
+        }
+        void trocar_aba( int delta ) {
+            aba = ( aba + delta + 4 ) % 4;
+            escolher_aba = true;
+            selecionada = nullptr;   // a primeira da aba nova fica marcada
+        }
+        // Enter/5/Espaço: fabrica (ou treina) a receita marcada, se der.
+        void confirmar() {
+            if( selecionada == nullptr ) {
+                return;
+            }
+            for( const info_receita &i : receitas ) {
+                if( i.rec == selecionada && i.sit == situacao::pode ) {
+                    pedido = pedido_fabricacao{ tipo_pedido::fabricar, selecionada, i.treino ? 1 : lote };
+                }
+            }
+        }
 
         // Abre na aba certa com `r` marcada (fabricar de novo, "fabricar isto"…).
         void escolher_receita( const recipe *r ) {
@@ -268,7 +309,34 @@ class fabricacao_janela : public cataimgui::window
                 aba_item( "Treinos", situacao::longe, 3 );
                 ImGui::EndTabBar();
             }
+            {
+                // Ordem da lista: a normal, ou pela dificuldade (nível de habilidade pedido).
+                // (Botões em vez de lista suspensa: a lista suspensa não abria nesta tela.)
+                ui_estilo::suave( "Ordem:" );
+                static const char *ordens[] = { "padrão", "mais fácil primeiro", "mais difícil primeiro" };
+                for( int k = 0; k < 3; ++k ) {
+                    ImGui::SameLine( 0.0f, k == 0 ? 8.0f : 4.0f );
+                    if( ui_dialogos::pilula( ordens[k], ordem == k, tema_fab ) ) {
+                        ordem = k;
+                    }
+                }
+                ImGui::SameLine( 0.0f, 10.0f );
+                ui_estilo::suave( "(tecla o)" );
+            }
             atualizar_lista_visivel();
+            // Sempre tem uma receita marcada, para dar para usar só o teclado.
+            if( !visiveis.empty() ) {
+                bool ainda_visivel = false;
+                for( const size_t i : visiveis ) {
+                    if( receitas[i].rec == selecionada ) {
+                        ainda_visivel = true;
+                    }
+                }
+                if( !ainda_visivel ) {
+                    selecionada = receitas[visiveis.front()].rec;
+                    rolar_para_selecionada = true;
+                }
+            }
 
             ImGui::Spacing();
             const float altura = ImGui::GetContentRegionAvail().y - ImGui::GetTextLineHeightWithSpacing() * 1.8f;
@@ -299,8 +367,8 @@ class fabricacao_janela : public cataimgui::window
             }
             ImGui::PopStyleVar();
             ImGui::PushStyleColor( ImGuiCol_Text, cor_texto_suave );
-            ImGui::TextWrapped( "Clique numa receita para ver o que precisa  ·  clique duplo: fabricar  ·  "
-                                "%s busca  ·  Esc fecha", ctxt.get_desc( "FILTER" ).c_str() );
+            ImGui::TextWrapped( "8/2: escolher  ·  4/6 ou Q/E: aba  ·  5, Enter ou Espaço: fabricar  ·  - e +: quantidade  ·  "
+                                "o: ordem  ·  %s busca  ·  clique duplo: fabricar  ·  Esc fecha", ctxt.get_desc( "FILTER" ).c_str() );
             ImGui::PopStyleColor();
         }
 
@@ -318,6 +386,8 @@ class fabricacao_janela : public cataimgui::window
         int contagem[4] = { 0, 0, 0, 0 };
         int aba = 0;
         int aba_calculada = -1;
+        int ordem = 0;            // 0: padrão; 1: mais fácil primeiro; 2: mais difícil primeiro
+        int ordem_calculada = -1;
         std::string filtro_calculado = "\x01";
         const recipe *selecionada = nullptr;
         const recipe *detalhes_de = nullptr;
@@ -411,11 +481,12 @@ class fabricacao_janela : public cataimgui::window
 
         void atualizar_lista_visivel() {
             const std::string filtro = get_filter();
-            if( filtro == filtro_calculado && aba == aba_calculada ) {
+            if( filtro == filtro_calculado && aba == aba_calculada && ordem == ordem_calculada ) {
                 return;
             }
             filtro_calculado = filtro;
             aba_calculada = aba;
+            ordem_calculada = ordem;
             visiveis.clear();
             contagem[0] = contagem[1] = contagem[2] = contagem[3] = 0;
             for( size_t i = 0; i < receitas.size(); ++i ) {
@@ -431,6 +502,17 @@ class fabricacao_janela : public cataimgui::window
                 if( na_aba( info, aba ) ) {
                     visiveis.push_back( i );
                 }
+            }
+            if( ordem != 0 ) {
+                const bool crescente = ordem == 1;
+                std::stable_sort( visiveis.begin(), visiveis.end(), [&]( size_t a, size_t b ) {
+                    const int da = receitas[a].rec->difficulty;
+                    const int db = receitas[b].rec->difficulty;
+                    if( da != db ) {
+                        return crescente ? da < db : da > db;
+                    }
+                    return localized_compare( receitas[a].nome, receitas[b].nome );
+                } );
             }
         }
 
@@ -664,11 +746,35 @@ class fabricacao_janela : public cataimgui::window
             // O botão fica em cima, para não precisar rolar até o fim da lista de ferramentas.
             ImGui::SameLine( 0.0f, 16.0f );
             ImGui::BeginDisabled( sit != situacao::pode );
-            if( ui_estilo::botao_principal( eh_treino ? "Treinar" : fabricar_tudo ? "Fabricar o máximo" : "Fabricar",
-                                            tema_fab, ImVec2( 200.0f, 0.0f ) ) ) {
-                pedido = pedido_fabricacao{ tipo_pedido::fabricar, &r };
+            if( lote_de != &r ) {
+                lote_de = &r;
+                lote = 1;
+            }
+            const std::string rot_botao = eh_treino ? std::string( "Treinar" ) : fabricar_tudo ?
+                                          std::string( "Fabricar o máximo" ) : lote > 1 ? string_format( "Fabricar %d", lote ) :
+                                          std::string( "Fabricar" );
+            if( ui_estilo::botao_principal( rot_botao.c_str(), tema_fab, ImVec2( 200.0f, 0.0f ) ) ) {
+                pedido = pedido_fabricacao{ tipo_pedido::fabricar, &r, eh_treino ? 1 : lote };
             }
             ImGui::EndDisabled();
+            if( !eh_treino && !fabricar_tudo && sit == situacao::pode ) {
+                // Quantidade: o jogo faz todas de uma vez (fabricação em lote), se der material.
+                ImGui::SameLine( 0.0f, 10.0f );
+                ImGui::PushStyleVar( ImGuiStyleVar_FramePadding, ImVec2( 8.0f, 4.0f ) );
+                if( ImGui::Button( "−##lote" ) && lote > 1 ) {
+                    lote--;
+                }
+                ImGui::SameLine( 0.0f, 4.0f );
+                ImGui::Text( "%d", lote );
+                ImGui::SameLine( 0.0f, 4.0f );
+                if( ImGui::Button( "+##lote" ) && lote < 50 ) {
+                    lote++;
+                }
+                ImGui::PopStyleVar();
+                if( ImGui::IsItemHovered() ) {
+                    ImGui::SetTooltip( "Quantas fazer de uma vez (também: - e + no teclado)." );
+                }
+            }
             ImGui::Spacing();
             if( eh_treino ) {
                 ImGui::PushStyleColor( ImGuiCol_Text, tema_fab.destaque_claro );
@@ -809,6 +915,32 @@ void abrir_tela( const std::optional<itype_id> &componente, const std::optional<
                 janela.filtrando = true;
             } else if( acao == "RESET_FILTER" || acao == "TEXT.CLEAR" ) {
                 janela.clear_filter();
+            } else if( acao == "TEXT.CONFIRM" ) {
+                janela.confirmar();
+            } else if( acao == "ANY_INPUT" ) {
+                const int ch = janela.ctxt.get_raw_input().get_first_input();
+                const int np = ui_dialogos::tecla_numpad( ch );
+                if( ( ch == '+' || ch == '=' ) && janela.lote < 50 ) {
+                    janela.lote++;
+                } else if( ch == '-' && janela.lote > 1 ) {
+                    janela.lote--;
+                } else if( ch == KEY_UP || np == '8' ) {
+                    janela.mover_selecao( -1 );
+                } else if( ch == KEY_DOWN || np == '2' ) {
+                    janela.mover_selecao( 1 );
+                } else if( ch == KEY_PPAGE || np == '9' ) {
+                    janela.mover_selecao( -10 );
+                } else if( ch == KEY_NPAGE || np == '3' ) {
+                    janela.mover_selecao( 10 );
+                } else if( ch == KEY_LEFT || np == '4' || ch == 'q' || np == '7' ) {
+                    janela.trocar_aba( -1 );
+                } else if( ch == KEY_RIGHT || np == '6' || ch == 'e' || ch == '\t' ) {
+                    janela.trocar_aba( 1 );
+                } else if( ch == '\n' || ch == '\r' || ch == KEY_ENTER || ch == ' ' || np == '5' ) {
+                    janela.confirmar();
+                } else if( ch == 'o' ) {
+                    janela.proxima_ordem();
+                }
             }
         }
     }
@@ -821,7 +953,7 @@ void abrir_tela( const std::optional<itype_id> &componente, const std::optional<
                 if( tudo ) {
                     u.make_all_craft( pedido->rec->ident(), 1, bancada );
                 } else {
-                    u.make_craft( pedido->rec->ident(), 1, bancada );
+                    u.make_craft( pedido->rec->ident(), std::max( 1, pedido->lote ), bancada );
                 }
                 if( !u.activity.is_null() ) {
                     // Terminou de fabricar: a tela volta, na mesma receita.

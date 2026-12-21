@@ -36,6 +36,7 @@
 #include "sounds.h"
 #include "string_formatter.h"
 #include "ui_estilo.h"
+#include "ui_atalhos.h"
 #include "ui_manager.h"
 #include "weather.h"
 #include "weather_type.h"
@@ -158,6 +159,7 @@ struct estado_coluna {
     retangulo area;
     retangulo botao_personalizar;
     std::vector<std::pair<retangulo, move_mode_id>> botoes_modo;
+    retangulo botao_guardar;   // "Guardar" no cartão "Na mão" (deixar as mãos livres)
     bool desenhada = false;
     // Para saber se o personagem está andando ou parado.
     std::optional<tripoint_abs_ms> ultimo_lugar;
@@ -623,8 +625,24 @@ float cartao_arma( ImDrawList *dl, const ImVec2 &p, float largura, const avatar 
     }
     texto( dl, ImVec2( p.x + lado + 8.0f, p.y ), ui_estilo::cor_suave, "Na mão", largura );
     const float lh = ImGui::GetTextLineHeight();
+    float larg_nome = largura - lado - 8.0f;
+    estado().botao_guardar = retangulo{ ImVec2( -1, -1 ), ImVec2( -1, -1 ) };
+    if( arma ) {
+        // Botão para deixar as mãos livres (guarda numa bolsa; se não couber, o jogo pergunta).
+        const char *rot = "Guardar";
+        const ImVec2 t = ImGui::CalcTextSize( rot );
+        const ImVec2 a( p.x + largura - t.x - 16.0f, p.y + 2.0f );
+        const retangulo r{ a, ImVec2( a.x + t.x + 16.0f, a.y + t.y + 8.0f ) };
+        const bool sobre = r.contem( ImGui::GetIO().MousePos );
+        dl->AddRectFilled( r.a, r.b, u32( sobre ? ui_estilo::cor_cartao_claro : ui_estilo::cor_cartao ),
+                           ( r.b.y - r.a.y ) * 0.5f );
+        dl->AddRect( r.a, r.b, u32( ui_estilo::cor_borda ), ( r.b.y - r.a.y ) * 0.5f );
+        dl->AddText( ImVec2( a.x + 8.0f, a.y + 4.0f ), u32( ui_estilo::cor_texto ), rot );
+        estado().botao_guardar = r;
+        larg_nome -= t.x + 22.0f;
+    }
     const float h = texto( dl, ImVec2( p.x + lado + 8.0f, p.y + lh ), ui_estilo::cor_texto, nome,
-                           largura - lado - 8.0f );
+                           larg_nome );
     return std::max( lado, lh + h );
 }
 
@@ -1145,6 +1163,10 @@ bool coluna_ui::clique( const point &pt )
             get_avatar().set_movement_mode( b.second );
             return true;
         }
+    }
+    if( e.botao_guardar.contem( p ) ) {
+        atalhos_ui::guardar_na_mao();
+        return true;
     }
     // Clique em qualquer outro lugar da coluna não faz nada (e não vai para o mapa).
     return true;

@@ -17,10 +17,13 @@ namespace inventario_ui
 void abrir();
 } // namespace inventario_ui
 
+#include <vector>
 class item_location;
 namespace inventario_ui
 {
 void lembrar_pego( const item_location &loc );
+// Anota itens que acabaram de ser colocados no chão (largados ou fabricados no chão).
+void lembrar_no_chao( const std::vector<item_location> &locs );
 } // namespace inventario_ui
 
 #endif // CATA_SRC_UI_INVENTARIO_H

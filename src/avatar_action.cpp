@@ -405,9 +405,19 @@ bool avatar_action::move( avatar &you, map &m, const tripoint_rel_ms &d )
                 }
             } else {
                 // If safe mode is disabled, ask for confirmation before attacking a neutral creature
-                if( critter.attitude_to( you ) == Creature::Attitude::NEUTRAL &&
-                    !query_yn( _( "You may be attacked!  Proceed?" ) ) ) {
-                    return false;
+                // Doug Edition: pergunta uma vez só por criatura (depois de confirmar, a briga
+                // já começou e perguntar a cada golpe só atrapalha).
+                static std::vector<const Creature *> ja_confirmados;
+                const bool ja_confirmou = std::find( ja_confirmados.begin(), ja_confirmados.end(),
+                                                     &critter ) != ja_confirmados.end();
+                if( critter.attitude_to( you ) == Creature::Attitude::NEUTRAL && !ja_confirmou ) {
+                    if( !query_yn( string_format( "Atacar %s?  Ele vai revidar.", critter.disp_name() ) ) ) {
+                        return false;
+                    }
+                    ja_confirmados.push_back( &critter );
+                    if( ja_confirmados.size() > 40 ) {
+                        ja_confirmados.erase( ja_confirmados.begin() );
+                    }
                 }
             }
             you.melee_attack( critter, true );

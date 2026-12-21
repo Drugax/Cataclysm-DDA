@@ -33,6 +33,8 @@
 #include "string_formatter.h"
 #include "translation.h"
 #include "ui_estilo.h"
+#include "ui_dialogos.h"
+#include "input.h"
 #include "ui_manager.h"
 #include "uistate.h"
 
@@ -308,7 +310,33 @@ class construcao_janela : public cataimgui::window
                 aba_item( "Todas", 2 );
                 ImGui::EndTabBar();
             }
+            aba_forcada = -1;
+            {
+                ui_estilo::suave( "Ordem:" );
+                static const char *ordens[] = { "padrão", "mais fácil primeiro", "mais difícil primeiro" };
+                for( int k = 0; k < 3; ++k ) {
+                    ImGui::SameLine( 0.0f, k == 0 ? 8.0f : 4.0f );
+                    if( ui_dialogos::pilula( ordens[k], ordem == k, tema_con ) ) {
+                        ordem = k;
+                    }
+                }
+                ImGui::SameLine( 0.0f, 10.0f );
+                ui_estilo::suave( "(tecla o)" );
+            }
             atualizar_lista_visivel();
+            // Sempre tem uma construção marcada, para dar para usar só o teclado.
+            if( !visiveis.empty() ) {
+                bool ainda = false;
+                for( const size_t i : visiveis ) {
+                    if( selecionado && grupos[i].grupo == *selecionado ) {
+                        ainda = true;
+                    }
+                }
+                if( !ainda ) {
+                    selecionado = grupos[visiveis.front()].grupo;
+                    rolar_sel = true;
+                }
+            }
 
             ImGui::Spacing();
             const float altura = ImGui::GetContentRegionAvail().y - ImGui::GetTextLineHeightWithSpacing() * 1.8f;
@@ -339,8 +367,8 @@ class construcao_janela : public cataimgui::window
             }
             ImGui::PopStyleVar();
             ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
-            ImGui::TextWrapped( "Clique numa construção para ver o que precisa  ·  clique duplo: construir  ·  "
-                                "%s busca  ·  Esc fecha", ctxt.get_desc( "FILTER" ).c_str() );
+            ImGui::TextWrapped( "8/2: escolher  ·  4/6 ou Q/E: aba  ·  5, Enter ou Espaço: construir  ·  o: ordem  ·  "
+                                "%s busca  ·  clique duplo: construir  ·  Esc fecha", ctxt.get_desc( "FILTER" ).c_str() );
             ImGui::PopStyleColor();
         }
 
@@ -359,9 +387,44 @@ class construcao_janela : public cataimgui::window
             return c;
         }
         int aba_calculada = -1;
+        int ordem = 0;            // 0: padrão; 1: mais fácil primeiro; 2: mais difícil primeiro
+        int ordem_calculada = -1;
         construction_category_id categoria_calculada = construction_category_id( "\x01" );
         std::string filtro_calculado = "\x01";
         std::optional<construction_group_str_id> selecionado;
+        bool rolar_sel = false;
+        int aba_forcada = -1;
+    public:
+        // ---------- teclado ----------
+        void mover_selecao( int delta ) {
+            if( visiveis.empty() ) {
+                return;
+            }
+            int k = -1;
+            for( size_t i = 0; i < visiveis.size(); ++i ) {
+                if( selecionado && grupos[visiveis[i]].grupo == *selecionado ) {
+                    k = static_cast<int>( i );
+                }
+            }
+            const int n = static_cast<int>( visiveis.size() );
+            k = k < 0 ? 0 : std::clamp( k + delta, 0, n - 1 );
+            selecionado = grupos[visiveis[k]].grupo;
+            rolar_sel = true;
+        }
+        void trocar_aba( int delta ) {
+            aba_forcada = ( aba + delta + 3 ) % 3;
+            selecionado.reset();
+        }
+        void proxima_ordem() {
+            ordem = ( ordem + 1 ) % 3;
+        }
+        void confirmar() {
+            const info_grupo *g = grupo_selecionado();
+            if( g != nullptr && g->sit == situacao::pode ) {
+                pedido = pedido_construcao{ tipo_pedido::construir, g->grupo };
+            }
+        }
+    private:
 
         // ---------- dados ----------
 
@@ -451,9 +514,11 @@ class construcao_janela : public cataimgui::window
         void atualizar_lista_visivel() {
             const std::string filtro = get_filter();
             const construction_category_id cat = categoria_escolhida();
-            if( filtro == filtro_calculado && aba == aba_calculada && cat == categoria_calculada ) {
+            if( filtro == filtro_calculado && aba == aba_calculada && cat == categoria_calculada &&
+                ordem == ordem_calculada ) {
                 return;
             }
+            ordem_calculada = ordem;
             filtro_calculado = filtro;
             aba_calculada = aba;
             categoria_calculada = cat;
@@ -484,6 +549,29 @@ class construcao_janela : public cataimgui::window
                 if( na_aba( g, aba ) ) {
                     visiveis.push_back( i );
                 }
+            }
+            if( ordem != 0 ) {
+                // Dificuldade = soma dos níveis de habilidade pedidos pela opção mais fácil do grupo.
+                const auto dificuldade = [&]( size_t k ) {
+                    int menor = INT_MAX;
+                    for( const construction *con : grupos[k].opcoes ) {
+                        int soma = 0;
+                        for( const auto &pr : con->required_skills ) {
+                            soma += pr.second;
+                        }
+                        menor = std::min( menor, soma );
+                    }
+                    return menor == INT_MAX ? 0 : menor;
+                };
+                const bool crescente = ordem == 1;
+                std::stable_sort( visiveis.begin(), visiveis.end(), [&]( size_t a, size_t b ) {
+                    const int da = dificuldade( a );
+                    const int db = dificuldade( b );
+                    if( da != db ) {
+                        return crescente ? da < db : da > db;
+                    }
+                    return localized_compare( grupos[a].nome, grupos[b].nome );
+                } );
             }
         }
 
@@ -520,7 +608,8 @@ class construcao_janela : public cataimgui::window
 
         void aba_item( const char *titulo, int indice ) {
             const std::string rotulo = string_format( "%s (%d)###aba%d", titulo, contagem[indice], indice );
-            if( ImGui::BeginTabItem( rotulo.c_str() ) ) {
+            if( ImGui::BeginTabItem( rotulo.c_str(), nullptr,
+                                     aba_forcada == indice ? ImGuiTabItemFlags_SetSelected : 0 ) ) {
                 aba = indice;
                 ImGui::EndTabItem();
             }
@@ -545,11 +634,26 @@ class construcao_janela : public cataimgui::window
             const float altura_linha = std::max( ImGui::GetTextLineHeight() + 12.0f, lado_icone + 8.0f );
             ImGuiListClipper clipper;
             clipper.Begin( static_cast<int>( visiveis.size() ) );
+            int indice_sel = -1;
+            if( rolar_sel ) {
+                for( size_t k = 0; k < visiveis.size(); ++k ) {
+                    if( selecionado && grupos[visiveis[k]].grupo == *selecionado ) {
+                        indice_sel = static_cast<int>( k );
+                    }
+                }
+                if( indice_sel >= 0 ) {
+                    clipper.IncludeItemByIndex( indice_sel );
+                }
+            }
             while( clipper.Step() ) {
                 for( int linha = clipper.DisplayStart; linha < clipper.DisplayEnd; ++linha ) {
                     const info_grupo &g = grupos[visiveis[static_cast<size_t>( linha )]];
                     ImGui::PushID( linha );
                     const bool sel = selecionado && *selecionado == g.grupo;
+                    if( linha == indice_sel ) {
+                        ImGui::SetScrollHereY( 0.4f );
+                        rolar_sel = false;
+                    }
                     // O nome é desenhado à parte, cortado com "…" antes da pílula.
                     if( ImGui::Selectable( "##linha", sel, ImGuiSelectableFlags_AllowDoubleClick,
                                            ImVec2( 0.0f, altura_linha ) ) ) {
@@ -867,6 +971,28 @@ void abrir_tela( const std::optional<tripoint_bub_ms> &alvo )
                 janela.filtrando = true;
             } else if( acao == "RESET_FILTER" || acao == "TEXT.CLEAR" ) {
                 janela.clear_filter();
+            } else if( acao == "TEXT.CONFIRM" ) {
+                janela.confirmar();
+            } else if( acao == "ANY_INPUT" ) {
+                const int ch = janela.ctxt.get_raw_input().get_first_input();
+                const int np = ui_dialogos::tecla_numpad( ch );
+                if( ch == KEY_UP || np == '8' ) {
+                    janela.mover_selecao( -1 );
+                } else if( ch == KEY_DOWN || np == '2' ) {
+                    janela.mover_selecao( 1 );
+                } else if( ch == KEY_PPAGE || np == '9' ) {
+                    janela.mover_selecao( -10 );
+                } else if( ch == KEY_NPAGE || np == '3' ) {
+                    janela.mover_selecao( 10 );
+                } else if( ch == KEY_LEFT || np == '4' || ch == 'q' || np == '7' ) {
+                    janela.trocar_aba( -1 );
+                } else if( ch == KEY_RIGHT || np == '6' || ch == 'e' || ch == '\t' ) {
+                    janela.trocar_aba( 1 );
+                } else if( ch == '\n' || ch == '\r' || ch == KEY_ENTER || ch == ' ' || np == '5' ) {
+                    janela.confirmar();
+                } else if( ch == 'o' ) {
+                    janela.proxima_ordem();
+                }
             }
         }
     }

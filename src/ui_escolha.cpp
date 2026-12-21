@@ -782,13 +782,23 @@ item_location escolha_ui::recipiente_para_guardar()
 item_location escolha_ui::recipiente_para_liquido( const item &liquido, const item *evitar )
 {
     // Quanto do líquido cabe (em porções), com as mesmas regras da tela antiga.
+    // Igual ao Character::pour_into: um recipiente mole dentro de uma bolsa cheia não
+    // consegue crescer, então conta também o espaço da bolsa de fora. (Sem isso, um galão
+    // dentro de uma bolsa lotada aparecia na lista, recebia 0 e o jogo travava pedindo de novo.)
     const auto cabe = [&liquido]( const item_location & loc ) -> int {
         Character *carrier = loc.carrier();
-        if( carrier != nullptr )
+        std::string erro;
+        int n = carrier != nullptr ? loc->get_remaining_capacity_for_liquid( liquido, *carrier, &erro ) :
+                loc->get_remaining_capacity_for_liquid( liquido, loc.where() == item_location::type::map, &erro );
+        if( !erro.empty() )
         {
-            return loc->get_remaining_capacity_for_liquid( liquido, *carrier );
+            return 0;
         }
-        return loc->get_remaining_capacity_for_liquid( liquido, loc.where() == item_location::type::map );
+        if( n > 0 && !loc->all_pockets_rigid() )
+        {
+            n = std::min( n, loc.max_charges_by_parent_recursive( liquido ).value() );
+        }
+        return std::max( n, 0 );
     };
     const units::volume por_porcao = liquido.charges > 0 ? liquido.volume() / liquido.charges : liquido.volume();
     const auto litros = [por_porcao]( int porcoes ) {

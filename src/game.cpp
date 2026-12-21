@@ -1192,6 +1192,8 @@ bool game::start_game()
         debug_menu::do_debug_quick_setup();
         add_msg( m_good, _( "Debug character detected.  Quick setup applied, good luck on the testing!" ) );
     }
+    // Doug Edition: personagem novo começa com a barra de atalhos vazia.
+    atalhos_ui::novo_personagem();
     return true;
 }
 
