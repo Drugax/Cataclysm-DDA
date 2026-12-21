@@ -1,4 +1,5 @@
 #include "ui_atalhos.h"
+#include "traducao_doug.h"
 
 #include <imgui/imgui.h>
 #include <array>
@@ -337,7 +338,7 @@ void guardar_arma( avatar &u )
     item_pocket *bolso = u.best_pocket( arma, &arma ).second;
     if( bolso != nullptr ) {
         static_cast<Character &>( u ).store( bolso, arma );   // avatar::store(JsonOut) esconde este
-        add_msg( m_info, "Você guarda %s.", nome );
+        add_msg( m_info, _d( "Você guarda %s." ), nome );
     } else {
         u.unwield();
     }
@@ -354,14 +355,14 @@ void atalhos_ui::usar( int slot )
     estado_atalhos &e = estado();
     const atalho a = e.slots[slot];
     if( a.tipo.empty() ) {
-        add_msg( m_info, "O atalho %s está vazio. Arraste um item para ele na tela do inventário.",
+        add_msg( m_info, _d( "O atalho %s está vazio. Arraste um item para ele na tela do inventário." ),
                  rotulo_tecla( slot ) );
         return;
     }
     if( eh_feitico( a ) ) {
         spell *sp = feitico_conhecido( a );
         if( sp == nullptr ) {
-            add_msg( m_info, "Você não conhece o feitiço do atalho %s.", rotulo_tecla( slot ) );
+            add_msg( m_info, _d( "Você não conhece o feitiço do atalho %s." ), rotulo_tecla( slot ) );
             return;
         }
         avatar &u = get_avatar();
@@ -371,7 +372,7 @@ void atalhos_ui::usar( int slot )
     }
     std::vector<item_location> locs = carregados_do_atalho( a.tipo );
     if( locs.empty() ) {
-        add_msg( m_info, "Você não está carregando nenhum item do atalho %s.", rotulo_tecla( slot ) );
+        add_msg( m_info, _d( "Você não está carregando nenhum item do atalho %s." ), rotulo_tecla( slot ) );
         return;
     }
     avatar &u = get_avatar();
@@ -425,7 +426,7 @@ void atalhos_ui::usar( int slot )
             }
         }
         if( boas.empty() ) {
-            add_msg( m_info, "Tudo o que você tem de %s está congelado. Espere descongelar ou aqueça.",
+            add_msg( m_info, _d( "Tudo o que você tem de %s está congelado. Espere descongelar ou aqueça." ),
                      remove_color_tags( o_que_se_come( locs.front() )->tname( 1, false ) ) );
             return;
         }
@@ -561,7 +562,7 @@ void atalhos_ui::desenhar_no_inventario( const item_location &arrastando, const 
     estado_atalhos &e = estado();
     const float lado = 44.0f;
     ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
-    ImGui::TextUnformatted( "Atalhos (teclas 1 a 0): arraste um item seu para um quadrado; botão direito limpa." );
+    ImGui::TextUnformatted( _d( "Atalhos (teclas 1 a 0): arraste um item seu para um quadrado; botão direito limpa." ) );
     ImGui::PopStyleColor();
     ImDrawList *dl = ImGui::GetWindowDrawList();
     for( int s = 0; s < total_slots; ++s ) {
@@ -621,8 +622,8 @@ void atalhos_ui::desenhar_para_feiticos( const char *payload )
     estado_atalhos &e = estado();
     const float lado = 44.0f;
     ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
-    ImGui::TextUnformatted( "Atalhos (teclas 1 a 0): arraste um feitiço para um quadrado, ou aperte o número "
-                            "com ele marcado; botão direito limpa." );
+    ImGui::TextUnformatted( _d( "Atalhos (teclas 1 a 0): arraste um feitiço para um quadrado, ou aperte o número "
+                            "com ele marcado; botão direito limpa." ) );
     ImGui::PopStyleColor();
     ImDrawList *dl = ImGui::GetWindowDrawList();
     for( int s = 0; s < total_slots; ++s ) {

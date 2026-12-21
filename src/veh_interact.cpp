@@ -1,4 +1,5 @@
 #include "veh_interact.h"
+#include "traducao_doug.h"
 
 #include <imgui/imgui.h>
 
@@ -695,43 +696,43 @@ std::string motivo_veiculo( task_reason r, char modo )
         case task_reason::INVALID_TARGET:
             switch( modo ) {
                 case 'i':
-                    return "Não dá para instalar nada nesta casa.";
+                    return _d( "Não dá para instalar nada nesta casa." );
                 case 'r':
-                    return "Nada para consertar nesta casa.";
+                    return _d( "Nada para consertar nesta casa." );
                 case 'm':
-                    return "Nenhuma peça com defeito para remendar.";
+                    return _d( "Nenhuma peça com defeito para remendar." );
                 case 'f':
-                    return "Nenhum tanque ou peça para abastecer.";
+                    return _d( "Nenhum tanque ou peça para abastecer." );
                 case 'o':
-                    return "Nenhuma peça para remover nesta casa.";
+                    return _d( "Nenhuma peça para remover nesta casa." );
                 case 's':
-                    return "Nenhum tanque com líquido para sifonar.";
+                    return _d( "Nenhum tanque com líquido para sifonar." );
                 case 'd':
-                    return "Nada para descarregar.";
+                    return _d( "Nada para descarregar." );
                 case 'w':
-                    return "Não há assentos para a tripulação.";
+                    return _d( "Não há assentos para a tripulação." );
                 case 'p':
-                    return "Nenhuma peça desta casa muda de formato.";
+                    return _d( "Nenhuma peça desta casa muda de formato." );
                 case 'a':
-                    return "Nada para etiquetar nesta casa.";
+                    return _d( "Nada para etiquetar nesta casa." );
                 default:
-                    return "Não dá para fazer isso aqui.";
+                    return _d( "Não dá para fazer isso aqui." );
             }
         case task_reason::LACK_TOOLS:
-            return "Faltam ferramentas (ou força para levantar a peça).";
+            return _d( "Faltam ferramentas (ou força para levantar a peça)." );
         case task_reason::NOT_FREE:
-            return "Esta peça segura outras: tire as de cima primeiro.";
+            return _d( "Esta peça segura outras: tire as de cima primeiro." );
         case task_reason::LACK_SKILL:
-            return "Você ainda não tem mecânica suficiente.";
+            return _d( "Você ainda não tem mecânica suficiente." );
         case task_reason::MOVING_VEHICLE:
-            return "O veículo está em movimento.";
+            return _d( "O veículo está em movimento." );
         case task_reason::LOW_MORALE:
-            return "Seu ânimo está baixo demais para trabalhar.";
+            return _d( "Seu ânimo está baixo demais para trabalhar." );
         case task_reason::LOW_LIGHT:
-            return "Está escuro demais para trabalhar.";
+            return _d( "Está escuro demais para trabalhar." );
         case task_reason::UNKNOWN_TASK:
         default:
-            return "Não dá para fazer isso agora.";
+            return _d( "Não dá para fazer isso agora." );
     }
 }
 
@@ -926,7 +927,7 @@ void veh_interact::do_main_loop_novo( map &here )
             for( const fault_id &f : pt.faults() ) {
                 texto_req += "<color_white>" + f->name() + "</color>\n" + f->description() + "\n\n";
             }
-            texto_req += "<color_light_gray>Ao confirmar, você escolhe como remendar e vê o que precisa.</color>";
+            texto_req += _d( "<color_light_gray>Ao confirmar, você escolhe como remendar e vê o que precisa.</color>" );
             req_ok = true;
         }
         if( msg.has_value() ) {
@@ -997,7 +998,7 @@ void veh_interact::do_main_loop_novo( map &here )
         }
         if( !req_ok )
         {
-            aviso = "Ainda falta algo para isso: veja o que está em vermelho na lista ao lado.";
+            aviso = _d( "Ainda falta algo para isso: veja o que está em vermelho na lista ao lado." );
             return false;
         }
         if( modo == "instalar" )
@@ -1103,9 +1104,9 @@ void veh_interact::do_main_loop_novo( map &here )
     // Coluna da direita nos modos: (abas e busca) + lista + requisitos.
     const auto painel_modo = [&]() {
         atualizar_modo();
-        const char *titulo = modo == "instalar" ? "Instalar nesta casa" : modo == "consertar" ?
-                             "Consertar peça desta casa" : modo == "remendar" ? "Remendar defeito (o veículo todo)" :
-                             "Remover peça desta casa";
+        const char *titulo = modo == "instalar" ? _d( "Instalar nesta casa" ) : modo == "consertar" ?
+                             _d( "Consertar peça desta casa" ) : modo == "remendar" ? _d( "Remendar defeito (o veículo todo)" ) :
+                             _d( "Remover peça desta casa" );
         ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::aco.texto_claro );
         ImGui::TextUnformatted( titulo );
         ImGui::PopStyleColor();
@@ -1128,13 +1129,13 @@ void veh_interact::do_main_loop_novo( map &here )
                 ImGui::PopID();
             }
             // Busca.
-            const std::string rotulo_busca = busca.empty() ? std::string( "Buscar peça  /" ) : "Busca: " + busca;
+            const std::string rotulo_busca = busca.empty() ? std::string( _d( "Buscar peça  /" ) ) : _d( "Busca: " ) + busca;
             if( ui_dialogos::pilula( rotulo_busca.c_str(), !busca.empty(), ui_estilo::aco ) ) {
                 pedido = "buscar";
             }
             if( !busca.empty() ) {
                 ImGui::SameLine( 0.0f, 4.0f );
-                if( ui_dialogos::pilula( "Limpar busca", false, ui_estilo::aco ) ) {
+                if( ui_dialogos::pilula( _d( "Limpar busca" ), false, ui_estilo::aco ) ) {
                     busca.clear();
                     pos_modo = 0;
                 }
@@ -1144,10 +1145,10 @@ void veh_interact::do_main_loop_novo( map &here )
         const float alt_lista = std::floor( ImGui::GetContentRegionAvail().y * 0.48f );
         ImGui::BeginChild( "##lista", ImVec2( 0.0f, alt_lista ), true );
         if( n == 0 ) {
-            ui_estilo::suave( modo == "instalar" ? ( busca.empty() ? "Nenhuma peça desta categoria cabe aqui." :
-                              "Nenhuma peça com esse nome." ) : modo == "consertar" ?
-                              "Nada para consertar nesta casa." : modo == "remendar" ? "Nenhuma peça com defeito." :
-                              "Nenhuma peça nesta casa." );
+            ui_estilo::suave( modo == "instalar" ? ( busca.empty() ? _d( "Nenhuma peça desta categoria cabe aqui." ) :
+                              _d( "Nenhuma peça com esse nome." ) ) : modo == "consertar" ?
+                              _d( "Nada para consertar nesta casa." ) : modo == "remendar" ? _d( "Nenhuma peça com defeito." ) :
+                              _d( "Nenhuma peça nesta casa." ) );
         }
         const float alt_linha = std::max( ImGui::GetTextLineHeight() + 8.0f, 28.0f );
         ImGuiListClipper clip;
@@ -1222,7 +1223,7 @@ void veh_interact::do_main_loop_novo( map &here )
         ImGui::BeginChild( "##req", ImVec2( 0.0f, 0.0f ), false );
         if( n > 0 ) {
             ImGui::PushStyleColor( ImGuiCol_Text, req_ok ? ImVec4( 0.45f, 0.80f, 0.42f, 1.0f ) : ui_estilo::cor_falta );
-            ImGui::TextUnformatted( req_ok ? "Você tem o que precisa." : "Falta algo (em vermelho):" );
+            ImGui::TextUnformatted( req_ok ? _d( "Você tem o que precisa." ) : _d( "Falta algo (em vermelho):" ) );
             ImGui::PopStyleColor();
             cataimgui::draw_colored_text( texto_req, c_light_gray,
                                           ui_dialogos::largura_dobra( ImGui::GetContentRegionAvail().x - 8.0f ) );
@@ -1232,8 +1233,8 @@ void veh_interact::do_main_loop_novo( map &here )
 
     // Rodapé nos modos.
     const auto rodape_modo = [&]() {
-        const char *verbo = modo == "instalar" ? "Instalar  (Enter)" : modo == "consertar" ? "Consertar  (Enter)" :
-                            modo == "remendar" ? "Remendar  (Enter)" : "Remover  (Enter)";
+        const char *verbo = modo == "instalar" ? _d( "Instalar  (Enter)" ) : modo == "consertar" ? _d( "Consertar  (Enter)" ) :
+                            modo == "remendar" ? _d( "Remendar  (Enter)" ) : _d( "Remover  (Enter)" );
         if( !req_ok || tamanho_lista() == 0 ) {
             ImGui::PushStyleVar( ImGuiStyleVar_Alpha, 0.45f );
         }
@@ -1244,7 +1245,7 @@ void veh_interact::do_main_loop_novo( map &here )
             ImGui::PopStyleVar();
         }
         ImGui::SameLine( 0.0f, 8.0f );
-        if( ui_estilo::botao_secundario( "Voltar  (Esc)", ImVec2( 0.0f, 0.0f ) ) ) {
+        if( ui_estilo::botao_secundario( _d( "Voltar  (Esc)" ), ImVec2( 0.0f, 0.0f ) ) ) {
             pedido = "voltar";
         }
         if( !aviso.empty() ) {
@@ -1253,8 +1254,8 @@ void veh_interact::do_main_loop_novo( map &here )
             ImGui::PopStyleColor();
         } else {
             ui_estilo::suave( modo == "instalar" ?
-                              "8/2 ou setas: escolher  ·  7/9, Q/E ou Tab: categoria  ·  /: buscar  ·  Enter ou 5: instalar  ·  clique numa casa para mudar de lugar" :
-                              "8/2 ou setas: escolher  ·  Enter ou 5: confirmar  ·  clique numa casa para mudar de lugar  ·  Esc: voltar" );
+                              _d( "8/2 ou setas: escolher  ·  7/9, Q/E ou Tab: categoria  ·  /: buscar  ·  Enter ou 5: instalar  ·  clique numa casa para mudar de lugar" ) :
+                              _d( "8/2 ou setas: escolher  ·  Enter ou 5: confirmar  ·  clique numa casa para mudar de lugar  ·  Esc: voltar" ) );
         }
     };
 
@@ -1272,7 +1273,7 @@ void veh_interact::do_main_loop_novo( map &here )
             ImGui::PopStyleColor();
             ImGui::SameLine( 0.0f, 14.0f );
             const bool seu = veh->is_owned_by( player_character, true );
-            const std::string dono = seu ? std::string( "seu" ) : "de " + veh->get_owner_name();
+            const std::string dono = seu ? std::string( "seu" ) : _d( "de " ) + veh->get_owner_name();
             ui_estilo::pilula( dono.c_str(), seu ? ui_estilo::verde.fundo_suave : ui_estilo::cor_falta_fundo,
                                seu ? ui_estilo::verde.texto_claro : ui_estilo::cor_falta );
             ImGui::SameLine( 0.0f, 8.0f );
@@ -1280,21 +1281,21 @@ void veh_interact::do_main_loop_novo( map &here )
             // Palavras mais claras que as da tradução ("demolido(a)"…).
             std::string palavra = remove_color_tags( total_durability_text );
             if( palavra == _( "like new" ) ) {
-                palavra = "como novo";
+                palavra = _d( "como novo" );
             } else if( palavra == _( "dented" ) ) {
                 palavra = "amassado";
             } else if( palavra == _( "battered" ) ) {
-                palavra = "bem estragado";
+                palavra = _d( "bem estragado" );
             } else if( palavra == _( "wrecked" ) ) {
-                palavra = "muito destruído";
+                palavra = _d( "muito destruído" );
             } else if( palavra == _( "destroyed" ) ) {
-                palavra = "em pedaços";
+                palavra = _d( "em pedaços" );
             }
-            const std::string estado = "estado: " + palavra;
+            const std::string estado = _d( "estado: " ) + palavra;
             ImVec4 cor_estado = cataimgui::imvec4_from_color( c );
             ui_estilo::pilula( estado.c_str(), ui_estilo::cor_cartao_claro, cor_estado );
             // Fechar, à direita.
-            const char *fechar = "Fechar  (Esc)";
+            const char *fechar = _d( "Fechar  (Esc)" );
             const float lf = ImGui::CalcTextSize( fechar ).x + 28.0f;
             ImGui::SameLine( ImGui::GetContentRegionMax().x - lf );
             if( ui_estilo::botao_secundario( fechar, ImVec2( lf, 0.0f ) ) ) {
@@ -1420,11 +1421,11 @@ void veh_interact::do_main_loop_novo( map &here )
             ImGui::Spacing();
             ui_dialogos::cartao( "##casa", true, ui_estilo::aco, [&]() {
                 ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::aco.texto_claro );
-                ImGui::TextUnformatted( "Nesta casa" );
+                ImGui::TextUnformatted( _d( "Nesta casa" ) );
                 ImGui::PopStyleColor();
                 if( cpart < 0 || parts_here.empty() ) {
                     const std::string chao = remove_color_tags( terrain_here.name() );
-                    ui_estilo::suave( ( "Vazia (" + chao + "). Dá para instalar peças aqui se estiver ao lado do veículo." ).c_str() );
+                    ui_estilo::suave( ( _d( "Vazia (" ) + chao + _d( "). Dá para instalar peças aqui se estiver ao lado do veículo." ) ).c_str() );
                     return;
                 }
                 for( const int i : parts_here ) {
@@ -1491,18 +1492,18 @@ void veh_interact::do_main_loop_novo( map &here )
             const bool terra = !veh->wheelcache.empty() || !barco;
             ui_dialogos::cartao( "##resumo", false, ui_estilo::aco, [&]() {
                 ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::aco.texto_claro );
-                ImGui::TextUnformatted( "Resumo" );
+                ImGui::TextUnformatted( _d( "Resumo" ) );
                 ImGui::PopStyleColor();
                 if( terra ) {
-                    linha_valor( "Velocidade", vel( veh->safe_ground_velocity( here, false ) ) + " segura · " +
-                                 vel( veh->max_ground_velocity( here, false ) ) + " máx." );
-                    linha_valor( "Aceleração", vel( veh->ground_acceleration( here, false ) ) + " por segundo" );
+                    linha_valor( _d( "Velocidade" ), vel( veh->safe_ground_velocity( here, false ) ) + _d( " segura · " ) +
+                                 vel( veh->max_ground_velocity( here, false ) ) + _d( " máx." ) );
+                    linha_valor( _d( "Aceleração" ), vel( veh->ground_acceleration( here, false ) ) + _d( " por segundo" ) );
                 }
                 if( barco ) {
-                    linha_valor( "Na água", vel( veh->safe_water_velocity( here, false ) ) + " segura · " +
-                                 vel( veh->max_water_velocity( here, false ) ) + " máx." );
+                    linha_valor( _d( "Na água" ), vel( veh->safe_water_velocity( here, false ) ) + _d( " segura · " ) +
+                                 vel( veh->max_water_velocity( here, false ) ) + _d( " máx." ) );
                 }
-                linha_valor( "Peso", string_format( "%.0f %s", convert_weight( veh->total_mass( here ) ),
+                linha_valor( _d( "Peso" ), string_format( "%.0f %s", convert_weight( veh->total_mass( here ) ),
                                                     weight_units() ) );
                 units::volume total = 0_ml;
                 units::volume livre = 0_ml;
@@ -1511,22 +1512,22 @@ void veh_interact::do_main_loop_novo( map &here )
                     total += vs.max_volume();
                     livre += vs.free_volume();
                 }
-                linha_valor( "Carga", string_format( "%s de %s %s", format_volume( total - livre ),
+                linha_valor( _d( "Carga" ), string_format( _d( "%s de %s %s" ), format_volume( total - livre ),
                                                      format_volume( total ), volume_units_abbr() ) );
                 // Rodas (mesma lógica da tela antiga, em palavras simples).
                 std::string rodas;
                 ImVec4 cor_rodas = ImVec4( 0.45f, 0.80f, 0.42f, 1.0f );
                 const float direcao = veh->steering_effectiveness( here );
                 if( !veh->sufficient_wheel_config() ) {
-                    rodas = barco ? "sem rodas (só água)" : "faltam rodas";
+                    rodas = barco ? _d( "sem rodas (só água)" ) : _d( "faltam rodas" );
                 } else if( !veh->balanced_wheel_config( here ) ) {
                     rodas = "desequilibradas";
                 } else if( direcao < 0 ) {
-                    rodas = "sem direção";
+                    rodas = _d( "sem direção" );
                 } else if( direcao < 0.033 ) {
-                    rodas = "direção quebrada";
+                    rodas = _d( "direção quebrada" );
                 } else if( direcao < 0.5 ) {
-                    rodas = "direção ruim";
+                    rodas = _d( "direção ruim" );
                 } else {
                     rodas = "boas";
                 }
@@ -1534,15 +1535,15 @@ void veh_interact::do_main_loop_novo( map &here )
                     cor_rodas = ui_estilo::cor_falta;
                 }
                 if( terra ) {
-                    linha_valor( "Rodas", rodas, cor_rodas );
+                    linha_valor( _d( "Rodas" ), rodas, cor_rodas );
                 }
                 if( barco ) {
-                    linha_valor( "Flutua", veh->can_float( here ) ? "sim" : "não, afunda",
+                    linha_valor( _d( "Flutua" ), veh->can_float( here ) ? "sim" : _d( "não, afunda" ),
                                  veh->can_float( here ) ? ImVec4( 0.45f, 0.80f, 0.42f, 1.0f ) : ui_estilo::cor_falta );
                 }
                 vehicle_part *pior = get_most_damaged_part();
                 if( pior != nullptr && pior->damage_percent() > 0.0 ) {
-                    linha_valor( "Mais estragada", remove_color_tags( pior->name( false ) ),
+                    linha_valor( _d( "Mais estragada" ), remove_color_tags( pior->name( false ) ),
                                  cor_saude( pior->is_broken() ? 0.0 : 1.0 - pior->damage_percent() ) );
                 }
             } );
@@ -1562,10 +1563,10 @@ void veh_interact::do_main_loop_novo( map &here )
             ImGui::Spacing();
             ui_dialogos::cartao( "##energia", false, ui_estilo::aco, [&]() {
                 ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::aco.texto_claro );
-                ImGui::TextUnformatted( "Combustível e energia" );
+                ImGui::TextUnformatted( _d( "Combustível e energia" ) );
                 ImGui::PopStyleColor();
                 if( tanques.empty() ) {
-                    ui_estilo::suave( "Sem tanques nem baterias." );
+                    ui_estilo::suave( _d( "Sem tanques nem baterias." ) );
                 }
                 for( const int i : tanques ) {
                     const vehicle_part &p = veh->part( i );
@@ -1575,7 +1576,7 @@ void veh_interact::do_main_loop_novo( map &here )
                     std::string nome = remove_color_tags( p.name( false ) );
                     std::string conteudo;
                     if( p.is_battery() ) {
-                        conteudo = string_format( "%d de %d kJ", tem, cabe );
+                        conteudo = string_format( _d( "%d de %d kJ" ), tem, cabe );
                     } else if( tem > 0 && !p.ammo_current().is_null() ) {
                         conteudo = item::nname( p.ammo_current() );
                     } else {
@@ -1594,10 +1595,10 @@ void veh_interact::do_main_loop_novo( map &here )
             ImGui::Spacing();
             ui_dialogos::cartao( "##motores", false, ui_estilo::aco, [&]() {
                 ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::aco.texto_claro );
-                ImGui::TextUnformatted( motores.size() == 1 ? "Motor" : "Motores" );
+                ImGui::TextUnformatted( motores.size() == 1 ? _d( "Motor" ) : _d( "Motores" ) );
                 ImGui::PopStyleColor();
                 if( motores.empty() ) {
-                    ui_estilo::suave( "Nenhum motor." );
+                    ui_estilo::suave( _d( "Nenhum motor." ) );
                 }
                 for( const int i : motores ) {
                     const vehicle_part &p = veh->part( i );
@@ -1632,13 +1633,13 @@ void veh_interact::do_main_loop_novo( map &here )
             }
             std::string motivo = motivo_veiculo( r, ac.modo );
             if( ac.precisa_dono && !owned_by_player ) {
-                motivo = "O veículo não é seu.";
+                motivo = _d( "O veículo não é seu." );
             }
             // Instalar, consertar, remendar e remover abrem a lista mesmo faltando algo
             // (para ver o que precisa); só ficam apagados sem nada a fazer.
             const bool abre_lista = ac.modo == 'i' || ac.modo == 'r' || ac.modo == 'm' || ac.modo == 'o';
             const bool apagado = !motivo.empty() && !( abre_lista && r != task_reason::INVALID_TARGET );
-            const std::string texto = string_format( "%s  %c", ac.rotulo, ac.tecla );
+            const std::string texto = string_format( "%s  %c", _d( ac.rotulo ), ac.tecla );
             if( k > 0 ) {
                 const float prox = ImGui::CalcTextSize( texto.c_str() ).x + 30.0f;
                 if( ImGui::GetItemRectMax().x + prox < ImGui::GetWindowPos().x + ImGui::GetContentRegionMax().x ) {
@@ -1667,7 +1668,7 @@ void veh_interact::do_main_loop_novo( map &here )
             ImGui::TextUnformatted( linha_aviso.c_str() );
             ImGui::PopStyleColor();
         } else {
-            ui_estilo::suave( "Setas ou teclado numérico: mover na grade  ·  clique numa casa  ·  letra: ação  ·  Esc: sair" );
+            ui_estilo::suave( _d( "Setas ou teclado numérico: mover na grade  ·  clique numa casa  ·  letra: ação  ·  Esc: sair" ) );
         }
     };
 
@@ -1687,7 +1688,7 @@ void veh_interact::do_main_loop_novo( map &here )
         if( ac->precisa_dono && !owned_by_player )
         {
             if( owner_fac ) {
-                aviso = string_format( "Este veículo é de: %s.", _( owner_fac->name ) );
+                aviso = string_format( _d( "Este veículo é de: %s." ), _( owner_fac->name ) );
             }
             return false;
         }
@@ -1723,7 +1724,7 @@ void veh_interact::do_main_loop_novo( map &here )
                 }
             }
             if( need_repair.empty() ) {
-                aviso = "Nenhuma peça estragada que dê para consertar.";
+                aviso = _d( "Nenhuma peça estragada que dê para consertar." );
                 return false;
             }
             entrar_modo( id );
@@ -1802,7 +1803,7 @@ void veh_interact::do_main_loop_novo( map &here )
                 finish = confirmar_modo();
             } else if( p == "buscar" ) {
                 jan.esconder( true );
-                const std::optional<std::string> t = ui_dialogos::digitar( "Buscar peça", "Parte do nome da peça:",
+                const std::optional<std::string> t = ui_dialogos::digitar( _d( "Buscar peça" ), _d( "Parte do nome da peça:" ),
                                                      busca, 100, false );
                 jan.esconder( false );
                 if( t ) {

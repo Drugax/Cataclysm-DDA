@@ -1,4 +1,5 @@
 #include "avatar.h" // IWYU pragma: associated
+#include "traducao_doug.h"
 
 #include <algorithm>
 #include <climits>
@@ -5293,7 +5294,7 @@ static float previa_no_canto( const avatar &u, const profession *p, float lado )
                                           lado - 12.0f, dl ) ) {
         return 0.0f;
     }
-    const char *t = "prévia";
+    const char *t = _d( "prévia" );
     const ImVec2 ts = ImGui::CalcTextSize( t );
     dl->AddText( ImVec2( x + ( lado - ts.x ) * 0.5f, y + lado + 1.0f ), ImGui::GetColorU32( ui_estilo::cor_suave ), t );
     return lado + 12.0f;
@@ -5314,12 +5315,12 @@ struct item_lista {
 std::string texto_pontos( int p )
 {
     if( p > 0 ) {
-        return string_format( p == 1 ? "custa %d ponto" : "custa %d pontos", p );
+        return string_format( p == 1 ? _d( "custa %d ponto" ) : _d( "custa %d pontos" ), p );
     }
     if( p < 0 ) {
-        return string_format( -p == 1 ? "dá %d ponto" : "dá %d pontos", -p );
+        return string_format( -p == 1 ? _d( "dá %d ponto" ) : _d( "dá %d pontos" ), -p );
     }
-    return "grátis";
+    return _d( "grátis" );
 }
 
 class janela_lista : public cataimgui::window
@@ -5363,7 +5364,7 @@ class janela_lista : public cataimgui::window
             pool = p;
         }
         bool sem_pontos_nos_cartoes = false;   // a lista não mostra "custa/dá pontos"
-        std::string texto_proximo = "Próximo";
+        std::string texto_proximo = _d( "Próximo" );
 
         void draw() override {
             const ui_estilo::escopo estilo( tema );
@@ -5502,8 +5503,8 @@ class janela_lista : public cataimgui::window
             ImGui::PopStyleVar();
             ImGui::PopStyleColor();
             ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
-            ImGui::TextUnformatted( "Setas ou 8/2: escolher  ·  Enter, Espaço ou 5: escolher este  ·  7/9, Q/E ou Tab: etapa anterior/próxima  ·  "
-                                    "G: gênero  ·  S: ordenar  ·  / ou F: buscar  ·  Esc: voltar ao menu" );
+            ImGui::TextUnformatted( _d( "Setas ou 8/2: escolher  ·  Enter, Espaço ou 5: escolher este  ·  7/9, Q/E ou Tab: etapa anterior/próxima  ·  "
+                                    "G: gênero  ·  S: ordenar  ·  / ou F: buscar  ·  Esc: voltar ao menu" ) );
             ImGui::PopStyleColor();
         }
 
@@ -5516,8 +5517,8 @@ class janela_lista : public cataimgui::window
 
         void cabecalho() {
             // Etapas, em pílulas clicáveis.
-            static const char *nomes[] = { "Pontos", "Cenário", "Profissão", "Passado", "Atributos",
-                                           "Características", "Habilidades", "Descrição"
+            const char *nomes[] = { _d( "Pontos" ), _d( "Cenário" ), _d( "Profissão" ), _d( "Passado" ), _d( "Atributos" ),
+                                           _d( "Características" ), _d( "Habilidades" ), _d( "Descrição" )
                                          };
             const int atual = tabs.position.cur_index();
             for( int i = 0; i < 8; ++i ) {
@@ -5537,11 +5538,11 @@ class janela_lista : public cataimgui::window
                 ImGui::PopStyleColor( 2 );
             }
             ImGui::SameLine( ImGui::GetContentRegionMax().x - 380.0f );
-            if( ui_estilo::botao_secundario( "Voltar ao menu", ImVec2( 140.0f, 0.0f ) ) ) {
+            if( ui_estilo::botao_secundario( _d( "Voltar ao menu" ), ImVec2( 140.0f, 0.0f ) ) ) {
                 acao = "QUIT";
             }
             ImGui::SameLine( 0.0f, 6.0f );
-            if( ui_estilo::botao_secundario( "Anterior", ImVec2( 110.0f, 0.0f ) ) ) {
+            if( ui_estilo::botao_secundario( _d( "Anterior" ), ImVec2( 110.0f, 0.0f ) ) ) {
                 acao = "PREV_TAB";
             }
             ImGui::SameLine( 0.0f, 6.0f );
@@ -5556,11 +5557,11 @@ class janela_lista : public cataimgui::window
                 ImGui::SameLine( 0.0f, 24.0f );
             } else {
                 ImGui::AlignTextToFramePadding();
-                ui_estilo::suave( "Pontos livres (sem limite)" );
+                ui_estilo::suave( _d( "Pontos livres (sem limite)" ) );
                 ImGui::SameLine( 0.0f, 24.0f );
             }
             ImGui::AlignTextToFramePadding();
-            ui_estilo::suave( "Gênero:" );
+            ui_estilo::suave( _d( "Gênero:" ) );
             ImGui::SameLine();
             const auto pilula = [&]( const char *t, bool ligado, const char *a ) {
                 ImGui::PushStyleColor( ImGuiCol_Button, ligado ? tema.destaque : ui_estilo::cor_cartao_claro );
@@ -5573,12 +5574,12 @@ class janela_lista : public cataimgui::window
                 ImGui::PopStyleVar();
                 ImGui::PopStyleColor( 2 );
             };
-            pilula( "Homem", u.male, "CHANGE_GENDER" );
+            pilula( _d( "Homem" ), u.male, "CHANGE_GENDER" );
             ImGui::SameLine( 0.0f, 4.0f );
-            pilula( "Mulher", !u.male, "CHANGE_GENDER" );
+            pilula( _d( "Mulher" ), !u.male, "CHANGE_GENDER" );
             ImGui::SameLine( 0.0f, 20.0f );
             ImGui::AlignTextToFramePadding();
-            ui_estilo::suave( "Roupas iniciais:" );
+            ui_estilo::suave( _d( "Roupas iniciais:" ) );
             ImGui::SameLine();
             pilula( "masculinas", outfit, "CHANGE_OUTFIT" );
             ImGui::SameLine( 0.0f, 4.0f );
@@ -5639,10 +5640,10 @@ class janela_lista : public cataimgui::window
                 ImGui::PopStyleColor();
                 std::string l2 = sem_pontos_nos_cartoes ? std::string() : texto_pontos( it.pontos );
                 if( it.ativo ) {
-                    l2 = l2.empty() ? std::string( "escolhido" ) : "escolhido  ·  " + l2;
+                    l2 = l2.empty() ? std::string( "escolhido" ) : _d( "escolhido  ·  " ) + l2;
                 }
                 if( !it.disponivel ) {
-                    l2 += "  ·  indisponível";
+                    l2 += _d( "  ·  indisponível" );
                 }
                 dl->AddText( ImVec2( x, y2 ), ImGui::GetColorU32( it.pontos > 0 ? ImVec4( 0.93f, 0.6f, 0.5f, 1.0f ) :
                              it.pontos < 0 ? ImVec4( 0.55f, 0.85f, 0.55f, 1.0f ) : ui_estilo::cor_suave ), l2.c_str() );
@@ -5812,7 +5813,7 @@ bool navegar( tab_manager &tabs, const std::string &acao, janela_lista &j )
 static void set_scenario_novo( tab_manager &tabs, avatar &u, pool_type pool )
 {
     using namespace nova_criacao;
-    janela_lista j( tabs, u, pool, "cenário" );
+    janela_lista j( tabs, u, pool, _d( "cenário" ) );
     std::vector<const scenario *> lista;
     std::string filtro_visto = "\x01";
     bool recalc = true;
@@ -5860,7 +5861,7 @@ static void set_scenario_novo( tab_manager &tabs, avatar &u, pool_type pool )
     };
     j.detalhe = [&]() {
         if( lista.empty() ) {
-            ui_estilo::suave( "Nenhum cenário encontrado com essa busca." );
+            ui_estilo::suave( _d( "Nenhum cenário encontrado com essa busca." ) );
             return;
         }
         const scenario *s = lista[std::clamp( j.marcada, 0, static_cast<int>( lista.size() ) - 1 )];
@@ -5869,32 +5870,32 @@ static void set_scenario_novo( tab_manager &tabs, avatar &u, pool_type pool )
         if( pool != pool_type::FREEFORM ) {
             const ret_val<void> pode = s->can_afford( *get_scenario(), skill_points_left( u, pool ) );
             if( !pode.success() ) {
-                texto( "Você não tem pontos suficientes para este cenário.", ui_estilo::cor_falta );
+                texto( _d( "Você não tem pontos suficientes para este cenário." ), ui_estilo::cor_falta );
             }
         }
         ImGui::Spacing();
-        if( ui_estilo::botao_principal( s == get_scenario() ? "Este é o cenário escolhido" : "Escolher este cenário", tema,
+        if( ui_estilo::botao_principal( s == get_scenario() ? _d( "Este é o cenário escolhido" ) : _d( "Escolher este cenário" ), tema,
                                         ImVec2( 260.0f, 0.0f ) ) ) {
             j.acao = "CONFIRM";
         }
-        secao( "História" );
+        secao( _d( "História" ) );
         texto( s->description( u.male ) );
         const std::optional<achievement_id> req = s->get_requirement();
         const bool sem_cidade = s->has_flag( "CITY_START" ) && !scenario_sorter.cities_enabled;
         if( req.has_value() || sem_cidade ) {
-            secao( "Requisitos" );
+            secao( _d( "Requisitos" ) );
             if( sem_cidade ) {
-                texto( "Não dá para usar neste mundo: ele foi criado sem cidades.", ui_estilo::cor_falta );
+                texto( _d( "Não dá para usar neste mundo: ele foi criado sem cidades." ), ui_estilo::cor_falta );
             }
             if( req.has_value() ) {
                 const ret_val<void> pode = s->can_pick();
-                texto( pode.success() ? string_format( "Conquista \"%s\" concluída.", req.value()->name() ) : pode.str(),
+                texto( pode.success() ? string_format( _d( "Conquista \"%s\" concluída." ), req.value()->name() ) : pode.str(),
                        pode.success() ? ImVec4( 0.55f, 0.85f, 0.55f, 1.0f ) : ui_estilo::cor_falta );
             }
         }
-        secao( "Onde começa" );
-        texto( string_format( "%s  (%d lugares possíveis)", s->start_name(), s->start_location_count() ) );
-        secao( "Profissões" );
+        secao( _d( "Onde começa" ) );
+        texto( string_format( _d( "%s  (%d lugares possíveis)" ), s->start_name(), s->start_location_count() ) );
+        secao( _d( "Profissões" ) );
         {
             auto psorter = profession_sorter;
             psorter.sort_by_points = true;
@@ -5902,34 +5903,34 @@ static void set_scenario_novo( tab_manager &tabs, avatar &u, pool_type pool )
             std::string t = remove_color_tags( s->prof_count_str() );
             if( !permitidas.empty() ) {
                 const auto padrao = *std::min_element( permitidas.begin(), permitidas.end(), psorter );
-                t += "  ·  padrão: " + padrao->gender_appropriate_name( u.male );
+                t += _d( "  ·  padrão: " ) + padrao->gender_appropriate_name( u.male );
             }
             texto( t );
         }
         if( s->vehicle() ) {
-            secao( "Veículo" );
+            secao( _d( "Veículo" ) );
             texto( s->vehicle()->name.translated() );
         }
-        secao( "Datas" );
-        texto( string_format( "Começo do cataclismo: %s", to_string( s->start_of_cataclysm() ) ) );
-        texto( string_format( "Começo do jogo: %s", to_string( s->start_of_game() ) ) );
+        secao( _d( "Datas" ) );
+        texto( string_format( _d( "Começo do cataclismo: %s" ), to_string( s->start_of_cataclysm() ) ) );
+        texto( string_format( _d( "Começo do jogo: %s" ), to_string( s->start_of_game() ) ) );
         {
             // Três botões dividindo a largura (cabem em qualquer tamanho de tela).
             const float l = ( ImGui::GetContentRegionAvail().x - 12.0f ) / 3.0f;
-            if( ui_estilo::botao_secundario( "Mudar começo do cataclismo", ImVec2( l, 0.0f ) ) ) {
+            if( ui_estilo::botao_secundario( _d( "Mudar começo do cataclismo" ), ImVec2( l, 0.0f ) ) ) {
                 j.acao = "CHANGE_START_OF_CATACLYSM";
             }
             ImGui::SameLine( 0.0f, 6.0f );
-            if( ui_estilo::botao_secundario( "Mudar começo do jogo", ImVec2( l, 0.0f ) ) ) {
+            if( ui_estilo::botao_secundario( _d( "Mudar começo do jogo" ), ImVec2( l, 0.0f ) ) ) {
                 j.acao = "CHANGE_START_OF_GAME";
             }
             ImGui::SameLine( 0.0f, 6.0f );
-            if( ui_estilo::botao_secundario( "Restaurar datas", ImVec2( l, 0.0f ) ) ) {
+            if( ui_estilo::botao_secundario( _d( "Restaurar datas" ), ImVec2( l, 0.0f ) ) ) {
                 j.acao = "RESET_CALENDAR";
             }
         }
         if( !s->missions().empty() ) {
-            secao( "Missões" );
+            secao( _d( "Missões" ) );
             std::vector<std::string> m;
             for( const mission_type_id &mid : s->missions() ) {
                 m.push_back( mission_type::get( mid )->tname() );
@@ -5937,9 +5938,9 @@ static void set_scenario_novo( tab_manager &tabs, avatar &u, pool_type pool )
             etiquetas( m );
         }
         static const std::vector<std::pair<std::string, std::string>> marcas = {
-            { "FIRE_START", "Fogo por perto" }, { "SUR_START", "Zumbis por perto" },
-            { "HELI_CRASH", "Ferimentos nos membros" }, { "LONE_START", "Sem companheiro inicial" },
-            { "BORDERED", "Cercado por um muro enorme" }
+            { "FIRE_START", _d( "Fogo por perto" ) }, { "SUR_START", _d( "Zumbis por perto" ) },
+            { "HELI_CRASH", _d( "Ferimentos nos membros" ) }, { "LONE_START", _d( "Sem companheiro inicial" ) },
+            { "BORDERED", _d( "Cercado por um muro enorme" ) }
         };
         std::vector<std::string> m;
         for( const auto &par : marcas ) {
@@ -5948,7 +5949,7 @@ static void set_scenario_novo( tab_manager &tabs, avatar &u, pool_type pool )
             }
         }
         if( !m.empty() ) {
-            secao( "Atenção" );
+            secao( _d( "Atenção" ) );
             etiquetas( m, ImVec4( 0.95f, 0.7f, 0.45f, 1.0f ) );
         }
     };
@@ -6067,7 +6068,7 @@ static void grade_itens( const std::vector<itens_profissao::um> &v )
 static void set_profession_novo( tab_manager &tabs, avatar &u, pool_type pool )
 {
     using namespace nova_criacao;
-    janela_lista j( tabs, u, pool, "profissão" );
+    janela_lista j( tabs, u, pool, _d( "profissão" ) );
     std::vector<profession_id> lista;
     std::map<std::string, itens_profissao> cache_itens;
     std::string filtro_visto = "\x01";
@@ -6129,7 +6130,7 @@ static void set_profession_novo( tab_manager &tabs, avatar &u, pool_type pool )
     };
     j.detalhe = [&]() {
         if( lista.empty() ) {
-            ui_estilo::suave( "Nenhuma profissão encontrada com essa busca." );
+            ui_estilo::suave( _d( "Nenhuma profissão encontrada com essa busca." ) );
             return;
         }
         const profession_id &pid = lista[std::clamp( j.marcada, 0, static_cast<int>( lista.size() ) - 1 )];
@@ -6138,21 +6139,21 @@ static void set_profession_novo( tab_manager &tabs, avatar &u, pool_type pool )
         if( pool != pool_type::FREEFORM ) {
             const ret_val<void> pode = p.can_afford( u, skill_points_left( u, pool ) );
             if( !pode.success() ) {
-                texto( "Você não tem pontos suficientes para esta profissão.", ui_estilo::cor_falta );
+                texto( _d( "Você não tem pontos suficientes para esta profissão." ), ui_estilo::cor_falta );
             }
         }
         if( !p.can_pick().success() ) {
             texto( p.can_pick().str(), ui_estilo::cor_falta );
         }
         ImGui::Spacing();
-        if( ui_estilo::botao_principal( &p == u.prof ? "Esta é a profissão escolhida" : "Escolher esta profissão", tema,
+        if( ui_estilo::botao_principal( &p == u.prof ? _d( "Esta é a profissão escolhida" ) : _d( "Escolher esta profissão" ), tema,
                                         ImVec2( 260.0f, 0.0f ) ) ) {
             j.acao = "CONFIRM";
         }
-        secao( "História" );
+        secao( _d( "História" ) );
         texto( p.description( u.male ) );
 
-        secao( "Habilidades" );
+        secao( _d( "Habilidades" ) );
         {
             std::vector<std::string> v;
             for( const auto &sl : p.skills() ) {
@@ -6162,7 +6163,7 @@ static void set_profession_novo( tab_manager &tabs, avatar &u, pool_type pool )
         }
         const auto traits = p.get_locked_traits();
         if( !traits.empty() ) {
-            secao( "Características" );
+            secao( _d( "Características" ) );
             std::vector<std::string> v;
             for( const trait_and_var &t : traits ) {
                 v.push_back( t.name() );
@@ -6170,22 +6171,22 @@ static void set_profession_novo( tab_manager &tabs, avatar &u, pool_type pool )
             etiquetas( v );
         }
         const itens_profissao &ip = itens_de( pid );
-        secao( "Na mão" );
+        secao( _d( "Na mão" ) );
         grade_itens( ip.mao );
-        secao( "Vestindo" );
+        secao( _d( "Vestindo" ) );
         grade_itens( ip.vestido );
-        secao( "Na bolsa" );
+        secao( _d( "Na bolsa" ) );
         grade_itens( ip.bolsa );
 
         if( !p.ma_known().empty() || !p.ma_choices().empty() ) {
-            secao( "Artes marciais" );
+            secao( _d( "Artes marciais" ) );
             std::vector<std::string> v;
             for( const matype_id &ma : p.ma_known() ) {
                 v.push_back( ma.obj().name.translated() );
             }
             etiquetas( v );
             if( !p.ma_choices().empty() ) {
-                ui_estilo::suave( string_format( "E escolhe %d entre:", p.ma_choice_amount ).c_str() );
+                ui_estilo::suave( string_format( _d( "E escolhe %d entre:" ), p.ma_choice_amount ).c_str() );
                 std::vector<std::string> c;
                 for( const matype_id &ma : p.ma_choices() ) {
                     c.push_back( ma.obj().name.translated() );
@@ -6194,7 +6195,7 @@ static void set_profession_novo( tab_manager &tabs, avatar &u, pool_type pool )
             }
         }
         if( !p.CBMs().empty() ) {
-            secao( "Biônicos" );
+            secao( _d( "Biônicos" ) );
             std::vector<std::string> v;
             for( const bionic_id &b : p.CBMs() ) {
                 v.push_back( b->name.translated() );
@@ -6202,7 +6203,7 @@ static void set_profession_novo( tab_manager &tabs, avatar &u, pool_type pool )
             etiquetas( v );
         }
         if( !p.proficiencies().empty() ) {
-            secao( "Proficiências" );
+            secao( _d( "Proficiências" ) );
             std::vector<std::string> v;
             for( const proficiency_id &pr : p.proficiencies() ) {
                 v.push_back( pr->name() );
@@ -6210,15 +6211,15 @@ static void set_profession_novo( tab_manager &tabs, avatar &u, pool_type pool )
             etiquetas( v );
         }
         if( !p.spells().empty() ) {
-            secao( "Feitiços" );
+            secao( _d( "Feitiços" ) );
             std::vector<std::string> v;
             for( const std::pair<const spell_id, int> &sp : p.spells() ) {
-                v.push_back( string_format( "%s (nível %d)", sp.first->name.translated(), sp.second ) );
+                v.push_back( string_format( _d( "%s (nível %d)" ), sp.first->name.translated(), sp.second ) );
             }
             etiquetas( v );
         }
         if( !p.addictions().empty() ) {
-            secao( "Vícios" );
+            secao( _d( "Vícios" ) );
             std::vector<std::string> v;
             for( const addiction &a : p.addictions() ) {
                 v.push_back( string_format( "%s (%d)", a.type->get_name().translated(), a.intensity ) );
@@ -6226,7 +6227,7 @@ static void set_profession_novo( tab_manager &tabs, avatar &u, pool_type pool )
             etiquetas( v, ImVec4( 0.95f, 0.7f, 0.45f, 1.0f ) );
         }
         if( !p.pets().empty() ) {
-            secao( "Animais" );
+            secao( _d( "Animais" ) );
             std::vector<std::string> v;
             for( const auto &pet : p.pets() ) {
                 monster mon( pet );
@@ -6235,11 +6236,11 @@ static void set_profession_novo( tab_manager &tabs, avatar &u, pool_type pool )
             etiquetas( v );
         }
         if( p.vehicle() ) {
-            secao( "Veículo" );
+            secao( _d( "Veículo" ) );
             texto( p.vehicle()->name.translated() );
         }
         if( !p.missions().empty() ) {
-            secao( "Missões" );
+            secao( _d( "Missões" ) );
             std::vector<std::string> v;
             for( const mission_type_id &mid : p.missions() ) {
                 v.push_back( mission_type::get( mid )->tname() );
@@ -6247,7 +6248,7 @@ static void set_profession_novo( tab_manager &tabs, avatar &u, pool_type pool )
             etiquetas( v );
         }
         if( p.starting_cash().has_value() ) {
-            secao( "Dinheiro" );
+            secao( _d( "Dinheiro" ) );
             texto( format_money( p.starting_cash().value() ) );
         }
     };
@@ -6469,7 +6470,7 @@ static std::pair<std::string, std::string> grupo_aparencia( const trait_id &t,
     }
     const size_t dp = n.find( ':' );
     if( dp == std::string::npos || dp == 0 || dp + 1 >= n.size() ) {
-        return { "Outras", traduzir_aparencia( "Outras", n ) };
+        return { _d( "Outras" ), traduzir_aparencia( _d( "Outras" ), n ) };
     }
     const std::string g = grupo_normalizado( n.substr( 0, dp ) );
     return { g, traduzir_aparencia( g, limpar_espacos( n.substr( dp + 1 ) ) ) };
@@ -6518,10 +6519,10 @@ static void set_traits_novo( tab_manager &tabs, avatar &u, pool_type pool )
         std::sort( v.begin(), v.end(), trait_display_nocolor_sort );
     }
 
-    janela_lista j( tabs, u, pool, "características" );
+    janela_lista j( tabs, u, pool, _d( "características" ) );
     j.modo_colunas = true;
-    j.rodape = "Setas ou 8/2: escolher  ·  4/6: trocar de coluna  ·  Enter, Espaço, 5 ou clique: marcar/desmarcar  ·  "
-               "7/9 ou Q/E: etapa anterior/próxima  ·  S: ordenar por pontos  ·  / ou F: buscar  ·  Esc: voltar ao menu";
+    j.rodape = _d( "Setas ou 8/2: escolher  ·  4/6: trocar de coluna  ·  Enter, Espaço, 5 ou clique: marcar/desmarcar  ·  "
+               "7/9 ou Q/E: etapa anterior/próxima  ·  S: ordenar por pontos  ·  / ou F: buscar  ·  Esc: voltar ao menu" );
     std::array<std::vector<trait_id>, 3> visiveis;
     // Na coluna da aparência, cada variante (ex.: cada cor de olho) vira uma opção:
     // var2[i] é a variante da opção i (ou nullptr).
@@ -6686,16 +6687,16 @@ static void set_traits_novo( tab_manager &tabs, avatar &u, pool_type pool )
     const auto bloqueio = [&]( const trait_id & t ) -> std::string {
         if( get_scenario()->is_locked_trait( t ) )
         {
-            return "Vem do cenário";
+            return _d( "Vem do cenário" );
         }
         if( u.prof->is_locked_trait( t ) )
         {
-            return "Vem da profissão";
+            return _d( "Vem da profissão" );
         }
         for( const profession *h : u.hobbies )
         {
             if( h->is_locked_trait( t ) ) {
-                return "Vem do passado";
+                return _d( "Vem do passado" );
             }
         }
         return std::string();
@@ -6706,17 +6707,17 @@ static void set_traits_novo( tab_manager &tabs, avatar &u, pool_type pool )
             return;
         }
         ImGui::AlignTextToFramePadding();
-        ui_estilo::suave( "Vantagens:" );
+        ui_estilo::suave( _d( "Vantagens:" ) );
         ImGui::SameLine();
-        ImGui::TextUnformatted( string_format( "%d de %d", num_good, max_trait_points ).c_str() );
+        ImGui::TextUnformatted( string_format( _d( "%d de %d" ), num_good, max_trait_points ).c_str() );
         ImGui::SameLine( 0.0f, 16.0f );
-        ui_estilo::suave( "Desvantagens:" );
+        ui_estilo::suave( _d( "Desvantagens:" ) );
         ImGui::SameLine();
-        ImGui::TextUnformatted( string_format( "%d de %d", -num_bad, max_trait_points ).c_str() );
+        ImGui::TextUnformatted( string_format( _d( "%d de %d" ), -num_bad, max_trait_points ).c_str() );
     };
 
-    static const char *titulos[] = { "Vantagens", "Desvantagens", "Aparência" };
-    static const char *dicas[] = { "custam pontos", "dão pontos", "clique para trocar; não custa pontos" };
+    const char *titulos[] = { _d( "Vantagens" ), _d( "Desvantagens" ), _d( "Aparência" ) };
+    const char *dicas[] = { _d( "custam pontos" ), _d( "dão pontos" ), _d( "clique para trocar; não custa pontos" ) };
     const ImVec4 cor_tipo[] = { ImVec4( 0.55f, 0.85f, 0.55f, 1.0f ), ImVec4( 0.95f, 0.5f, 0.45f, 1.0f ),
                                 ImVec4( 0.85f, 0.72f, 0.45f, 1.0f )
                               };
@@ -6875,7 +6876,7 @@ static void set_traits_novo( tab_manager &tabs, avatar &u, pool_type pool )
                             }
                             return primeiro;
                         };
-                        titulo( "Cor", false );
+                        titulo( _d( "Cor" ), false );
                         for( const std::string &cor : g.cores ) {
                             int alvo = achar( cor, estilo_atual );
                             if( alvo < 0 ) {
@@ -6883,7 +6884,7 @@ static void set_traits_novo( tab_manager &tabs, avatar &u, pool_type pool )
                             }
                             pilula( cor, g.nome + "|cor|" + cor, cor == cor_atual, alvo, false );
                         }
-                        titulo( "Estilo", false );
+                        titulo( _d( "Estilo" ), false );
                         for( const std::string &est : g.estilos ) {
                             int alvo = achar( cor_atual, est );
                             if( alvo < 0 ) {
@@ -6897,7 +6898,7 @@ static void set_traits_novo( tab_manager &tabs, avatar &u, pool_type pool )
                                 continue;
                             }
                             if( !titulo_outras ) {
-                                titulo( "Outras opções", false );
+                                titulo( _d( "Outras opções" ), false );
                                 titulo_outras = true;
                             }
                             const int i = g.idx[k];
@@ -7040,14 +7041,14 @@ static void set_traits_novo( tab_manager &tabs, avatar &u, pool_type pool )
                         }
                         if( coluna == 2 ) {
                             // Aparência: escolher troca sozinho (tira a opção antiga do mesmo grupo).
-                            texto( "Ao escolher, troca: " + enumerate_as_string( nomes ), ui_estilo::cor_suave );
+                            texto( _d( "Ao escolher, troca: " ) + enumerate_as_string( nomes ), ui_estilo::cor_suave );
                         } else {
-                            texto( "Não combina com o que você já escolheu: " + enumerate_as_string( nomes ), ui_estilo::cor_falta );
+                            texto( _d( "Não combina com o que você já escolheu: " ) + enumerate_as_string( nomes ), ui_estilo::cor_falta );
                         }
                     } else if( get_scenario()->is_forbidden_trait( t ) ) {
-                        texto( "O cenário escolhido não permite esta característica.", ui_estilo::cor_falta );
+                        texto( _d( "O cenário escolhido não permite esta característica." ), ui_estilo::cor_falta );
                     } else if( u.prof->is_forbidden_trait( t ) ) {
-                        texto( "A profissão escolhida não permite esta característica.", ui_estilo::cor_falta );
+                        texto( _d( "A profissão escolhida não permite esta característica." ), ui_estilo::cor_falta );
                     }
                 }
             }
@@ -7224,10 +7225,10 @@ static void set_traits_novo( tab_manager &tabs, avatar &u, pool_type pool )
                    enumerate_as_string( conflict_names ) );
         } else if( mdata.points > 0 && num_good + mdata.points > max_trait_points && pool != pool_type::FREEFORM ) {
             popup( n_gettext( "Sorry, but you can only take %d point of advantages.",
-                              "Sorry, but you can only take %d points of advantages.", max_trait_points ), max_trait_points );
+                              _d( "Sorry, but you can only take %d points of advantages." ), max_trait_points ), max_trait_points );
         } else if( mdata.points < 0 && num_bad + mdata.points < -max_trait_points && pool != pool_type::FREEFORM ) {
             popup( n_gettext( "Sorry, but you can only take %d point of disadvantages.",
-                              "Sorry, but you can only take %d points of disadvantages.", max_trait_points ), max_trait_points );
+                              _d( "Sorry, but you can only take %d points of disadvantages." ), max_trait_points ), max_trait_points );
         } else {
             if( var_pilula != nullptr ) {
                 inc_type = 1;
@@ -7303,12 +7304,12 @@ static bool botao_redondo( const char *id, const char *t, bool ativo )
 static void set_stats_novo( tab_manager &tabs, avatar &u, pool_type pool )
 {
     using namespace nova_criacao;
-    static const char *nomes[] = { "Força", "Destreza", "Inteligência", "Percepção" };
-    static const char *resumos[] = {
-        "Carregar peso, dano corpo a corpo, vida, abrir e quebrar coisas.",
-        "Acertar golpes, esquivar, mirar, mexer em armadilhas e fechaduras.",
-        "Ler e aprender, fabricar, consertar, mexer em computadores e biônicos.",
-        "Enxergar longe, mirar, achar coisas escondidas, primeiros socorros."
+    const char *nomes[] = { _d( "Força" ), _d( "Destreza" ), _d( "Inteligência" ), _d( "Percepção" ) };
+    const char *resumos[] = {
+        _d( "Carregar peso, dano corpo a corpo, vida, abrir e quebrar coisas." ),
+        _d( "Acertar golpes, esquivar, mirar, mexer em armadilhas e fechaduras." ),
+        _d( "Ler e aprender, fabricar, consertar, mexer em computadores e biônicos." ),
+        _d( "Enxergar longe, mirar, achar coisas escondidas, primeiros socorros." )
     };
     const int max_stat_points = pool == pool_type::FREEFORM ? 20 : MAX_STAT;
     const int min_stat_points = 4;
@@ -7316,8 +7317,8 @@ static void set_stats_novo( tab_manager &tabs, avatar &u, pool_type pool )
     int sel = 0;
     janela_lista j( tabs, u, pool, "atributos" );
     j.modo_colunas = true;
-    j.rodape = "Setas ou 8/2: escolher  ·  4/6 ou -/+: diminuir/aumentar  ·  clique nos botões - e +  ·  "
-               "7/9 ou Q/E: etapa anterior/próxima  ·  Esc: voltar ao menu";
+    j.rodape = _d( "Setas ou 8/2: escolher  ·  4/6 ou -/+: diminuir/aumentar  ·  clique nos botões - e +  ·  "
+               "7/9 ou Q/E: etapa anterior/próxima  ·  Esc: voltar ao menu" );
     atualizar_atributos( u );
 
     const auto mudar = [&]( int k, int d ) {
@@ -7411,11 +7412,11 @@ static void set_stats_novo( tab_manager &tabs, avatar &u, pool_type pool )
             texto( resumos[sel], ui_estilo::cor_suave );
             const int v = *stats[sel];
             if( v <= min_stat_points ) {
-                texto( "Não dá para diminuir mais.", ui_estilo::cor_falta );
+                texto( _d( "Não dá para diminuir mais." ), ui_estilo::cor_falta );
             } else if( v >= max_stat_points ) {
-                texto( "Não dá para aumentar mais.", ui_estilo::cor_falta );
+                texto( _d( "Não dá para aumentar mais." ), ui_estilo::cor_falta );
             } else if( v >= HIGH_STAT && pool != pool_type::FREEFORM ) {
-                texto( "Aumentar mais custa 2 pontos por nível.", ImVec4( 0.95f, 0.65f, 0.35f, 1.0f ) );
+                texto( _d( "Aumentar mais custa 2 pontos por nível." ), ImVec4( 0.95f, 0.65f, 0.35f, 1.0f ) );
             }
             ImGui::Spacing();
             cataimgui::draw_colored_text( assemble_stat_details( u, sel ), c_light_gray, ImGui::GetContentRegionAvail().x );
@@ -7473,8 +7474,8 @@ static void set_skills_novo( tab_manager &tabs, avatar &u, pool_type pool )
 
     janela_lista j( tabs, u, pool, "habilidades" );
     j.modo_colunas = true;
-    j.rodape = "Setas ou 8/2: escolher  ·  4/6 ou clique em -/+: diminuir/aumentar  ·  7/9 ou Q/E: etapa anterior/próxima  ·  "
-               "Esc: voltar ao menu";
+    j.rodape = _d( "Setas ou 8/2: escolher  ·  4/6 ou clique em -/+: diminuir/aumentar  ·  7/9 ou Q/E: etapa anterior/próxima  ·  "
+               "Esc: voltar ao menu" );
 
     const auto mudar = [&]( const Skill *sk, int d ) {
         const skill_id &id = sk->ident();
@@ -7590,15 +7591,15 @@ static void set_skills_novo( tab_manager &tabs, avatar &u, pool_type pool )
             ImGui::PopStyleColor();
             ImGui::SetWindowFontScale( 1.0f );
             if( da_prof > 0 ) {
-                texto( string_format( "Nível %d: %d da profissão + %d escolhido por você.", meu + da_prof, da_prof, meu ),
+                texto( string_format( _d( "Nível %d: %d da profissão + %d escolhido por você." ), meu + da_prof, da_prof, meu ),
                        ui_estilo::cor_suave );
             } else {
-                texto( string_format( "Nível %d.", meu ), ui_estilo::cor_suave );
+                texto( string_format( _d( "Nível %d." ), meu ), ui_estilo::cor_suave );
             }
             if( pool != pool_type::FREEFORM ) {
                 const int custo = skill_increment_cost( u, sk->ident() );
                 const int niveis = meu == 0 ? 2 : 1;
-                texto( string_format( niveis == 1 ? "Subir %d nível custa %d %s." : "Subir %d níveis custa %d %s.", niveis, custo,
+                texto( string_format( niveis == 1 ? _d( "Subir %d nível custa %d %s." ) : _d( "Subir %d níveis custa %d %s." ), niveis, custo,
                                       custo == 1 ? "ponto" : "pontos" ),
                        skill_points_left( u, pool ) >= custo ? ImVec4( 0.55f, 0.85f, 0.55f, 1.0f ) : ui_estilo::cor_falta );
             }
@@ -7655,17 +7656,17 @@ static void set_points_novo( tab_manager &tabs, avatar &u, pool_type &pool )
         std::string nome;
         std::string desc;
     };
-    const opcao multi = { pool_type::MULTI_POOL, "Antigo: vários montes de pontos",
-                          "Atributos, características e habilidades têm montes de pontos separados. Dá para passar pontos de atributos "
+    const opcao multi = { pool_type::MULTI_POOL, _d( "Antigo: vários montes de pontos" ),
+                          _d( "Atributos, características e habilidades têm montes de pontos separados. Dá para passar pontos de atributos "
                           "para características e habilidades, e de características para habilidades. Cenários e profissões mudam os "
-                          "pontos de habilidade.\n\nÉ um modo antigo: os totais de pontos não são mais equilibrados."
+                          "pontos de habilidade.\n\nÉ um modo antigo: os totais de pontos não são mais equilibrados." )
                         };
-    const opcao um = { pool_type::ONE_POOL, "Antigo: um monte só",
-                       "Atributos, características e habilidades usam o mesmo monte de pontos.\n\n"
-                       "É um modo antigo: os totais de pontos não são mais equilibrados."
+    const opcao um = { pool_type::ONE_POOL, _d( "Antigo: um monte só" ),
+                       _d( "Atributos, características e habilidades usam o mesmo monte de pontos.\n\n"
+                       "É um modo antigo: os totais de pontos não são mais equilibrados." )
                      };
-    const opcao livre = { pool_type::FREEFORM, "Sobrevivente (sem limite de pontos)",
-                          "Nenhum limite de pontos. Crie o personagem pensando numa história ou num desafio que você mesmo escolhe."
+    const opcao livre = { pool_type::FREEFORM, _d( "Sobrevivente (sem limite de pontos)" ),
+                          _d( "Nenhum limite de pontos. Crie o personagem pensando numa história ou num desafio que você mesmo escolhe." )
                         };
     const std::string point_pool = get_option<std::string>( "CHARACTER_POINT_POOLS" );
     std::vector<opcao> opts;
@@ -7700,7 +7701,7 @@ static void set_points_novo( tab_manager &tabs, avatar &u, pool_type &pool )
         ImGui::PopStyleColor();
         ImGui::SetWindowFontScale( 1.0f );
         ImGui::Spacing();
-        if( ui_estilo::botao_principal( o.tipo == pool ? "Este é o modo escolhido" : "Usar este modo", tema,
+        if( ui_estilo::botao_principal( o.tipo == pool ? _d( "Este é o modo escolhido" ) : _d( "Usar este modo" ), tema,
                                         ImVec2( 260.0f, 0.0f ) ) ) {
             j.acao = "CONFIRM";
         }
@@ -7772,8 +7773,8 @@ static void set_hobbies_novo( tab_manager &tabs, avatar &u, pool_type pool )
 
     j.extras_cabecalho = [&]() {
         ImGui::AlignTextToFramePadding();
-        ui_estilo::suave( string_format( u.hobbies.size() == 1 ? "%d passado escolhido (pode escolher vários)" :
-                                         "%d passados escolhidos (pode escolher vários)", static_cast<int>( u.hobbies.size() ) ).c_str() );
+        ui_estilo::suave( string_format( u.hobbies.size() == 1 ? _d( "%d passado escolhido (pode escolher vários)" ) :
+                                         _d( "%d passados escolhidos (pode escolher vários)" ), static_cast<int>( u.hobbies.size() ) ).c_str() );
     };
 
     j.previa = [&]() -> const profession * {
@@ -7781,19 +7782,19 @@ static void set_hobbies_novo( tab_manager &tabs, avatar &u, pool_type pool )
     };
     j.detalhe = [&]() {
         if( lista.empty() ) {
-            ui_estilo::suave( "Nenhum passado encontrado com essa busca." );
+            ui_estilo::suave( _d( "Nenhum passado encontrado com essa busca." ) );
             return;
         }
         const profession &p = lista[std::clamp( j.marcada, 0, static_cast<int>( lista.size() ) - 1 )].obj();
         const bool tem = u.hobbies.count( &p ) > 0;
         cabecalho_detalhe( p.gender_appropriate_name( u.male ), p.point_cost(), tem, get_origin( p.src ) );
         ImGui::Spacing();
-        if( ui_estilo::botao_principal( tem ? "Tirar este passado" : "Adicionar este passado", tema, ImVec2( 260.0f, 0.0f ) ) ) {
+        if( ui_estilo::botao_principal( tem ? _d( "Tirar este passado" ) : _d( "Adicionar este passado" ), tema, ImVec2( 260.0f, 0.0f ) ) ) {
             j.acao = "CONFIRM";
         }
-        secao( "História" );
+        secao( _d( "História" ) );
         texto( p.description( u.male ) );
-        secao( "Habilidades" );
+        secao( _d( "Habilidades" ) );
         {
             std::vector<std::string> v;
             for( const auto &sl : p.skills() ) {
@@ -7802,7 +7803,7 @@ static void set_hobbies_novo( tab_manager &tabs, avatar &u, pool_type pool )
             etiquetas( v );
         }
         if( !p.get_locked_traits().empty() ) {
-            secao( "Características" );
+            secao( _d( "Características" ) );
             std::vector<std::string> v;
             for( const trait_and_var &t : p.get_locked_traits() ) {
                 v.push_back( t.name() );
@@ -7810,7 +7811,7 @@ static void set_hobbies_novo( tab_manager &tabs, avatar &u, pool_type pool )
             etiquetas( v );
         }
         if( !p.proficiencies().empty() ) {
-            secao( "Proficiências" );
+            secao( _d( "Proficiências" ) );
             std::vector<std::string> v;
             for( const proficiency_id &pr : p.proficiencies() ) {
                 v.push_back( pr->name() );
@@ -7818,7 +7819,7 @@ static void set_hobbies_novo( tab_manager &tabs, avatar &u, pool_type pool )
             etiquetas( v );
         }
         if( !p.CBMs().empty() ) {
-            secao( "Biônicos" );
+            secao( _d( "Biônicos" ) );
             std::vector<std::string> v;
             for( const bionic_id &b : p.CBMs() ) {
                 v.push_back( b->name.translated() );
@@ -7826,15 +7827,15 @@ static void set_hobbies_novo( tab_manager &tabs, avatar &u, pool_type pool )
             etiquetas( v );
         }
         if( !p.spells().empty() ) {
-            secao( "Feitiços" );
+            secao( _d( "Feitiços" ) );
             std::vector<std::string> v;
             for( const std::pair<const spell_id, int> &sp : p.spells() ) {
-                v.push_back( string_format( "%s (nível %d)", sp.first->name.translated(), sp.second ) );
+                v.push_back( string_format( _d( "%s (nível %d)" ), sp.first->name.translated(), sp.second ) );
             }
             etiquetas( v );
         }
         if( !p.addictions().empty() ) {
-            secao( "Vícios" );
+            secao( _d( "Vícios" ) );
             std::vector<std::string> v;
             for( const addiction &a : p.addictions() ) {
                 v.push_back( string_format( "%s (%d)", a.type->get_name().translated(), a.intensity ) );
@@ -7938,17 +7939,17 @@ static void set_description_novo( tab_manager &tabs, avatar &you, const bool all
         you.name = get_option<std::string>( "DEF_CHAR_NAME" );
     }
 
-    janela_lista j( tabs, you, pool, "descrição" );
+    janela_lista j( tabs, you, pool, _d( "descrição" ) );
     j.modo_colunas = true;
-    j.texto_proximo = "Começar!";
-    j.rodape = "Setas ou 8/2: escolher o campo  ·  4/6: mudar  ·  Enter, Espaço ou 5: editar  ·  7 ou Q: etapa anterior  ·  "
-               "9, E ou \"Começar!\": começar o jogo  ·  Esc: voltar ao menu";
+    j.texto_proximo = _d( "Começar!" );
+    j.rodape = _d( "Setas ou 8/2: escolher o campo  ·  4/6: mudar  ·  Enter, Espaço ou 5: editar  ·  7 ou Q: etapa anterior  ·  "
+               "9, E ou \"Começar!\": começar o jogo  ·  Esc: voltar ao menu" );
 
     const auto nome_local = [&]() -> std::string {
         if( you.random_start_location || !you.start_location.is_valid() )
         {
             const int n = get_scenario()->start_location_targets_count();
-            return string_format( n == 1 ? "aleatório (%d opção)" : "aleatório (%d opções)", n );
+            return string_format( n == 1 ? _d( "aleatório (%d opção)" ) : _d( "aleatório (%d opções)" ), n );
         }
         return you.start_location->name();
     };
@@ -7994,38 +7995,38 @@ static void set_description_novo( tab_manager &tabs, avatar &you, const bool all
                                 ImGui::GetCursorScreenPos().y - ImGui::GetStyle().ItemSpacing.y + 3.0f );
                 ImGui::GetWindowDrawList()->AddRect( a, b, ImGui::GetColorU32( tema.destaque_claro ), 6.0f, 0, 1.5f );
             };
-            secao( "Quem é você" );
+            secao( _d( "Quem é você" ) );
             ImGui::Spacing();
             inicio();
-            rotulo( "Nome" );
+            rotulo( _d( "Nome" ) );
             ImGui::SetWindowFontScale( 1.2f );
             ImGui::PushStyleColor( ImGuiCol_Text, you.name.empty() ? ui_estilo::cor_suave : ImVec4( 1, 1, 1, 1 ) );
-            ImGui::TextUnformatted( you.name.empty() ? "(sem nome: será sorteado)" : you.name.c_str() );
+            ImGui::TextUnformatted( you.name.empty() ? _d( "(sem nome: será sorteado)" ) : you.name.c_str() );
             ImGui::PopStyleColor();
             ImGui::SetWindowFontScale( 1.0f );
             if( !MAP_SHARING::isSharing() ) {
                 ImGui::SameLine( 0.0f, 12.0f );
-                if( pilula( "Escrever", false ) ) {
+                if( pilula( _d( "Escrever" ), false ) ) {
                     j.acao = "EDITAR_NOME";
                 }
                 ImGui::SameLine( 0.0f, 4.0f );
-                if( pilula( "Sortear", false ) ) {
+                if( pilula( _d( "Sortear" ), false ) ) {
                     j.acao = "RANDOMIZE_CHAR_NAME";
                 }
             }
             fim( C_NOME );
             inicio();
-            rotulo( "Gênero" );
-            if( pilula( "Homem", you.male ) && !you.male ) {
+            rotulo( _d( "Gênero" ) );
+            if( pilula( _d( "Homem" ), you.male ) && !you.male ) {
                 j.acao = "CHANGE_GENDER";
             }
             ImGui::SameLine( 0.0f, 4.0f );
-            if( pilula( "Mulher", !you.male ) && you.male ) {
+            if( pilula( _d( "Mulher" ), !you.male ) && you.male ) {
                 j.acao = "CHANGE_GENDER";
             }
             fim( C_GENERO );
             inicio();
-            rotulo( "Roupas iniciais" );
+            rotulo( _d( "Roupas iniciais" ) );
             if( pilula( "masculinas", outfit ) && !outfit ) {
                 j.acao = "CHANGE_OUTFIT";
             }
@@ -8035,13 +8036,13 @@ static void set_description_novo( tab_manager &tabs, avatar &you, const bool all
             }
             fim( C_ROUPAS );
             inicio();
-            rotulo( "Altura" );
+            rotulo( _d( "Altura" ) );
             if( botao_redondo( "alt-", "-", you.base_height() > min_allowed_height ) ) {
                 you.mod_base_height( -1 );
                 you.set_stored_kcal( you.get_healthy_kcal() );
             }
             ImGui::SameLine( 0.0f, 8.0f );
-            if( pilula( string_format( "%d cm", you.base_height() ).c_str(), false ) ) {
+            if( pilula( string_format( _d( "%d cm" ), you.base_height() ).c_str(), false ) ) {
                 j.acao = "EDITAR_ALTURA";
             }
             ImGui::SameLine( 0.0f, 8.0f );
@@ -8051,12 +8052,12 @@ static void set_description_novo( tab_manager &tabs, avatar &you, const bool all
             }
             fim( C_ALTURA );
             inicio();
-            rotulo( "Idade" );
+            rotulo( _d( "Idade" ) );
             if( botao_redondo( "id-", "-", you.base_age() > min_allowed_age ) ) {
                 you.mod_base_age( -1 );
             }
             ImGui::SameLine( 0.0f, 8.0f );
-            if( pilula( string_format( "%d anos", you.base_age() ).c_str(), false ) ) {
+            if( pilula( string_format( _d( "%d anos" ), you.base_age() ).c_str(), false ) ) {
                 j.acao = "EDITAR_IDADE";
             }
             ImGui::SameLine( 0.0f, 8.0f );
@@ -8065,7 +8066,7 @@ static void set_description_novo( tab_manager &tabs, avatar &you, const bool all
             }
             fim( C_IDADE );
             inicio();
-            rotulo( "Tipo sanguíneo" );
+            rotulo( _d( "Tipo sanguíneo" ) );
             for( int b = 0; b < static_cast<int>( blood_type::num_bt ); ++b ) {
                 if( b > 0 ) {
                     ImGui::SameLine( 0.0f, 4.0f );
@@ -8077,62 +8078,62 @@ static void set_description_novo( tab_manager &tabs, avatar &you, const bool all
                 ImGui::PopID();
             }
             ImGui::SameLine( 0.0f, 14.0f );
-            if( pilula( "Rh+", you.blood_rh_factor ) ) {
+            if( pilula( _d( "Rh+" ), you.blood_rh_factor ) ) {
                 you.blood_rh_factor = true;
             }
             ImGui::SameLine( 0.0f, 4.0f );
-            if( pilula( "Rh-", !you.blood_rh_factor ) ) {
+            if( pilula( _d( "Rh-" ), !you.blood_rh_factor ) ) {
                 you.blood_rh_factor = false;
             }
             fim( C_SANGUE );
             ImGui::Spacing();
-            if( ui_estilo::botao_secundario( "Sortear aparência, nome, idade e altura", ImVec2( -FLT_MIN, 0.0f ) ) ) {
+            if( ui_estilo::botao_secundario( _d( "Sortear aparência, nome, idade e altura" ), ImVec2( -FLT_MIN, 0.0f ) ) ) {
                 j.acao = "RANDOMIZE_CHAR_DESCRIPTION";
             }
 
-            secao( "Onde e quando começa" );
+            secao( _d( "Onde e quando começa" ) );
             inicio();
-            rotulo( "Local inicial" );
+            rotulo( _d( "Local inicial" ) );
             ImGui::TextWrapped( "%s", remove_color_tags( nome_local() ).c_str() );
-            if( ui_estilo::botao_secundario( "Escolher o local inicial", ImVec2( -FLT_MIN, 0.0f ) ) ) {
+            if( ui_estilo::botao_secundario( _d( "Escolher o local inicial" ), ImVec2( -FLT_MIN, 0.0f ) ) ) {
                 j.acao = "CHOOSE_LOCATION";
             }
             fim( C_LOCAL );
             if( tem_cidade ) {
                 inicio();
-                rotulo( "Cidade" );
-                ImGui::TextUnformatted( you.starting_city ? you.starting_city->name.c_str() : "aleatória" );
-                if( ui_estilo::botao_secundario( "Escolher a cidade", ImVec2( -FLT_MIN, 0.0f ) ) ) {
+                rotulo( _d( "Cidade" ) );
+                ImGui::TextUnformatted( you.starting_city ? you.starting_city->name.c_str() : _d( "aleatória" ) );
+                if( ui_estilo::botao_secundario( _d( "Escolher a cidade" ), ImVec2( -FLT_MIN, 0.0f ) ) ) {
                     j.acao = "CHOOSE_CITY";
                 }
                 fim( C_CIDADE );
             }
-            texto( string_format( "Começo do cataclismo: %s", to_string( get_scenario()->start_of_cataclysm() ) ),
+            texto( string_format( _d( "Começo do cataclismo: %s" ), to_string( get_scenario()->start_of_cataclysm() ) ),
                    ui_estilo::cor_suave );
-            texto( string_format( "Começo do jogo: %s", to_string( get_scenario()->start_of_game() ) ), ui_estilo::cor_suave );
+            texto( string_format( _d( "Começo do jogo: %s" ), to_string( get_scenario()->start_of_game() ) ), ui_estilo::cor_suave );
             {
                 const float l = ( ImGui::GetContentRegionAvail().x - 12.0f ) / 3.0f;
-                if( ui_estilo::botao_secundario( "Mudar cataclismo", ImVec2( l, 0.0f ) ) ) {
+                if( ui_estilo::botao_secundario( _d( "Mudar cataclismo" ), ImVec2( l, 0.0f ) ) ) {
                     j.acao = "CHANGE_START_OF_CATACLYSM";
                 }
                 ImGui::SameLine( 0.0f, 6.0f );
-                if( ui_estilo::botao_secundario( "Mudar começo", ImVec2( l, 0.0f ) ) ) {
+                if( ui_estilo::botao_secundario( _d( "Mudar começo" ), ImVec2( l, 0.0f ) ) ) {
                     j.acao = "CHANGE_START_OF_GAME";
                 }
                 ImGui::SameLine( 0.0f, 6.0f );
-                if( ui_estilo::botao_secundario( "Restaurar datas", ImVec2( l, 0.0f ) ) ) {
+                if( ui_estilo::botao_secundario( _d( "Restaurar datas" ), ImVec2( l, 0.0f ) ) ) {
                     j.acao = "RESET_CALENDAR";
                 }
             }
-            secao( "Outros" );
-            if( ui_estilo::botao_secundario( "Salvar como modelo", ImVec2( -FLT_MIN, 0.0f ) ) ) {
+            secao( _d( "Outros" ) );
+            if( ui_estilo::botao_secundario( _d( "Salvar como modelo" ), ImVec2( -FLT_MIN, 0.0f ) ) ) {
                 j.acao = "SAVE_TEMPLATE";
             }
             if( allow_reroll && !MAP_SHARING::isSharing() ) {
-                if( ui_estilo::botao_secundario( "Sortear outro personagem", ImVec2( -FLT_MIN, 0.0f ) ) ) {
+                if( ui_estilo::botao_secundario( _d( "Sortear outro personagem" ), ImVec2( -FLT_MIN, 0.0f ) ) ) {
                     j.acao = "REROLL_CHARACTER";
                 }
-                if( ui_estilo::botao_secundario( "Sortear outro personagem e cenário", ImVec2( -FLT_MIN, 0.0f ) ) ) {
+                if( ui_estilo::botao_secundario( _d( "Sortear outro personagem e cenário" ), ImVec2( -FLT_MIN, 0.0f ) ) ) {
                     j.acao = "REROLL_CHARACTER_WITH_SCENARIO";
                 }
             }
@@ -8151,24 +8152,24 @@ static void set_description_novo( tab_manager &tabs, avatar &you, const bool all
                 if( ui_estilo::sprite_do_personagem( you.male, nova_criacao::camadas_previa( you, you.prof ),
                                                      ImVec2( a.x + lado * 0.5f, a.y + lado * 0.5f ), lado - 16.0f, dl ) ) {
                     ImGui::Dummy( ImVec2( w, lado + 4.0f ) );
-                    const char *t = "Como você vai aparecer no jogo";
+                    const char *t = _d( "Como você vai aparecer no jogo" );
                     ImGui::SetCursorPosX( ImGui::GetCursorPosX() + ( w - ImGui::CalcTextSize( t ).x ) * 0.5f );
                     ui_estilo::suave( t );
                 }
             }
-            secao( "Resumo" );
-            texto( string_format( "Cenário: %s", get_scenario()->gender_appropriate_name( you.male ) ) );
-            texto( string_format( "Profissão: %s", you.prof->gender_appropriate_name( you.male ) ) );
+            secao( _d( "Resumo" ) );
+            texto( string_format( _d( "Cenário: %s" ), get_scenario()->gender_appropriate_name( you.male ) ) );
+            texto( string_format( _d( "Profissão: %s" ), you.prof->gender_appropriate_name( you.male ) ) );
             {
                 std::string h;
                 for( const profession *p : you.hobbies ) {
                     h += ( h.empty() ? "" : ", " ) + p->gender_appropriate_name( you.male );
                 }
-                texto( "Passado: " + ( h.empty() ? std::string( "nenhum" ) : h ) );
+                texto( _d( "Passado: " ) + ( h.empty() ? std::string( "nenhum" ) : h ) );
             }
-            texto( string_format( "Força %d  ·  Destreza %d  ·  Inteligência %d  ·  Percepção %d", you.str_max, you.dex_max,
+            texto( string_format( _d( "Força %d  ·  Destreza %d  ·  Inteligência %d  ·  Percepção %d" ), you.str_max, you.dex_max,
                                   you.int_max, you.per_max ) );
-            secao( "Características" );
+            secao( _d( "Características" ) );
             {
                 std::vector<trait_and_var> tr = you.get_mutations_variants();
                 std::sort( tr.begin(), tr.end(), trait_var_display_sort );
@@ -8178,7 +8179,7 @@ static void set_description_novo( tab_manager &tabs, avatar &you, const bool all
                 }
                 etiquetas( v );
             }
-            secao( "Habilidades" );
+            secao( _d( "Habilidades" ) );
             {
                 std::vector<std::string> v;
                 std::map<skill_id, int> niveis;
@@ -8209,12 +8210,12 @@ static void set_description_novo( tab_manager &tabs, avatar &you, const bool all
                     }
                 }
                 if( !v.empty() ) {
-                    secao( "Proficiências" );
+                    secao( _d( "Proficiências" ) );
                     etiquetas( v );
                 }
             }
             if( !you.prof->CBMs().empty() ) {
-                secao( "Biônicos" );
+                secao( _d( "Biônicos" ) );
                 std::vector<std::string> v;
                 for( const bionic_id &b : you.prof->CBMs() ) {
                     v.push_back( b->name.translated() );
@@ -8232,13 +8233,13 @@ static void set_description_novo( tab_manager &tabs, avatar &you, const bool all
                     }
                 }
                 if( !v.empty() ) {
-                    secao( "Vícios" );
+                    secao( _d( "Vícios" ) );
                     etiquetas( v, ImVec4( 0.95f, 0.7f, 0.45f, 1.0f ) );
                 }
             }
             ImGui::Spacing();
             ImGui::Spacing();
-            if( ui_estilo::botao_principal( "Começar o jogo!", tema, ImVec2( -FLT_MIN, 0.0f ) ) ) {
+            if( ui_estilo::botao_principal( _d( "Começar o jogo!" ), tema, ImVec2( -FLT_MIN, 0.0f ) ) ) {
                 j.acao = "NEXT_TAB";
             }
             if( campo == C_COMECAR ) {
@@ -8371,7 +8372,7 @@ static void set_description_novo( tab_manager &tabs, avatar &you, const bool all
         }
         if( a == "EDITAR_NOME" ) {
             string_input_popup popup;
-            popup.title( "Nome do personagem" ).text( you.name ).only_digits( false );
+            popup.title( _d( "Nome do personagem" ) ).text( you.name ).only_digits( false );
             const std::string novo = popup.query_string();
             if( !popup.canceled() ) {   // cancelar mantém o nome que já estava
                 you.name = novo;
@@ -8443,14 +8444,14 @@ static void set_description_novo( tab_manager &tabs, avatar &you, const bool all
             uilist select_location;
             select_location.text = _( "Select a starting location." );
             select_location.entries.emplace_back( RANDOM_START_LOC_ENTRY, true, -1,
-                                                  string_format( get_scenario()->start_location_targets_count() == 1 ? "* Lugar aleatório * (%d opção)" :
-                                                          "* Lugar aleatório * (%d opções)", get_scenario()->start_location_targets_count() ) );
+                                                  string_format( get_scenario()->start_location_targets_count() == 1 ? _d( "* Lugar aleatório * (%d opção)" ) :
+                                                          _d( "* Lugar aleatório * (%d opções)" ), get_scenario()->start_location_targets_count() ) );
             int offset = 1;
             for( const start_location &loc : start_locations::get_all() ) {
                 if( get_scenario()->allowed_start( loc.id ) ) {
                     std::string loc_name = loc.name();
                     if( loc.targets_count() > 1 ) {
-                        loc_name = string_format( "%s (%d opções)", loc_name, loc.targets_count() );
+                        loc_name = string_format( _d( "%s (%d opções)" ), loc_name, loc.targets_count() );
                     }
                     select_location.entries.emplace_back( loc.id.id().to_i(), true, -1, loc_name );
                     if( !you.random_start_location && loc.id.id() == you.start_location.id() ) {

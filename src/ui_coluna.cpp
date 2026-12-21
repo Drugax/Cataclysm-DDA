@@ -1,4 +1,5 @@
 #include "ui_coluna.h"
+#include "traducao_doug.h"
 
 #include <imgui/imgui.h>
 #include <imgui/imgui_internal.h>
@@ -353,7 +354,7 @@ std::vector<std::pair<std::string, ImVec4>> alertas( const avatar &u )
     juntar( display::sleepiness_text_color( u ) );
     juntar( display::temp_text_color( u, bodypart_str_id::NULL_ID() ) );
     if( u.weight_carried() > u.weight_capacity() ) {
-        r.emplace_back( "Carregando peso demais", vermelho );
+        r.emplace_back( _d( "Carregando peso demais" ), vermelho );
     }
     return r;
 }
@@ -362,7 +363,7 @@ float cartao_alertas( ImDrawList *dl, const ImVec2 &p, float largura, const avat
 {
     const std::vector<std::pair<std::string, ImVec4>> lista = alertas( u );
     if( lista.empty() ) {
-        texto( dl, p, ui_estilo::cor_suave, "Tudo bem com você.", largura );
+        texto( dl, p, ui_estilo::cor_suave, _d( "Tudo bem com você." ), largura );
         return ImGui::GetTextLineHeight();
     }
     float x = p.x;
@@ -423,7 +424,7 @@ std::string humor_texto( int moral, ImVec4 &cor )
 {
     if( moral >= 50 ) {
         cor = verde;
-        return "ótimo";
+        return _d( "ótimo" );
     } else if( moral >= 10 ) {
         cor = verde;
         return "bem";
@@ -435,7 +436,7 @@ std::string humor_texto( int moral, ImVec4 &cor )
         return "triste";
     }
     cor = vermelho;
-    return "péssimo";
+    return _d( "péssimo" );
 }
 
 float barra( ImDrawList *dl, const ImVec2 &p, float largura, float f, const ImVec4 &cor )
@@ -487,7 +488,7 @@ float cartao_corpo( ImDrawList *dl, const ImVec2 &p, float largura, const avatar
                                               est.empty() ? "" : " · " + est ) );
         }
         if( mouse.x >= a.x && mouse.x < b.x && mouse.y >= a.y && mouse.y < b.y ) {
-            dica = string_format( "%s: %d de %d%s", nome, cur, max, est.empty() ? "" : " (" + est + ")" );
+            dica = string_format( _d( "%s: %d de %d%s" ), nome, cur, max, est.empty() ? "" : " (" + est + ")" );
         }
     }
     // À direita da silhueta: vigor, humor, velocidade e as partes feridas.
@@ -496,18 +497,18 @@ float cartao_corpo( ImDrawList *dl, const ImVec2 &p, float largura, const avatar
     float y = p.y;
     const float lh = ImGui::GetTextLineHeight();
     const float vig = static_cast<float>( u.get_stamina() ) / std::max( 1, u.get_stamina_max() );
-    texto( dl, ImVec2( x, y ), ui_estilo::cor_suave, "Vigor", w );
+    texto( dl, ImVec2( x, y ), ui_estilo::cor_suave, _d( "Vigor" ), w );
     const std::string vp = string_format( "%d%%", static_cast<int>( vig * 100.0f ) );
     dl->AddText( ImVec2( x + w - ImGui::CalcTextSize( vp.c_str() ).x, y ), u32( ui_estilo::cor_texto ), vp.c_str() );
     y += lh + 2.0f;
     y += barra( dl, ImVec2( x, y ), w, vig, cor_saude( vig ) ) + 6.0f;
     ImVec4 cor_humor;
     const std::string humor = humor_texto( u.get_morale_level(), cor_humor );
-    texto( dl, ImVec2( x, y ), ui_estilo::cor_suave, "Humor", w );
+    texto( dl, ImVec2( x, y ), ui_estilo::cor_suave, _d( "Humor" ), w );
     dl->AddText( ImVec2( x + w - ImGui::CalcTextSize( humor.c_str() ).x, y ), u32( cor_humor ), humor.c_str() );
     y += lh + 4.0f;
     const std::string vel = std::to_string( u.get_speed() );
-    texto( dl, ImVec2( x, y ), ui_estilo::cor_suave, "Velocidade", w );
+    texto( dl, ImVec2( x, y ), ui_estilo::cor_suave, _d( "Velocidade" ), w );
     dl->AddText( ImVec2( x + w - ImGui::CalcTextSize( vel.c_str() ).x, y ),
                  u32( u.get_speed() < 100 ? amarelo : ui_estilo::cor_texto ), vel.c_str() );
     y += lh + 4.0f;
@@ -540,16 +541,16 @@ float cartao_movimento( ImDrawList *dl, const ImVec2 &p, float largura, const av
     std::string acao;
     if( id == "prone" ) {
         ps = e.andando ? pose::rastejando : pose::deitado;
-        acao = e.andando ? "Se arrastando" : "Deitado";
+        acao = e.andando ? _d( "Se arrastando" ) : _d( "Deitado" );
     } else if( id == "crouch" ) {
         ps = e.andando ? pose::sorrateiro : pose::agachado;
-        acao = e.andando ? "Andando agachado (sorrateiro)" : "Agachado";
+        acao = e.andando ? _d( "Andando agachado (sorrateiro)" ) : _d( "Agachado" );
     } else if( id == "run" ) {
         ps = e.andando ? pose::correndo : pose::parado;
-        acao = e.andando ? "Correndo" : "Parado (pronto para correr)";
+        acao = e.andando ? _d( "Correndo" ) : _d( "Parado (pronto para correr)" );
     } else {
         ps = e.andando ? pose::andando : pose::parado;
-        acao = e.andando ? "Andando" : "Parado";
+        acao = e.andando ? _d( "Andando" ) : _d( "Parado" );
     }
     // Cor: correndo gasta vigor (laranja); vigor baixo fica vermelho.
     const float vig = static_cast<float>( u.get_stamina() ) / std::max( 1, u.get_stamina_max() );
@@ -557,12 +558,12 @@ float cartao_movimento( ImDrawList *dl, const ImVec2 &p, float largura, const av
     std::string aviso;
     if( vig < 0.25f ) {
         cor = vermelho;
-        aviso = "Sem fôlego: descanse ou ande mais devagar";
+        aviso = _d( "Sem fôlego: descanse ou ande mais devagar" );
     } else if( id == "run" ) {
         cor = amarelo;
-        aviso = "Correr gasta vigor rápido";
+        aviso = _d( "Correr gasta vigor rápido" );
     } else if( id == "crouch" || id == "prone" ) {
-        aviso = "Mais difícil de ser visto, porém mais lento";
+        aviso = _d( "Mais difícil de ser visto, porém mais lento" );
     }
     const float lado = 56.0f;
     dl->AddRectFilled( p, ImVec2( p.x + lado, p.y + lado ), u32( ui_estilo::cor_cartao_claro ), 8.0f );
@@ -578,7 +579,7 @@ float cartao_movimento( ImDrawList *dl, const ImVec2 &p, float largura, const av
     // Botões de modo: clicáveis; mostram a letra do menu de movimento.
     e.botoes_modo.clear();
     const std::array<std::pair<const char *, const char *>, 4> modos = { {
-            { "walk", "Andar" }, { "run", "Correr" }, { "crouch", "Agachar" }, { "prone", "Deitar" }
+            { "walk", _d( "Andar" ) }, { "run", _d( "Correr" ) }, { "crouch", _d( "Agachar" ) }, { "prone", _d( "Deitar" ) }
         }
     };
     float bx = p.x;
@@ -608,7 +609,7 @@ float cartao_movimento( ImDrawList *dl, const ImVec2 &p, float largura, const av
     }
     y += alt + 6.0f;
     y += texto( dl, ImVec2( p.x, y ), ui_estilo::cor_suave,
-                "Teclado: \" abre o menu de movimento; depois a letra.", largura );
+                _d( "Teclado: \" abre o menu de movimento; depois a letra." ), largura );
     return y - p.y;
 }
 
@@ -616,20 +617,20 @@ float cartao_arma( ImDrawList *dl, const ImVec2 &p, float largura, const avatar 
 {
     const item_location arma = const_cast<avatar &>( u ).get_wielded_item();
     const float lado = 24.0f;
-    std::string nome = "mãos vazias";
+    std::string nome = _d( "mãos vazias" );
     if( arma ) {
         nome = remove_color_tags( arma->tname() );
         const std::string variante = arma->has_itype_variant() ? arma->itype_variant().id : std::string();
         ui_estilo::sprite_do_tipo( arma->typeId().str(), variante, ImVec2( p.x + lado * 0.5f,
                                    p.y + lado * 0.5f ), lado, dl );
     }
-    texto( dl, ImVec2( p.x + lado + 8.0f, p.y ), ui_estilo::cor_suave, "Na mão", largura );
+    texto( dl, ImVec2( p.x + lado + 8.0f, p.y ), ui_estilo::cor_suave, _d( "Na mão" ), largura );
     const float lh = ImGui::GetTextLineHeight();
     float larg_nome = largura - lado - 8.0f;
     estado().botao_guardar = retangulo{ ImVec2( -1, -1 ), ImVec2( -1, -1 ) };
     if( arma ) {
         // Botão para deixar as mãos livres (guarda numa bolsa; se não couber, o jogo pergunta).
-        const char *rot = "Guardar";
+        const char *rot = _d( "Guardar" );
         const ImVec2 t = ImGui::CalcTextSize( rot );
         const ImVec2 a( p.x + largura - t.x - 16.0f, p.y + 2.0f );
         const retangulo r{ a, ImVec2( a.x + t.x + 16.0f, a.y + t.y + 8.0f ) };
@@ -679,8 +680,8 @@ bool atributos_alterados( const avatar &u )
 float cartao_atributos( ImDrawList *dl, const ImVec2 &p, float largura, const avatar &u )
 {
     const std::array<std::tuple<const char *, int, int>, 4> at = { {
-            { "Força", u.get_str(), u.get_str_base() }, { "Destreza", u.get_dex(), u.get_dex_base() },
-            { "Inteligência", u.get_int(), u.get_int_base() }, { "Percepção", u.get_per(), u.get_per_base() }
+            { _d( "Força" ), u.get_str(), u.get_str_base() }, { _d( "Destreza" ), u.get_dex(), u.get_dex_base() },
+            { _d( "Inteligência" ), u.get_int(), u.get_int_base() }, { _d( "Percepção" ), u.get_per(), u.get_per_base() }
         }
     };
     const float col = largura * 0.5f;
@@ -719,18 +720,18 @@ float cartao_inimigos( ImDrawList *dl, const ImVec2 &p, float largura, const ava
 {
     const std::vector<Creature *> lista = inimigos( u );
     if( lista.empty() ) {
-        texto( dl, p, ui_estilo::cor_suave, "Nenhum inimigo à vista.", largura );
+        texto( dl, p, ui_estilo::cor_suave, _d( "Nenhum inimigo à vista." ), largura );
         return ImGui::GetTextLineHeight();
     }
     float y = p.y;
-    texto( dl, ImVec2( p.x, y ), vermelho, string_format( "Inimigos à vista: %d", static_cast<int>( lista.size() ) ),
+    texto( dl, ImVec2( p.x, y ), vermelho, string_format( _d( "Inimigos à vista: %d" ), static_cast<int>( lista.size() ) ),
            largura );
     y += ImGui::GetTextLineHeight() + 4.0f;
     for( size_t i = 0; i < std::min<size_t>( lista.size(), 4 ); ++i ) {
         const Creature *c = lista[i];
         const int dist = rl_dist( u.pos_bub(), c->pos_bub() );
         const std::string dir = direction_name( direction_from( u.pos_bub().raw(), c->pos_bub().raw() ) );
-        const std::string s = string_format( "%s  ·  %d casas, %s", remove_color_tags( c->get_name() ), dist, dir );
+        const std::string s = string_format( _d( "%s  ·  %d casas, %s" ), remove_color_tags( c->get_name() ), dist, dir );
         y += texto( dl, ImVec2( p.x, y ), ui_estilo::cor_texto, s, largura ) + 2.0f;
     }
     return y - p.y;
@@ -785,11 +786,11 @@ float cartao_sons( ImDrawList *dl, const ImVec2 &p, float largura, const avatar 
 {
     const std::vector<const sounds::som_ouvido *> lista = sons_recentes( u );
     if( lista.empty() ) {
-        texto( dl, p, ui_estilo::cor_suave, "Nenhum som por perto.", largura );
+        texto( dl, p, ui_estilo::cor_suave, _d( "Nenhum som por perto." ), largura );
         return ImGui::GetTextLineHeight();
     }
     float y = p.y;
-    texto( dl, ImVec2( p.x, y ), ui_estilo::cor_suave, "Sons", largura );
+    texto( dl, ImVec2( p.x, y ), ui_estilo::cor_suave, _d( "Sons" ), largura );
     y += ImGui::GetTextLineHeight() + 4.0f;
     const float lh = ImGui::GetTextLineHeight();
     for( const sounds::som_ouvido *s : lista ) {
@@ -829,9 +830,9 @@ float cartao_sons( ImDrawList *dl, const ImVec2 &p, float largura, const avatar 
             desc += string_format( "  ×%d", s->vezes );
         }
         const float h1 = texto( dl, ImVec2( tx, y ), cor, desc, largura - ( tx - p.x ) );
-        std::string quando = idade <= 1 ? std::string( "agora" ) : idade < 60 ? string_format( "há %ds", idade ) :
-                             string_format( "há %d min", idade / 60 );
-        std::string onde = dist == 0 ? std::string( "aqui" ) : string_format( "%d casas, %s", dist,
+        std::string quando = idade <= 1 ? std::string( "agora" ) : idade < 60 ? string_format( _d( "há %ds" ), idade ) :
+                             string_format( _d( "há %d min" ), idade / 60 );
+        std::string onde = dist == 0 ? std::string( "aqui" ) : string_format( _d( "%d casas, %s" ), dist,
                            direction_name( direction_from( eu.raw(), s->onde.raw() ) ) );
         const float h2 = texto( dl, ImVec2( tx, y + h1 ), ui_estilo::cor_suave, onde + "  ·  " + quando,
                                 largura - ( tx - p.x ) );
@@ -866,7 +867,7 @@ float cartao_mensagens( ImDrawList *dl, const ImVec2 &p, float largura, float al
         mostrar_lista.emplace_back( s, h );
     }
     float y = p.y;
-    texto( dl, ImVec2( p.x, y ), ui_estilo::cor_suave, "Mensagens", largura );
+    texto( dl, ImVec2( p.x, y ), ui_estilo::cor_suave, _d( "Mensagens" ), largura );
     y += ImGui::GetTextLineHeight() + 4.0f;
     for( auto it = mostrar_lista.rbegin(); it != mostrar_lista.rend(); ++it ) {
         // A mais nova em destaque; as antigas mais apagadas.
@@ -882,7 +883,7 @@ float cartao_mensagens( ImDrawList *dl, const ImVec2 &p, float largura, float al
 class janela_personalizar : public cataimgui::window
 {
     public:
-        janela_personalizar() : cataimgui::window( "Personalizar a coluna", ImGuiWindowFlags_NoCollapse |
+        janela_personalizar() : cataimgui::window( _d( "Personalizar a coluna" ), ImGuiWindowFlags_NoCollapse |
                     ImGuiWindowFlags_AlwaysAutoResize ) {
             ctxt = input_context( "default", keyboard_mode::keychar );
             ctxt.register_action( "QUIT" );
@@ -905,25 +906,25 @@ class janela_personalizar : public cataimgui::window
 
         void draw_controls() override {
             preferencias &p = prefs();
-            ui_estilo::suave( "Escolha o que aparece na coluna da direita." );
+            ui_estilo::suave( _d( "Escolha o que aparece na coluna da direita." ) );
             ImGui::Spacing();
-            if( ImGui::Checkbox( "Usar a coluna nova (desligue para voltar à barra antiga)", &p.ligada ) ) {
+            if( ImGui::Checkbox( _d( "Usar a coluna nova (desligue para voltar à barra antiga)" ), &p.ligada ) ) {
                 salvar_prefs();
             }
             ImGui::Spacing();
             ImGui::Separator();
             ImGui::Spacing();
             if( ImGui::BeginTable( "cartoes", 4, ImGuiTableFlags_SizingFixedFit ) ) {
-                ImGui::TableSetupColumn( "Cartão" );
-                ImGui::TableSetupColumn( "Sempre" );
-                ImGui::TableSetupColumn( "Só quando importa" );
-                ImGui::TableSetupColumn( "Nunca" );
+                ImGui::TableSetupColumn( _d( "Cartão" ) );
+                ImGui::TableSetupColumn( _d( "Sempre" ) );
+                ImGui::TableSetupColumn( _d( "Só quando importa" ) );
+                ImGui::TableSetupColumn( _d( "Nunca" ) );
                 ImGui::TableHeadersRow();
                 for( const def_cartao &c : cartoes ) {
                     ImGui::PushID( c.id );
                     ImGui::TableNextRow();
                     ImGui::TableSetColumnIndex( 0 );
-                    ImGui::TextUnformatted( c.nome );
+                    ImGui::TextUnformatted( _d( c.nome ) );
                     int atual = static_cast<int>( p.modos[c.id] );
                     for( int m = 0; m < 3; ++m ) {
                         ImGui::TableSetColumnIndex( m + 1 );
@@ -941,10 +942,10 @@ class janela_personalizar : public cataimgui::window
                 ImGui::EndTable();
             }
             ImGui::Spacing();
-            ui_estilo::suave( "\"Só quando importa\": o cartão aparece só quando há algo para ver" );
-            ui_estilo::suave( "(um alerta, uma lesão, um inimigo, um atributo alterado…)." );
+            ui_estilo::suave( _d( "\"Só quando importa\": o cartão aparece só quando há algo para ver" ) );
+            ui_estilo::suave( _d( "(um alerta, uma lesão, um inimigo, um atributo alterado…)." ) );
             ImGui::Spacing();
-            if( ui_estilo::botao_principal( "Pronto", ui_estilo::turquesa ) ) {
+            if( ui_estilo::botao_principal( _d( "Pronto" ), ui_estilo::turquesa ) ) {
                 fechar = true;
             }
         }
@@ -1043,7 +1044,7 @@ void coluna_ui::desenhar()
     {
         const std::string nome = u.get_name();
         dl->AddText( ImVec2( x + 4.0f, y + 4.0f ), u32( ui_estilo::turquesa.texto_claro ), nome.c_str() );
-        const char *rot = "Personalizar";
+        const char *rot = _d( "Personalizar" );
         const ImVec2 t = ImGui::CalcTextSize( rot );
         const retangulo r{ ImVec2( x + w - t.x - 16.0f, y ), ImVec2( x + w, y + t.y + 8.0f ) };
         const bool sobre = r.contem( ImGui::GetIO().MousePos );

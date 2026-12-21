@@ -1,4 +1,5 @@
 #include "worldfactory.h"
+#include "traducao_doug.h"
 #include "ui_dialogos.h"
 #include "cata_imgui.h"
 #include "imgui/imgui.h"
@@ -214,7 +215,7 @@ static std::optional<std::string> prompt_world_name( const std::string &title,
         const std::string &cur_worldname )
 {
     if( ui_dialogos::ativo() ) {
-        return ui_dialogos::digitar( title, "Dica: o botão \"Sortear\" escolhe um nome por você.", cur_worldname,
+        return ui_dialogos::digitar( title, _d( "Dica: o botão \"Sortear\" escolhe um nome por você." ), cur_worldname,
                                      max_worldname_len, false );
     }
     string_input_popup_imgui popup( 50, cur_worldname );
@@ -2806,25 +2807,25 @@ int worldfactory::criar_mundo_novo( WORLD *world )
     };
 
     j.corpo = [&]() {
-        titulo_mundo( "Criar mundo", "O mundo guarda o mapa, as regras e os mods. Tudo o que você escolher aqui vale para "
-                      "todos os personagens deste mundo." );
+        titulo_mundo( _d( "Criar mundo" ), _d( "O mundo guarda o mapa, as regras e os mods. Tudo o que você escolher aqui vale para "
+                      "todos os personagens deste mundo." ) );
         const float rodape = ImGui::GetFrameHeightWithSpacing() * 2.0f + 14.0f;
         if( ImGui::BeginChild( "conteudo", ImVec2( 0.0f, ImGui::GetContentRegionAvail().y - rodape ),
                                ImGuiChildFlags_None, ImGuiWindowFlags_NoNavInputs ) ) {
             // Nome
             const bool h0 = cartao_mundo( "nome", sel == 0, [&]() {
-                ui_estilo::suave( "Nome do mundo" );
+                ui_estilo::suave( _d( "Nome do mundo" ) );
                 ImGui::SetWindowFontScale( 1.25f );
                 ImGui::PushStyleColor( ImGuiCol_Text, worldname.empty() ? ui_estilo::cor_suave : ImVec4( 1, 1, 1, 1 ) );
-                ImGui::TextUnformatted( worldname.empty() ? "(sem nome: será sorteado)" : worldname.c_str() );
+                ImGui::TextUnformatted( worldname.empty() ? _d( "(sem nome: será sorteado)" ) : worldname.c_str() );
                 ImGui::PopStyleColor();
                 ImGui::SetWindowFontScale( 1.0f );
                 ImGui::SameLine( 0.0f, 16.0f );
-                if( pilula_mundo( "Escrever", false ) ) {
+                if( pilula_mundo( _d( "Escrever" ), false ) ) {
                     j.acao = "NOME";
                 }
                 ImGui::SameLine( 0.0f, 4.0f );
-                if( pilula_mundo( "Sortear", false ) ) {
+                if( pilula_mundo( _d( "Sortear" ), false ) ) {
                     j.acao = "SORTEAR_NOME";
                 }
             } );
@@ -2834,11 +2835,11 @@ int worldfactory::criar_mundo_novo( WORLD *world )
                 rolar = false;
             }
 
-            secao_mundo( "Como é o mundo" );
+            secao_mundo( _d( "Como é o mundo" ) );
             if( custom_opts ) {
                 ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_falta );
-                ImGui::TextWrapped( "Você mudou as opções avançadas, então estes controles estão em \"personalizado\". "
-                                    "Mexer num deles volta tudo ao padrão." );
+                ImGui::TextWrapped( "%s", _d( "Você mudou as opções avançadas, então estes controles estão em \"personalizado\". "
+                                    "Mexer num deles volta tudo ao padrão." ) );
                 ImGui::PopStyleColor();
             }
             for( int i = 0; i < n; ++i ) {
@@ -2880,7 +2881,7 @@ int worldfactory::criar_mundo_novo( WORLD *world )
                     }
                     ImGui::SameLine( 0.0f, 14.0f );
                     ImGui::PushStyleColor( ImGuiCol_Text, tema_mundo.texto_claro );
-                    ImGui::TextUnformatted( custom_opts ? "Personalizado" : sl.level_name( wg_slevels[i] ).translated().c_str() );
+                    ImGui::TextUnformatted( custom_opts ? _d( "Personalizado" ) : sl.level_name( wg_slevels[i] ).translated().c_str() );
                     ImGui::PopStyleColor();
                     if( sel == linha && !custom_opts ) {
                         ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
@@ -2919,29 +2920,29 @@ int worldfactory::criar_mundo_novo( WORLD *world )
         };
         const float total = ImGui::GetContentRegionAvail().x;
         const float wb = ( total - 4 * 8.0f ) / 5.0f;
-        const std::string tmods = string_format( "Mods (%d)", static_cast<int>( world->active_mod_order.size() ) );
+        const std::string tmods = string_format( _d( "Mods (%d)" ), static_cast<int>( world->active_mod_order.size() ) );
         if( botao( tmods.c_str(), L_MODS, false, wb ) ) {
             j.acao = "MODS";
         }
         ImGui::SameLine( 0.0f, 8.0f );
-        if( botao( "Opções avançadas", L_AVANCADO, false, wb ) ) {
+        if( botao( _d( "Opções avançadas" ), L_AVANCADO, false, wb ) ) {
             j.acao = "AVANCADO";
         }
         ImGui::SameLine( 0.0f, 8.0f );
-        if( botao( "Restaurar padrão", L_RESTAURAR, false, wb ) ) {
+        if( botao( _d( "Restaurar padrão" ), L_RESTAURAR, false, wb ) ) {
             j.acao = "RESTAURAR";
         }
         ImGui::SameLine( 0.0f, 8.0f );
-        if( botao( "Sortear tudo", L_SORTEAR, false, wb ) ) {
+        if( botao( _d( "Sortear tudo" ), L_SORTEAR, false, wb ) ) {
             j.acao = "SORTEAR";
         }
         ImGui::SameLine( 0.0f, 8.0f );
-        if( botao( "Criar mundo", L_CRIAR, true, wb ) ) {
+        if( botao( _d( "Criar mundo" ), L_CRIAR, true, wb ) ) {
             j.acao = "CRIAR";
         }
         ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
-        ImGui::TextUnformatted( "Setas ou 8/2: escolher  ·  4/6: mudar  ·  Enter, Espaço ou 5: usar  ·  "
-                                "Q/E ou 7/9: botões de baixo  ·  Esc: desistir" );
+        ImGui::TextUnformatted( _d( "Setas ou 8/2: escolher  ·  4/6: mudar  ·  Enter, Espaço ou 5: usar  ·  "
+                                "Q/E ou 7/9: botões de baixo  ·  Esc: desistir" ) );
         ImGui::PopStyleColor();
     };
 
@@ -3118,12 +3119,12 @@ int worldfactory::mods_novo( WORLD *world, bool with_tabs )
         return nullptr;
     };
     const auto nome_mod = []( const mod_id & m ) -> std::string {
-        return m.is_valid() ? m->name() : string_format( "%s (não encontrado)", m.str() );
+        return m.is_valid() ? m->name() : string_format( _d( "%s (não encontrado)" ), m.str() );
     };
 
     j.corpo = [&]() {
-        titulo_mundo( "Mods do mundo", "Mods mudam ou acrescentam conteúdo ao jogo. A lista da direita é a ordem em que "
-                      "eles são carregados." );
+        titulo_mundo( _d( "Mods do mundo" ), _d( "Mods mudam ou acrescentam conteúdo ao jogo. A lista da direita é a ordem em que "
+                      "eles são carregados." ) );
         const float rodape = ImGui::GetFrameHeightWithSpacing() * 2.0f + 10.0f;
         const float alt = ImGui::GetContentRegionAvail().y - rodape;
         const float esq = ImGui::GetContentRegionAvail().x * 0.5f - 6.0f;
@@ -3133,7 +3134,7 @@ int worldfactory::mods_novo( WORLD *world, bool with_tabs )
         if( ImGui::BeginChild( "disp", ImVec2( esq, alt ), ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding,
                                ImGuiWindowFlags_NoNavInputs ) ) {
             ImGui::PushStyleColor( ImGuiCol_Text, coluna == 0 ? tema_mundo.texto_claro : ui_estilo::cor_suave );
-            ImGui::TextUnformatted( "Disponíveis" );
+            ImGui::TextUnformatted( _d( "Disponíveis" ) );
             ImGui::PopStyleColor();
             for( size_t t = 0; t < abas.size(); ++t ) {
                 if( t > 0 ) {
@@ -3148,12 +3149,12 @@ int worldfactory::mods_novo( WORLD *world, bool with_tabs )
             j.filtro();
             if( ImGui::BeginChild( "lista_disp", ImVec2( 0.0f, 0.0f ), ImGuiChildFlags_None, ImGuiWindowFlags_NoNavInputs ) ) {
                 if( visiveis.empty() ) {
-                    ui_estilo::suave( por_aba[aba].empty() ? "Nenhum mod nesta categoria." : "Nenhum mod encontrado com essa busca." );
+                    ui_estilo::suave( por_aba[aba].empty() ? _d( "Nenhum mod nesta categoria." ) : _d( "Nenhum mod encontrado com essa busca." ) );
                 }
                 std::string ultima_cat;
                 for( size_t i = 0; i < visiveis.size(); ++i ) {
                     const mod_id &m = visiveis[i];
-                    const std::string cat = m->obsolete ? std::string( "Obsoletos" ) : m->category.second.translated();
+                    const std::string cat = m->obsolete ? std::string( _d( "Obsoletos" ) ) : m->category.second.translated();
                     if( cat != ultima_cat ) {
                         ultima_cat = cat;
                         secao_mundo( cat.c_str() );
@@ -3170,10 +3171,10 @@ int worldfactory::mods_novo( WORLD *world, bool with_tabs )
                         ImGui::PopStyleColor();
                         if( incompat ) {
                             ImGui::SameLine();
-                            ui_estilo::pilula( "incompatível", ImVec4( 0.45f, 0.15f, 0.3f, 1.0f ), ImVec4( 1, 0.8f, 0.9f, 1 ) );
+                            ui_estilo::pilula( _d( "incompatível" ), ImVec4( 0.45f, 0.15f, 0.3f, 1.0f ), ImVec4( 1, 0.8f, 0.9f, 1 ) );
                         }
                         ImGui::SameLine( std::max( ImGui::GetCursorPosX() + 8.0f, w - 70.0f ) );
-                        if( pilula_mundo( on ? "Ativo" : "Ativar", on ) ) {
+                        if( pilula_mundo( on ? _d( "Ativo" ) : _d( "Ativar" ), on ) ) {
                             marcada[0] = static_cast<int>( i );
                             coluna = 0;
                             j.acao = "ALTERNAR";
@@ -3205,10 +3206,10 @@ int worldfactory::mods_novo( WORLD *world, bool with_tabs )
         if( ImGui::BeginChild( "ativos", ImVec2( 0.0f, alt_ativos ), ImGuiChildFlags_Borders |
                                ImGuiChildFlags_AlwaysUseWindowPadding, ImGuiWindowFlags_NoNavInputs ) ) {
             ImGui::PushStyleColor( ImGuiCol_Text, coluna == 1 ? tema_mundo.texto_claro : ui_estilo::cor_suave );
-            ImGui::Text( "Ativos, na ordem de carregamento (%d)", static_cast<int>( active_mod_order.size() ) );
+            ImGui::Text( _d( "Ativos, na ordem de carregamento (%d)" ), static_cast<int>( active_mod_order.size() ) );
             ImGui::PopStyleColor();
             if( active_mod_order.empty() ) {
-                ui_estilo::suave( "Nenhum mod ativo." );
+                ui_estilo::suave( _d( "Nenhum mod ativo." ) );
             }
             for( size_t i = 0; i < active_mod_order.size(); ++i ) {
                 const mod_id &m = active_mod_order[i];
@@ -3270,7 +3271,7 @@ int worldfactory::mods_novo( WORLD *world, bool with_tabs )
                 cataimgui::draw_colored_text( mman_ui->get_information( mi ), c_light_gray,
                                               ui_dialogos::largura_dobra( ImGui::GetContentRegionAvail().x ) );
             } else {
-                ui_estilo::suave( "Escolha um mod para ver a descrição." );
+                ui_estilo::suave( _d( "Escolha um mod para ver a descrição." ) );
             }
         }
         ImGui::EndChild();
@@ -3279,23 +3280,23 @@ int worldfactory::mods_novo( WORLD *world, bool with_tabs )
         ImGui::PopStyleColor();
         // ---- Rodapé ----
         ImGui::Spacing();
-        if( ui_estilo::botao_secundario( "Salvar como mods padrão", ImVec2( 240.0f, 0.0f ) ) ) {
+        if( ui_estilo::botao_secundario( _d( "Salvar como mods padrão" ), ImVec2( 240.0f, 0.0f ) ) ) {
             j.acao = "PADRAO";
         }
         const float lb = 140.0f;
         ImGui::SameLine( ImGui::GetWindowContentRegionMax().x - ( with_tabs ? lb * 2.0f + 8.0f : lb ) );
         if( with_tabs ) {
-            if( ui_estilo::botao_secundario( "Voltar", ImVec2( lb, 0.0f ) ) ) {
+            if( ui_estilo::botao_secundario( _d( "Voltar" ), ImVec2( lb, 0.0f ) ) ) {
                 j.acao = "VOLTAR";
             }
             ImGui::SameLine( 0.0f, 8.0f );
         }
-        if( ui_estilo::botao_principal( with_tabs ? "Próximo" : "Pronto", tema_mundo, ImVec2( lb, 0.0f ) ) ) {
+        if( ui_estilo::botao_principal( with_tabs ? _d( "Próximo" ) : _d( "Pronto" ), tema_mundo, ImVec2( lb, 0.0f ) ) ) {
             j.acao = "PRONTO";
         }
         ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
-        ImGui::TextUnformatted( "Setas ou 8/2: escolher  ·  4/6: trocar de lista  ·  Enter, Espaço ou 5: ativar/desativar  ·  "
-                                "-/+: mudar a ordem  ·  Q/E ou 7/9: categoria  ·  / ou F: buscar  ·  Esc: pronto" );
+        ImGui::TextUnformatted( _d( "Setas ou 8/2: escolher  ·  4/6: trocar de lista  ·  Enter, Espaço ou 5: ativar/desativar  ·  "
+                                "-/+: mudar a ordem  ·  Q/E ou 7/9: categoria  ·  / ou F: buscar  ·  Esc: pronto" ) );
         ImGui::PopStyleColor();
     };
 
@@ -3409,7 +3410,7 @@ void worldfactory::mods_ativos_novo( const std::vector<mod_id> &world_mods )
     bool fechar = false;
     janela_mundo j( "##mods_ativos", 900.0f, 0.85f );
     j.corpo = [&]() {
-        titulo_mundo( "Mods ativos deste mundo", "Na ordem em que são carregados." );
+        titulo_mundo( _d( "Mods ativos deste mundo" ), _d( "Na ordem em que são carregados." ) );
         const float rodape = ImGui::GetFrameHeightWithSpacing() * 2.0f + 6.0f;
         const float alt = ImGui::GetContentRegionAvail().y - rodape;
         const float esq = ImGui::GetContentRegionAvail().x * 0.45f;
@@ -3418,7 +3419,7 @@ void worldfactory::mods_ativos_novo( const std::vector<mod_id> &world_mods )
         if( ImGui::BeginChild( "lista", ImVec2( esq, alt ), ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding,
                                ImGuiWindowFlags_NoNavInputs ) ) {
             if( world_mods.empty() ) {
-                ui_estilo::suave( "Nenhum mod ativo." );
+                ui_estilo::suave( _d( "Nenhum mod ativo." ) );
             }
             for( size_t i = 0; i < world_mods.size(); ++i ) {
                 const mod_id &m = world_mods[i];
@@ -3463,10 +3464,10 @@ void worldfactory::mods_ativos_novo( const std::vector<mod_id> &world_mods )
         ImGui::Spacing();
         ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
         ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted( "Setas ou 8/2: escolher  ·  Enter ou Esc: fechar" );
+        ImGui::TextUnformatted( _d( "Setas ou 8/2: escolher  ·  Enter ou Esc: fechar" ) );
         ImGui::PopStyleColor();
         ImGui::SameLine( ImGui::GetWindowContentRegionMax().x - 140.0f );
-        if( ui_estilo::botao_principal( "Fechar", tema_mundo, ImVec2( 140.0f, 0.0f ) ) ) {
+        if( ui_estilo::botao_principal( _d( "Fechar" ), tema_mundo, ImVec2( 140.0f, 0.0f ) ) ) {
             fechar = true;
         }
     };

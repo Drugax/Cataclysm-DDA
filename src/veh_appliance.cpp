@@ -1,4 +1,5 @@
 #include <cstddef>
+#include "traducao_doug.h"
 #include <initializer_list>
 #include <map>
 #include <memory>
@@ -255,7 +256,7 @@ static std::string info_em_texto( map &here, vehicle *veh, bool tem_bateria_na_r
     const auto potencia = []( units::power rate ) {
         std::string rstr;
         if( rate > 10_kW || rate < -10_kW ) {
-            rstr = string_format( "%+.1f kW", units::to_watt( rate ) / 1000.f );
+            rstr = string_format( _d( "%+.1f kW" ), units::to_watt( rate ) / 1000.f );
         } else {
             rstr = string_format( "%+.1f W", units::to_milliwatt( rate ) / 1000.f );
         }
@@ -275,33 +276,33 @@ static std::string info_em_texto( map &here, vehicle *veh, bool tem_bateria_na_r
         const std::pair<int, int> b = veh->battery_power_level();
         const char *cor = b.second <= 0 ? "yellow" : b.first == 0 ? "light_red" :
                           b.first == b.second ? "light_green" : "yellow";
-        linha( "Bateria própria", string_format( "<color_%s>%d / %d</color>", cor, b.first, b.second ) );
+        linha( _d( "Bateria própria" ), string_format( "<color_%s>%d / %d</color>", cor, b.first, b.second ) );
     }
     if( !tem_bateria_na_rede ) {
-        t += "<color_light_red>Não está ligado a nenhuma bateria: a energia gerada se perde.</color>\n";
+        t += _d( "<color_light_red>Não está ligado a nenhuma bateria: a energia gerada se perde.</color>\n" );
     }
     units::power fluxo = 0_W;
     for( const std::pair<vehicle *const, float> &par : veh->search_connected_vehicles( here ) ) {
         fluxo += par.first->net_battery_charge_rate( here, /* include_reactors = */ true );
     }
-    linha( "Energia entrando/saindo das baterias da rede", potencia( fluxo ) );
+    linha( _d( "Energia entrando/saindo das baterias da rede" ), potencia( fluxo ) );
     if( !veh->reactors.empty() ) {
-        linha( "Reator", potencia( veh->active_reactor_epower( here ) ) );
+        linha( _d( "Reator" ), potencia( veh->active_reactor_epower( here ) ) );
     }
     if( !veh->wind_turbines.empty() ) {
-        linha( "Vento", potencia( veh->total_wind_epower( here ) ) );
+        linha( _d( "Vento" ), potencia( veh->total_wind_epower( here ) ) );
     }
     if( !veh->solar_panels.empty() ) {
-        linha( "Sol (painéis)", potencia( veh->total_solar_epower( here ) ) );
+        linha( _d( "Sol (painéis)" ), potencia( veh->total_solar_epower( here ) ) );
     }
     if( !veh->water_wheels.empty() ) {
-        linha( "Roda d'água", potencia( veh->total_water_wheel_epower( here ) ) );
+        linha( _d( "Roda d'água" ), potencia( veh->total_water_wheel_epower( here ) ) );
     }
     if( !veh->alternators.empty() ) {
-        linha( "Alternador", potencia( veh->total_alternator_epower( here ) ) );
+        linha( _d( "Alternador" ), potencia( veh->total_alternator_epower( here ) ) );
     }
     if( !veh->accessories.empty() || veh->has_part( "RECHARGE" ) ) {
-        linha( "Consumo dos aparelhos", potencia( veh->total_accessory_epower() + veh->recharge_epower_this_turn ) );
+        linha( _d( "Consumo dos aparelhos" ), potencia( veh->total_accessory_epower() + veh->recharge_epower_this_turn ) );
     }
     if( !t.empty() && t.back() == '\n' ) {
         t.pop_back();
@@ -687,14 +688,14 @@ void veh_app_interact::populate_app_actions( map &here )
     imenu.addentry( -1, true, ctxt.keys_bound_to( "PLUG" ).front(),
                     string_format( "%s%s", ctxt.get_action_name( "PLUG" ),
                                    //~ An addendum to Plug In's description, as in: Plug in appliance / merge power grid".
-                                   veh->is_powergrid() ? std::string( " / juntar redes elétricas" ) : std::string() ) );
+                                   veh->is_powergrid() ? std::string( _d( " / juntar redes elétricas" ) ) : std::string() ) );
 #if defined(TILES)
     // Hide
     if( use_tiles && vp->info().has_flag( flag_WIRING ) ) {
         app_actions.emplace_back( [this]() {
             hide();
         } );
-        imenu.addentry( -1, true, 0, "Esconder/mostrar a fiação" );
+        imenu.addentry( -1, true, 0, _d( "Esconder/mostrar a fiação" ) );
     }
 #endif
 

@@ -1,4 +1,5 @@
 #include "ui_coleta.h"
+#include "traducao_doug.h"
 
 #include <imgui/imgui.h>
 #include <imgui/imgui_internal.h>
@@ -70,10 +71,10 @@ std::string direcao( const point_rel_ms &d )
 std::string motivo_negado( const item &it )
 {
     if( it.made_of_from_type( phase_id::GAS ) ) {
-        return "gás: não dá para pegar";
+        return _d( "gás: não dá para pegar" );
     }
     if( it.made_of_from_type( phase_id::LIQUID ) && !it.is_frozen_liquid() ) {
-        return "líquido derramado: use um recipiente";
+        return _d( "líquido derramado: use um recipiente" );
     }
     return std::string();
 }
@@ -154,7 +155,7 @@ std::vector<grupo> juntar_itens( const std::optional<tripoint_bub_ms> &onde )
         for( item &it : here.i_at( p ) ) {
             itens.emplace_back( map_cursor( p ), &it );
         }
-        const std::string onde_txt = here.has_furn( p ) ? here.furnname( p ) : std::string( "Chão" );
+        const std::string onde_txt = here.has_furn( p ) ? here.furnname( p ) : std::string( _d( "Chão" ) );
         agrupar( itens, onde_txt + " · " + dir, r );
     }
     return r;
@@ -164,7 +165,7 @@ class coleta_janela : public cataimgui::window
 {
     public:
         coleta_janela( avatar &personagem, std::vector<grupo> lista, const std::string &onde ) :
-            cataimgui::window( "Pegar itens", ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoNavInputs |
+            cataimgui::window( _d( "Pegar itens" ), ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoNavInputs |
                                ImGuiWindowFlags_NoNavFocus ),
             u( personagem ), grupos( std::move( lista ) ), onde_txt( onde ) {
             ctxt = input_context( "default", keyboard_mode::keychar );
@@ -264,7 +265,7 @@ class coleta_janela : public cataimgui::window
 
         void draw_controls() override {
             ImGui::PushStyleColor( ImGuiCol_Text, tema_col.texto_claro );
-            ImGui::TextUnformatted( "O que você quer pegar?" );
+            ImGui::TextUnformatted( _d( "O que você quer pegar?" ) );
             ImGui::PopStyleColor();
             ImGui::SameLine();
             ui_estilo::suave( onde_txt.c_str() );
@@ -287,25 +288,25 @@ class coleta_janela : public cataimgui::window
 
             ImGui::Spacing();
             const int n = quantos_marcados();
-            const std::string rot = n > 0 ? string_format( "Pegar %d %s", n, n == 1 ? "item" : "itens" ) :
-                                    std::string( "Marque o que quer pegar" );
+            const std::string rot = n > 0 ? string_format( _d( "Pegar %d %s" ), n, n == 1 ? "item" : "itens" ) :
+                                    std::string( _d( "Marque o que quer pegar" ) );
             ImGui::BeginDisabled( n == 0 );
             if( ui_estilo::botao_principal( rot.c_str(), tema_col, ImVec2( 260.0f, 0.0f ) ) ) {
                 confirmar();
             }
             ImGui::EndDisabled();
             ImGui::SameLine();
-            if( ui_estilo::botao_secundario( todos_marcados() ? "Desmarcar tudo" : "Marcar tudo",
+            if( ui_estilo::botao_secundario( todos_marcados() ? _d( "Desmarcar tudo" ) : _d( "Marcar tudo" ),
                                              ImVec2( 160.0f, 0.0f ) ) ) {
                 marcar_todos( !todos_marcados() );
             }
             ImGui::SameLine();
-            if( ui_estilo::botao_secundario( "Cancelar", ImVec2( 120.0f, 0.0f ) ) ) {
+            if( ui_estilo::botao_secundario( _d( "Cancelar" ), ImVec2( 120.0f, 0.0f ) ) ) {
                 cancelado = true;
             }
             ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
-            ImGui::TextWrapped( "Setas ou 8/2: andar  ·  Espaço ou 5: marcar  ·  4/6 ou -/+: quantidade  ·  "
-                                "T: marcar tudo  ·  Enter: pegar  ·  %s: buscar  ·  Esc: cancelar",
+            ImGui::TextWrapped( _d( "Setas ou 8/2: andar  ·  Espaço ou 5: marcar  ·  4/6 ou -/+: quantidade  ·  "
+                                "T: marcar tudo  ·  Enter: pegar  ·  %s: buscar  ·  Esc: cancelar" ),
                                 ctxt.get_desc( "FILTER" ).c_str() );
             ImGui::PopStyleColor();
         }
@@ -445,14 +446,14 @@ class coleta_janela : public cataimgui::window
             };
             const units::mass p0 = u.weight_carried();
             const units::mass pm = u.weight_capacity();
-            barra( "Peso", units::to_gram( p0 ), units::to_gram( peso_sel ), units::to_gram( pm ),
-                   string_format( "%.1f + %.1f de %.1f kg%s", units::to_kilogram( p0 ), units::to_kilogram( peso_sel ),
-                                  units::to_kilogram( pm ), p0 + peso_sel > pm ? "  (pesado demais: você fica lento)" : "" ) );
+            barra( _d( "Peso" ), units::to_gram( p0 ), units::to_gram( peso_sel ), units::to_gram( pm ),
+                   string_format( _d( "%.1f + %.1f de %.1f kg%s" ), units::to_kilogram( p0 ), units::to_kilogram( peso_sel ),
+                                  units::to_kilogram( pm ), p0 + peso_sel > pm ? _d( "  (pesado demais: você fica lento)" ) : "" ) );
             const units::volume v0 = u.volume_carried();
             const units::volume vm = u.volume_capacity();
-            barra( "Volume", units::to_milliliter( v0 ), units::to_milliliter( vol_sel ), units::to_milliliter( vm ),
-                   string_format( "%.1f + %.1f de %.1f L%s", units::to_liter( v0 ), units::to_liter( vol_sel ),
-                                  units::to_liter( vm ), v0 + vol_sel > vm ? "  (não cabe tudo)" : "" ) );
+            barra( _d( "Volume" ), units::to_milliliter( v0 ), units::to_milliliter( vol_sel ), units::to_milliliter( vm ),
+                   string_format( _d( "%.1f + %.1f de %.1f L%s" ), units::to_liter( v0 ), units::to_liter( vol_sel ),
+                                  units::to_liter( vm ), v0 + vol_sel > vm ? _d( "  (não cabe tudo)" ) : "" ) );
             // Aviso antes de pegar: itens marcados que não cabem em nenhuma bolsa.
             int nao_cabem = 0;
             for( grupo &g : grupos ) {
@@ -463,10 +464,10 @@ class coleta_janela : public cataimgui::window
             if( nao_cabem > 0 ) {
                 const bool mao_livre = !u.get_wielded_item();
                 ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_falta );
-                ImGui::TextWrapped( "%s", string_format( "Atenção: %d %s não %s nas suas bolsas. %s", nao_cabem,
-                                    nao_cabem == 1 ? "item marcado" : "itens marcados", nao_cabem == 1 ? "cabe" : "cabem",
-                                    mao_livre ? "Um pode ir para a mão; o resto fica onde está." :
-                                    "Sua mão está ocupada, então fica(m) onde está(ão)." ).c_str() );
+                ImGui::TextWrapped( "%s", string_format( _d( "Atenção: %d %s não %s nas suas bolsas. %s" ), nao_cabem,
+                                    nao_cabem == 1 ? _d( "item marcado" ) : _d( "itens marcados" ), nao_cabem == 1 ? "cabe" : "cabem",
+                                    mao_livre ? _d( "Um pode ir para a mão; o resto fica onde está." ) :
+                                    _d( "Sua mão está ocupada, então fica(m) onde está(ão)." ) ).c_str() );
                 ImGui::PopStyleColor();
             }
         }
@@ -474,7 +475,7 @@ class coleta_janela : public cataimgui::window
         void desenhar_lista() {
             const std::vector<size_t> vis = visiveis();
             if( vis.empty() ) {
-                ui_estilo::suave( "Nenhum item encontrado." );
+                ui_estilo::suave( _d( "Nenhum item encontrado." ) );
                 return;
             }
             marcada = std::clamp( marcada, 0, static_cast<int>( vis.size() ) - 1 );
@@ -532,7 +533,7 @@ class coleta_janela : public cataimgui::window
                 }
                 // À direita: quantidade (− N/M +) e peso.
                 const float y_txt = a.y + ( alt_linha - ImGui::GetTextLineHeight() ) * 0.5f;
-                const std::string peso = string_format( "%.2f kg", units::to_kilogram( g.peso_un * std::max( 1,
+                const std::string peso = string_format( _d( "%.2f kg" ), units::to_kilogram( g.peso_un * std::max( 1,
                                                         g.quantidade ) ) );
                 const float x_peso = b.x - 8.0f - ImGui::CalcTextSize( peso.c_str() ).x;
                 dl->AddText( ImVec2( x_peso, y_txt ), ImGui::GetColorU32( ui_estilo::cor_suave ), peso.c_str() );
@@ -578,7 +579,7 @@ class coleta_janela : public cataimgui::window
                     const int cabem = quantos_cabem( g );
                     if( cabem < g.quantidade ) {
                         aviso_cabe = true;
-                        nome += cabem == 0 ? "  —  não cabe nas bolsas" : string_format( "  —  só cabem %d", cabem );
+                        nome += cabem == 0 ? _d( "  —  não cabe nas bolsas" ) : string_format( _d( "  —  só cabem %d" ), cabem );
                     }
                 }
                 const float limite = std::max( x_nome + 20.0f, x_fim_nome );
@@ -612,12 +613,12 @@ drop_locations coleta_ui::escolher( const std::optional<tripoint_bub_ms> &onde )
     avatar &u = get_avatar();
     std::vector<grupo> grupos = juntar_itens( onde );
     if( grupos.empty() ) {
-        add_msg( onde ? "Não há nada para pegar aí." : "Não há nada para pegar por perto." );
+        add_msg( onde ? _d( "Não há nada para pegar aí." ) : _d( "Não há nada para pegar por perto." ) );
         return drop_locations();
     }
-    std::string onde_txt = "na sua casa e em volta";
+    std::string onde_txt = _d( "na sua casa e em volta" );
     if( onde ) {
-        onde_txt = *onde == u.pos_bub() ? std::string( "aqui, onde você está" ) : "ao " + direcao( (
+        onde_txt = *onde == u.pos_bub() ? std::string( _d( "aqui, onde você está" ) ) : _d( "ao " ) + direcao( (
                        *onde - u.pos_bub() ).xy() );
     }
     // Se é uma casa só e um item só, já vem marcado.

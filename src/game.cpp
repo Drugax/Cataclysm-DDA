@@ -1,4 +1,5 @@
 #include "game.h"
+#include "traducao_doug.h"
 #include "ui_dialogos.h"
 #include "ui_salvamentos.h"
 #include "ui_item.h"
@@ -1627,8 +1628,8 @@ bool game::cancel_activity_or_ignore_query( const distraction_type type, const s
     // sem perguntar, e mostra um aviso por cima do mapa.
     if( type == distraction_type::hostile_spotted_far || type == distraction_type::hostile_spotted_near ||
         type == distraction_type::attacked ) {
-        avisos_ui::alerta_inimigo( remove_color_tags( text ) + "  Você parou o que estava fazendo." );
-        add_msg( m_warning, "%s  Você parou o que estava fazendo.", remove_color_tags( text ) );
+        avisos_ui::alerta_inimigo( remove_color_tags( text ) + _d( "  Você parou o que estava fazendo." ) );
+        add_msg( m_warning, _d( "%s  Você parou o que estava fazendo." ), remove_color_tags( text ) );
         u.cancel_activity();
         return true;
     }
@@ -2474,7 +2475,7 @@ int game::inventory_item_menu( item_location locThisItem,
                         if( dentro.size() == 1 ) {
                             avatar_action::eat_or_use( u, item_location( locThisItem, dentro.front() ) );
                         } else if( dentro.empty() ) {
-                            add_msg( m_info, "Não tem nada para comer ou beber dentro de %s.",
+                            add_msg( m_info, _d( "Não tem nada para comer ou beber dentro de %s." ),
                                      locThisItem->tname() );
                         } else {
                             comer_ui::abrir();
@@ -3193,7 +3194,7 @@ void end_screen_ui_impl::draw_controls()
     if( novo ) {
         ImGui::SetWindowFontScale( 1.4f );
         ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::coral.texto_claro );
-        ImGui::TextUnformatted( string_format( "Fim da jornada de %s", u.get_name() ).c_str() );
+        ImGui::TextUnformatted( string_format( _d( "Fim da jornada de %s" ), u.get_name() ).c_str() );
         ImGui::PopStyleColor();
         ImGui::SetWindowFontScale( 1.0f );
         ImGui::Spacing();
@@ -3225,7 +3226,7 @@ void end_screen_ui_impl::draw_controls()
         ImGui::PopStyleColor();
         ImGui::Spacing();
         if( !input_label.empty() ) {
-            ui_estilo::suave( "Últimas palavras (opcional; ficam gravadas no memorial):" );
+            ui_estilo::suave( _d( "Últimas palavras (opcional; ficam gravadas no memorial):" ) );
             ImGui::SetNextItemWidth( -FLT_MIN );
             ImGui::PushStyleVar( ImGuiStyleVar_FramePadding, ImVec2( 12.0f, 9.0f ) );
             ImGui::InputText( "##LAST_WORD_BOX", &text );
@@ -3239,10 +3240,10 @@ void end_screen_ui_impl::draw_controls()
         }
         ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
         ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted( "Enter: continuar" );
+        ImGui::TextUnformatted( _d( "Enter: continuar" ) );
         ImGui::PopStyleColor();
         ImGui::SameLine( ImGui::GetWindowContentRegionMax().x - 140.0f );
-        if( ui_estilo::botao_principal( "Continuar", ui_estilo::coral, ImVec2( 140.0f, 0.0f ) ) ) {
+        if( ui_estilo::botao_principal( _d( "Continuar" ), ui_estilo::coral, ImVec2( 140.0f, 0.0f ) ) ) {
             pronto = true;
         }
         return;
@@ -8235,7 +8236,7 @@ void game::painel_olhar_novo( const tripoint_bub_ms &lp, const visibility_variab
 
     ImGui::SetWindowFontScale( 1.25f );
     ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::anil.texto_claro );
-    ImGui::TextUnformatted( "Olhar" );
+    ImGui::TextUnformatted( _d( "Olhar" ) );
     ImGui::PopStyleColor();
     ImGui::SetWindowFontScale( 1.0f );
 
@@ -8272,7 +8273,7 @@ void game::painel_olhar_novo( const tripoint_bub_ms &lp, const visibility_variab
                 ImGui::PopStyleColor();
                 ImGui::EndGroup();
             }
-            secao( "Lugar", [&]( const catacurses::window & w ) {
+            secao( _d( "Lugar" ), [&]( const catacurses::window & w ) {
                 int line = 0;
                 const std::string vazio;
                 print_terrain_info( lp, w, vazio, 0, line );
@@ -8282,7 +8283,7 @@ void game::painel_olhar_novo( const tripoint_bub_ms &lp, const visibility_variab
                 return line + 1;
             } );
             if( creature != nullptr && u.sees( here, *creature ) ) {
-                secao( "Criatura", [&]( const catacurses::window & w ) {
+                secao( _d( "Criatura" ), [&]( const catacurses::window & w ) {
                     int line = 0;
                     print_creature_info( creature, w, 0, line, 290 );
                     return line + 1;
@@ -8290,28 +8291,28 @@ void game::painel_olhar_novo( const tripoint_bub_ms &lp, const visibility_variab
             }
             const optional_vpart_position vp = here.veh_at( lp );
             if( vp ) {
-                secao( "Veículo", [&]( const catacurses::window & w ) {
+                secao( _d( "Veículo" ), [&]( const catacurses::window & w ) {
                     int line = 0;
                     print_vehicle_info( veh_pointer_or_null( vp ), vp->part_index(), w, 0, line, 290 );
                     return line + 1;
                 } );
             }
             if( here.has_items( lp ) ) {
-                secao( "Itens", [&]( const catacurses::window & w ) {
+                secao( _d( "Itens" ), [&]( const catacurses::window & w ) {
                     int line = 0;
                     print_items_info( lp, w, 0, line, 290 );
                     return line + 1;
                 } );
             }
             if( here.has_graffiti_at( lp ) ) {
-                secao( "Escrito aqui", [&]( const catacurses::window & w ) {
+                secao( _d( "Escrito aqui" ), [&]( const catacurses::window & w ) {
                     int line = 0;
                     print_graffiti_info( lp, w, 0, line, 290 );
                     return line + 1;
                 } );
             }
         } else {
-            secao( "Visibilidade", [&]( const catacurses::window & w ) {
+            secao( _d( "Visibilidade" ), [&]( const catacurses::window & w ) {
                 int line = 0;
                 print_visibility_info( w, 0, line, visibility );
                 return line + 1;
@@ -8322,9 +8323,9 @@ void game::painel_olhar_novo( const tripoint_bub_ms &lp, const visibility_variab
             if( !som.empty() ) {
                 ImGui::Spacing();
                 ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::anil.destaque_claro );
-                ImGui::TextUnformatted( "Som" );
+                ImGui::TextUnformatted( _d( "Som" ) );
                 ImGui::PopStyleColor();
-                ImGui::TextWrapped( "Daqui você ouviu %s", remove_color_tags( som ).c_str() );
+                ImGui::TextWrapped( _d( "Daqui você ouviu %s" ), remove_color_tags( som ).c_str() );
             }
         }
     }
@@ -10800,9 +10801,9 @@ bool game::check_safe_mode_allowed( bool repeat_safe_mode_warnings )
 
         const std::string dist_text = min_dist == max_dist ?
                                       //~ %d: Distance to all monsters ("7")
-                                      string_format( max_dist == 1 ? "%d casa" : "%d casas", max_dist ) :
+                                      string_format( max_dist == 1 ? _d( "%d casa" ) : _d( "%d casas" ), max_dist ) :
                                       // Nova interface: "casas" em vez de "tiles" (sem tradução no jogo).
-                                      string_format( "%d-%d casas", min_dist, max_dist );
+                                      string_format( _d( "%d-%d casas" ), min_dist, max_dist );
 
         // If they're all in one or two directions, let's call that out.
         // Otherwise, we can say they're in "various directions", so it's clear they aren't clustered.
@@ -10858,11 +10859,11 @@ bool game::check_safe_mode_allowed( bool repeat_safe_mode_warnings )
     // só conta o que foi visto.
     static_cast<void>( msg_safe_mode );
     static_cast<void>( whitelist );
-    add_msg( game_message_params{ m_warning, gmf_bypass_cooldown }, "Avistou %s.", spotted_creature_text );
+    add_msg( game_message_params{ m_warning, gmf_bypass_cooldown }, _d( "Avistou %s." ), spotted_creature_text );
     safe_mode_warning_logged = true;
     // Nova interface: em vez de travar o movimento até apertar ', mostra um aviso
     // por cima do mapa e deixa o jogo seguir.
-    avisos_ui::alerta_inimigo( "Inimigo à vista: " + remove_color_tags( spotted_creature_text ) );
+    avisos_ui::alerta_inimigo( _d( "Inimigo à vista: " ) + remove_color_tags( spotted_creature_text ) );
     return true;
 }
 

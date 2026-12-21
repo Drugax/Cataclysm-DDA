@@ -1,4 +1,5 @@
 #include "ui_item.h"
+#include "traducao_doug.h"
 
 #include <imgui/imgui.h>
 #include <algorithm>
@@ -21,28 +22,28 @@ static std::string grupo_da_tecla( int t )
         case 'a':
         case 'R':
         case 'E':
-            return "Usar";
+            return _d( "Usar" );
         case 'W':
         case 'w':
         case 'T':
         case 'c':
         case 't':
-            return "Vestir e empunhar";
+            return _d( "Vestir e empunhar" );
         case 'U':
         case 'r':
         case 'p':
         case 'i':
         case 'o':
         case 'v':
-            return "Recipiente e munição";
+            return _d( "Recipiente e munição" );
         case 'm':
         case 'D':
         case 'V':
-            return "Consertar e fabricar";
+            return _d( "Consertar e fabricar" );
         case 'd':
-            return "Largar";
+            return _d( "Largar" );
         default:
-            return "Organizar";
+            return _d( "Organizar" );
     }
 }
 
@@ -60,8 +61,8 @@ int ficha( const std::string &nome, const std::string &tipo_nome, const std::str
     bool rolar_acoes = true;
 
     // Ordem: agrupa as ações, mantendo a ordem da tela antiga dentro de cada grupo.
-    static const std::vector<std::string> ordem_grupos = {
-        "Usar", "Vestir e empunhar", "Recipiente e munição", "Consertar e fabricar", "Organizar", "Largar"
+    const std::vector<std::string> ordem_grupos = {
+        _d( "Usar" ), _d( "Vestir e empunhar" ), _d( "Recipiente e munição" ), _d( "Consertar e fabricar" ), _d( "Organizar" ), _d( "Largar" )
     };
     std::vector<int> ordem;
     for( const std::string &g : ordem_grupos ) {
@@ -175,9 +176,9 @@ int ficha( const std::string &nome, const std::string &tipo_nome, const std::str
                 const ImVec2 tt = ImGui::CalcTextSize( o.texto.c_str() );
                 dl->AddText( ImVec2( a.x + 36.0f, a.y + ( h - tt.y ) * 0.5f ), ImGui::GetColorU32( cor ), o.texto.c_str() );
                 if( o.dica == 0 && hv ) {
-                    ImGui::SetTooltip( "Não dá para fazer isso com este item agora" );
+                    ImGui::SetTooltip( "%s", _d( "Não dá para fazer isso com este item agora" ) );
                 } else if( o.dica == 1 && hv ) {
-                    ImGui::SetTooltip( "Dá, mas talvez não seja uma boa ideia" );
+                    ImGui::SetTooltip( "%s", _d( "Dá, mas talvez não seja uma boa ideia" ) );
                 }
                 if( eh && rolar_acoes ) {
                     ImGui::SetScrollHereY( 0.5f );
@@ -189,8 +190,8 @@ int ficha( const std::string &nome, const std::string &tipo_nome, const std::str
         ImGui::PopStyleVar();
         ImGui::PopStyleColor();
         ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
-        ImGui::TextUnformatted( "8/2: ação  ·  Enter, Espaço ou 5: fazer  ·  a letra da ação: fazer direto  ·  "
-                                "PgUp/PgDn ou 7/9/1/3: rolar a descrição  ·  Esc: fechar" );
+        ImGui::TextUnformatted( _d( "8/2: ação  ·  Enter, Espaço ou 5: fazer  ·  a letra da ação: fazer direto  ·  "
+                                "PgUp/PgDn ou 7/9/1/3: rolar a descrição  ·  Esc: fechar" ) );
         ImGui::PopStyleColor();
     };
 

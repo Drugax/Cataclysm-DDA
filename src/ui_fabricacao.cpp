@@ -1,4 +1,5 @@
 #include "ui_fabricacao.h"
+#include "traducao_doug.h"
 
 #include <imgui/imgui.h>
 #include <imgui/imgui_internal.h>
@@ -106,7 +107,7 @@ void montar_linhas( const std::vector<std::vector<T>> &grupos, const inventory &
         linha_req linha;
         for( size_t i = 0; i < grupo.size(); ++i ) {
             if( i > 0 ) {
-                linha.texto += " ou ";
+                linha.texto += _d( " ou " );
             }
             const std::string alt = remove_color_tags( grupo[i].to_string( 1 ) );
             const bool tem_alt = grupo[i].has( inv, filtro, 1, craft_flags::start_only );
@@ -148,11 +149,11 @@ const char *nome_situacao( situacao s )
 {
     switch( s ) {
         case situacao::pode:
-            return "pode fazer";
+            return _d( "pode fazer" );
         case situacao::pouco:
-            return "falta pouco";
+            return _d( "falta pouco" );
         case situacao::longe:
-            return "falta mais";
+            return _d( "falta mais" );
     }
     return "";
 }
@@ -175,7 +176,7 @@ class fabricacao_janela : public cataimgui::window
     public:
         fabricacao_janela( avatar &personagem, const std::optional<itype_id> &usando,
                            const std::optional<tripoint_bub_ms> &onde ) :
-            cataimgui::window( "Fabricação", ImGuiWindowFlags_NoCollapse ), u( personagem ),
+            cataimgui::window( _d( "Fabricação" ), ImGuiWindowFlags_NoCollapse ), u( personagem ),
             componente( usando ), bancada( onde ) {
             if( componente ) {
                 aba = 2;
@@ -213,8 +214,8 @@ class fabricacao_janela : public cataimgui::window
                 lote++;
                 aviso_lote.clear();
             } else {
-                aviso_lote = lote == 1 ? std::string( "Só dá para fazer 1 com o material que você tem." ) :
-                             string_format( "Só dá para fazer %d com o material que você tem.", lote );
+                aviso_lote = lote == 1 ? std::string( _d( "Só dá para fazer 1 com o material que você tem." ) ) :
+                             string_format( _d( "Só dá para fazer %d com o material que você tem." ), lote );
             }
         }
         int rolar_ate = -1;   // índice em `visiveis` para rolar a lista até lá (uma vez)
@@ -284,10 +285,10 @@ class fabricacao_janela : public cataimgui::window
         void draw_controls() override {
             if( componente ) {
                 ImGui::PushStyleColor( ImGuiCol_Text, tema_fab.texto_claro );
-                ImGui::Text( "Receitas que usam %s", item::nname( *componente ).c_str() );
+                ImGui::Text( _d( "Receitas que usam %s" ), item::nname( *componente ).c_str() );
                 ImGui::PopStyleColor();
                 ImGui::SameLine();
-                if( ImGui::SmallButton( "Ver todas as receitas" ) ) {
+                if( ImGui::SmallButton( _d( "Ver todas as receitas" ) ) ) {
                     componente.reset();
                     calcular_receitas();
                     aba_calculada = -1;
@@ -296,21 +297,21 @@ class fabricacao_janela : public cataimgui::window
                 ImGui::Spacing();
             }
             ImGui::PushStyleColor( ImGuiCol_Text, tema_fab.texto_claro );
-            ImGui::TextUnformatted( "O que você quer fazer?" );
+            ImGui::TextUnformatted( _d( "O que você quer fazer?" ) );
             ImGui::PopStyleColor();
             ImGui::SameLine();
             if( bancada ) {
-                const std::string onde = "fabricando em: " + remove_color_tags( get_map().name( *bancada ) );
+                const std::string onde = _d( "fabricando em: " ) + remove_color_tags( get_map().name( *bancada ) );
                 ui_estilo::suave( onde.c_str() );
             } else {
-                ui_estilo::suave( "busque pelo nome do item ou da receita" );
+                ui_estilo::suave( _d( "busque pelo nome do item ou da receita" ) );
             }
             draw_filter( ctxt, filtrando );
             ImGui::SameLine();
             ImGui::PushStyleColor( ImGuiCol_Button, ImVec4( 0, 0, 0, 0 ) );
             ImGui::PushStyleColor( ImGuiCol_Border, ui_estilo::cor_borda );
             ImGui::PushStyleVar( ImGuiStyleVar_FrameBorderSize, 1.0f );
-            if( ImGui::Button( "Fabricação clássica" ) ) {
+            if( ImGui::Button( _d( "Fabricação clássica" ) ) ) {
                 pedido = pedido_fabricacao{ tipo_pedido::classico, nullptr };
             }
             ImGui::PopStyleVar();
@@ -318,17 +319,17 @@ class fabricacao_janela : public cataimgui::window
             ImGui::Spacing();
 
             if( ImGui::BeginTabBar( "abas" ) ) {
-                aba_item( "Posso fazer agora", situacao::pode, 0 );
-                aba_item( "Falta pouco", situacao::pouco, 1 );
-                aba_item( "Todas", situacao::longe, 2 );
-                aba_item( "Treinos", situacao::longe, 3 );
+                aba_item( _d( "Posso fazer agora" ), situacao::pode, 0 );
+                aba_item( _d( "Falta pouco" ), situacao::pouco, 1 );
+                aba_item( _d( "Todas" ), situacao::longe, 2 );
+                aba_item( _d( "Treinos" ), situacao::longe, 3 );
                 ImGui::EndTabBar();
             }
             {
                 // Ordem da lista: a normal, ou pela dificuldade (nível de habilidade pedido).
                 // (Botões em vez de lista suspensa: a lista suspensa não abria nesta tela.)
-                ui_estilo::suave( "Ordem:" );
-                static const char *ordens[] = { "padrão", "mais fácil primeiro", "mais difícil primeiro" };
+                ui_estilo::suave( _d( "Ordem:" ) );
+                const char *ordens[] = { _d( "padrão" ), _d( "mais fácil primeiro" ), _d( "mais difícil primeiro" ) };
                 for( int k = 0; k < 3; ++k ) {
                     ImGui::SameLine( 0.0f, k == 0 ? 8.0f : 4.0f );
                     if( ui_dialogos::pilula( ordens[k], ordem == k, tema_fab ) ) {
@@ -336,7 +337,7 @@ class fabricacao_janela : public cataimgui::window
                     }
                 }
                 ImGui::SameLine( 0.0f, 10.0f );
-                ui_estilo::suave( "(tecla o)" );
+                ui_estilo::suave( _d( "(tecla o)" ) );
             }
             atualizar_lista_visivel();
             // Sempre tem uma receita marcada, para dar para usar só o teclado.
@@ -357,8 +358,8 @@ class fabricacao_janela : public cataimgui::window
             const float altura = ImGui::GetContentRegionAvail().y - ImGui::GetTextLineHeightWithSpacing() * 1.8f;
             ImGui::PushStyleVar( ImGuiStyleVar_CellPadding, ImVec2( 10.0f, 0.0f ) );
             if( ImGui::BeginTable( "colunas", 2, ImGuiTableFlags_Resizable ) ) {
-                ImGui::TableSetupColumn( "Receitas", ImGuiTableColumnFlags_WidthStretch, 0.42f );
-                ImGui::TableSetupColumn( "Detalhes", ImGuiTableColumnFlags_WidthStretch, 0.58f );
+                ImGui::TableSetupColumn( _d( "Receitas" ), ImGuiTableColumnFlags_WidthStretch, 0.42f );
+                ImGui::TableSetupColumn( _d( "Detalhes" ), ImGuiTableColumnFlags_WidthStretch, 0.58f );
                 ImGui::TableNextRow();
                 ImGui::PushStyleColor( ImGuiCol_ChildBg, ui_estilo::cor_cartao );
                 ImGui::PushStyleVar( ImGuiStyleVar_WindowPadding, ImVec2( 10.0f, 10.0f ) );
@@ -382,8 +383,8 @@ class fabricacao_janela : public cataimgui::window
             }
             ImGui::PopStyleVar();
             ImGui::PushStyleColor( ImGuiCol_Text, cor_texto_suave );
-            ImGui::TextWrapped( "8/2: escolher  ·  4/6 ou Q/E: aba  ·  5, Enter ou Espaço: fabricar  ·  - e +: quantidade  ·  "
-                                "o: ordem  ·  %s busca  ·  clique duplo: fabricar  ·  Esc fecha", ctxt.get_desc( "FILTER" ).c_str() );
+            ImGui::TextWrapped( _d( "8/2: escolher  ·  4/6 ou Q/E: aba  ·  5, Enter ou Espaço: fabricar  ·  - e +: quantidade  ·  "
+                                "o: ordem  ·  %s busca  ·  clique duplo: fabricar  ·  Esc fecha" ), ctxt.get_desc( "FILTER" ).c_str() );
             ImGui::PopStyleColor();
         }
 
@@ -476,7 +477,7 @@ class fabricacao_janela : public cataimgui::window
                 }
                 const auto &materiais = info.rec->simple_requirements().get_components();
                 if( !materiais.empty() && !materiais.front().empty() ) {
-                    info.nome += " (com " + item::nname( materiais.front().front().type ) + ")";
+                    info.nome += _d( " (com " ) + item::nname( materiais.front().front().type ) + ")";
                 }
             }
         }
@@ -569,13 +570,13 @@ class fabricacao_janela : public cataimgui::window
             if( visiveis.empty() ) {
                 ImGui::PushStyleColor( ImGuiCol_Text, cor_texto_suave );
                 ImGui::TextWrapped( "%s", aba == 0 ?
-                                    "Nada que dê para fazer agora com o que você tem por perto. Veja a aba \"Falta pouco\"." :
-                                    "Nenhuma receita encontrada." );
+                                    _d( "Nada que dê para fazer agora com o que você tem por perto. Veja a aba \"Falta pouco\"." ) :
+                                    _d( "Nenhuma receita encontrada." ) );
                 ImGui::PopStyleColor();
                 return;
             }
             // Largura da pílula mais larga ("pode treinar"), mais a folga da pílula.
-            const float largura_situacao = ImGui::CalcTextSize( "pode treinar" ).x + 22.0f;
+            const float largura_situacao = ImGui::CalcTextSize( _d( "pode treinar" ) ).x + 22.0f;
             ImGui::PushStyleVar( ImGuiStyleVar_ItemSpacing, ImVec2( 10.0f, 4.0f ) );
             ImGui::PushStyleVar( ImGuiStyleVar_SelectableTextAlign, ImVec2( 0.0f, 0.5f ) );
             const float altura_linha = std::max( ImGui::GetTextLineHeight() + 12.0f, lado_icone + 8.0f );
@@ -632,15 +633,15 @@ class fabricacao_janela : public cataimgui::window
         static void pilula_situacao( const info_receita &info ) {
             switch( info.sit ) {
                 case situacao::pode:
-                    ui_estilo::pilula( info.treino ? "pode treinar" : "pode fazer", ui_estilo::cor_tem_fundo,
+                    ui_estilo::pilula( info.treino ? _d( "pode treinar" ) : _d( "pode fazer" ), ui_estilo::cor_tem_fundo,
                                        ui_estilo::cor_tem );
                     break;
                 case situacao::pouco:
-                    ui_estilo::pilula( string_format( "falta %d", info.faltando ).c_str(), ui_estilo::cor_falta_fundo,
+                    ui_estilo::pilula( string_format( _d( "falta %d" ), info.faltando ).c_str(), ui_estilo::cor_falta_fundo,
                                        ui_estilo::cor_falta );
                     break;
                 case situacao::longe:
-                    ui_estilo::pilula( "falta mais", ui_estilo::cor_cartao_claro, ui_estilo::cor_suave );
+                    ui_estilo::pilula( _d( "falta mais" ), ui_estilo::cor_cartao_claro, ui_estilo::cor_suave );
                     break;
             }
         }
@@ -671,7 +672,7 @@ class fabricacao_janela : public cataimgui::window
             escondidas = static_cast<int>( l.alternativas.size() ) - static_cast<int>( mostrar.size() );
             std::string t;
             for( size_t i = 0; i < mostrar.size(); ++i ) {
-                t += ( i == 0 ? "" : " ou " ) + mostrar[i];
+                t += ( i == 0 ? "" : _d( " ou " ) ) + mostrar[i];
             }
             return t;
         }
@@ -704,8 +705,8 @@ class fabricacao_janela : public cataimgui::window
                 ImGui::TextWrapped( "%s", texto.c_str() );
                 ImGui::PopStyleColor();
                 if( escondidas > 0 || aberto ) {
-                    const std::string rot = aberto ? std::string( "mostrar menos" ) :
-                                            string_format( l.tem ? "+%d outras que também servem" : "+%d outras opções",
+                    const std::string rot = aberto ? std::string( _d( "mostrar menos" ) ) :
+                                            string_format( l.tem ? _d( "+%d outras que também servem" ) : _d( "+%d outras opções" ),
                                                     escondidas );
                     ImGui::PushID( chave.c_str() );
                     ImGui::PushStyleColor( ImGuiCol_Text, tema_fab.destaque_claro );
@@ -727,7 +728,7 @@ class fabricacao_janela : public cataimgui::window
         void desenhar_detalhes() {
             if( selecionada == nullptr ) {
                 ImGui::PushStyleColor( ImGuiCol_Text, cor_texto_suave );
-                ImGui::TextWrapped( "Clique numa receita para ver o que ela precisa e o que está faltando." );
+                ImGui::TextWrapped( "%s", _d( "Clique numa receita para ver o que ela precisa e o que está faltando." ) );
                 ImGui::PopStyleColor();
                 return;
             }
@@ -751,7 +752,7 @@ class fabricacao_janela : public cataimgui::window
             ImGui::PopStyleColor();
             if( !eh_treino ) {
                 if( !ja_fabricou( r ) ) {
-                    ui_estilo::suave( "Você ainda não fabricou isto: o desenho aparece depois da primeira vez." );
+                    ui_estilo::suave( _d( "Você ainda não fabricou isto: o desenho aparece depois da primeira vez." ) );
                 }
                 ImGui::Unindent( 52.0f );
             }
@@ -766,9 +767,9 @@ class fabricacao_janela : public cataimgui::window
                 lote = 1;
                 aviso_lote.clear();
             }
-            const std::string rot_botao = eh_treino ? std::string( "Treinar" ) : fabricar_tudo ?
-                                          std::string( "Fabricar o máximo" ) : lote > 1 ? string_format( "Fabricar %d", lote ) :
-                                          std::string( "Fabricar" );
+            const std::string rot_botao = eh_treino ? std::string( _d( "Treinar" ) ) : fabricar_tudo ?
+                                          std::string( _d( "Fabricar o máximo" ) ) : lote > 1 ? string_format( _d( "Fabricar %d" ), lote ) :
+                                          std::string( _d( "Fabricar" ) );
             if( ui_estilo::botao_principal( rot_botao.c_str(), tema_fab, ImVec2( 200.0f, 0.0f ) ) ) {
                 pedido = pedido_fabricacao{ tipo_pedido::fabricar, &r, eh_treino ? 1 : lote };
             }
@@ -789,7 +790,7 @@ class fabricacao_janela : public cataimgui::window
                 }
                 ImGui::PopStyleVar();
                 if( ImGui::IsItemHovered() ) {
-                    ImGui::SetTooltip( "Quantas fazer de uma vez (também: - e + no teclado)." );
+                    ImGui::SetTooltip( "%s", _d( "Quantas fazer de uma vez (também: - e + no teclado)." ) );
                 }
                 if( !aviso_lote.empty() ) {
                     ImGui::SameLine( 0.0f, 10.0f );
@@ -802,8 +803,8 @@ class fabricacao_janela : public cataimgui::window
             ImGui::Spacing();
             if( eh_treino ) {
                 ImGui::PushStyleColor( ImGuiCol_Text, tema_fab.destaque_claro );
-                ImGui::TextWrapped( "Receita de treino: você pratica a habilidade durante o tempo indicado "
-                                    "e não fabrica nenhum item." );
+                ImGui::TextWrapped( "%s", _d( "Receita de treino: você pratica a habilidade durante o tempo indicado "
+                                    "e não fabrica nenhum item." ) );
                 ImGui::PopStyleColor();
             }
             ImGui::PushStyleColor( ImGuiCol_Text, cor_texto_suave );
@@ -819,7 +820,7 @@ class fabricacao_janela : public cataimgui::window
 
             ImGui::Spacing();
             ImGui::PushStyleColor( ImGuiCol_Text, cor_texto_suave );
-            ImGui::Text( "Tempo: cerca de %s",
+            ImGui::Text( _d( "Tempo: cerca de %s" ),
                          to_string( time_duration::from_moves( u.expected_time_to_craft( r, 1 ) ) ).c_str() );
             ImGui::PopStyleColor();
 
@@ -827,22 +828,22 @@ class fabricacao_janela : public cataimgui::window
                 const int precisa = r.get_difficulty( u );
                 const int tem = static_cast<int>( u.get_skill_level( r.skill_used ) );
                 ImGui::PushStyleColor( ImGuiCol_Text, tem >= precisa ? cor_tem : cor_falta );
-                ImGui::Text( "Habilidade: %s %d  (você tem %d)%s", r.skill_used->name().c_str(), precisa, tem,
-                             tem >= precisa ? "" : "  · dá para tentar, mas pode falhar" );
+                ImGui::Text( _d( "Habilidade: %s %d  (você tem %d)%s" ), r.skill_used->name().c_str(), precisa, tem,
+                             tem >= precisa ? "" : _d( "  · dá para tentar, mas pode falhar" ) );
                 ImGui::PopStyleColor();
             }
             const std::string profs = r.required_proficiencies_string( &u );
             if( !profs.empty() ) {
-                ImGui::TextWrapped( "Proficiências: %s", remove_color_tags( profs ).c_str() );
+                ImGui::TextWrapped( _d( "Proficiências: %s" ), remove_color_tags( profs ).c_str() );
             }
 
-            secao( "Ferramentas", det_ferramentas );
-            secao( "Qualidades de ferramenta", det_qualidades );
-            secao( "Materiais", det_materiais );
+            secao( _d( "Ferramentas" ), det_ferramentas );
+            secao( _d( "Qualidades de ferramenta" ), det_qualidades );
+            secao( _d( "Materiais" ), det_materiais );
 
             ImGui::Spacing();
             ImGui::Spacing();
-            if( ui_estilo::botao_secundario( "Abrir esta receita na fabricação clássica" ) ) {
+            if( ui_estilo::botao_secundario( _d( "Abrir esta receita na fabricação clássica" ) ) ) {
                 pedido = pedido_fabricacao{ tipo_pedido::classico_na_receita, &r };
             }
         }
@@ -852,15 +853,15 @@ class fabricacao_janela : public cataimgui::window
 bool pode_comecar( avatar &u, const recipe &r )
 {
     if( u.morale_crafting_speed_multiplier( r ) <= 0.0f ) {
-        add_msg( m_info, "Seu humor está baixo demais para fabricar algo tão difícil…" );
+        add_msg( m_info, _d( "Seu humor está baixo demais para fabricar algo tão difícil…" ) );
         return false;
     }
     if( u.lighting_craft_speed_multiplier( r ) <= 0.0f ) {
-        add_msg( m_info, "Está escuro demais para fabricar!" );
+        add_msg( m_info, _d( "Está escuro demais para fabricar!" ) );
         return false;
     }
     if( u.is_driving() ) {
-        add_msg( m_info, "Não dá para fabricar enquanto dirige!" );
+        add_msg( m_info, _d( "Não dá para fabricar enquanto dirige!" ) );
         return false;
     }
     return true;

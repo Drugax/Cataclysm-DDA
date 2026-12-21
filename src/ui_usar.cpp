@@ -1,4 +1,5 @@
 #include "ui_usar.h"
+#include "traducao_doug.h"
 
 #include <imgui/imgui.h>
 #include <imgui/imgui_internal.h>
@@ -96,8 +97,8 @@ std::vector<util> juntar( avatar &av )
     for( item_location &loc : av.all_items_loc() ) {
         if( loc && !loc->is_null() && tem_uso( *loc ) ) {
             const std::string onde = loc.has_parent() ? remove_color_tags( loc.parent_item()->tname( 1,
-                                     false ) ) : loc.get_item() == av.get_wielded_item().get_item() ? std::string( "na mão" ) :
-                                     std::string( "com você" );
+                                     false ) ) : loc.get_item() == av.get_wielded_item().get_item() ? std::string( _d( "na mão" ) ) :
+                                     std::string( _d( "com você" ) );
             r.push_back( montar( loc, onde ) );
         }
     }
@@ -109,7 +110,7 @@ std::vector<util> juntar( avatar &av )
         }
         for( item &it : here.i_at( p ) ) {
             if( tem_uso( it ) ) {
-                r.push_back( montar( item_location( map_cursor( p ), &it ), "chão · " + direcao( ( p - eu ).xy() ) ) );
+                r.push_back( montar( item_location( map_cursor( p ), &it ), _d( "chão · " ) + direcao( ( p - eu ).xy() ) ) );
             }
         }
     }
@@ -135,7 +136,7 @@ class usar_janela : public cataimgui::window
 {
     public:
         explicit usar_janela( std::vector<util> lista ) :
-            cataimgui::window( "Usar", ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoNavInputs |
+            cataimgui::window( _d( "Usar" ), ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoNavInputs |
                                ImGuiWindowFlags_NoNavFocus ), itens( std::move( lista ) ) {
             ctxt = input_context( "default", keyboard_mode::keychar );
             ctxt.register_action( "FILTER" );
@@ -202,10 +203,10 @@ class usar_janela : public cataimgui::window
 
         void draw_controls() override {
             ImGui::PushStyleColor( ImGuiCol_Text, tema_usar.texto_claro );
-            ImGui::TextUnformatted( "O que você quer usar?" );
+            ImGui::TextUnformatted( _d( "O que você quer usar?" ) );
             ImGui::PopStyleColor();
             ImGui::SameLine();
-            ui_estilo::suave( "ferramentas, luzes, aparelhos e remédios de aplicar" );
+            ui_estilo::suave( _d( "ferramentas, luzes, aparelhos e remédios de aplicar" ) );
             draw_filter( ctxt, filtrando );
             ImGui::Spacing();
             const std::vector<size_t> vis = visiveis();
@@ -216,8 +217,8 @@ class usar_janela : public cataimgui::window
             ImGui::PushStyleVar( ImGuiStyleVar_CellPadding, ImVec2( 10.0f, 0.0f ) );
             ImGui::PushStyleColor( ImGuiCol_ChildBg, ui_estilo::cor_cartao );
             if( ImGui::BeginTable( "colunas", 2, ImGuiTableFlags_Resizable ) ) {
-                ImGui::TableSetupColumn( "Lista", ImGuiTableColumnFlags_WidthStretch, 0.58f );
-                ImGui::TableSetupColumn( "Detalhes", ImGuiTableColumnFlags_WidthStretch, 0.42f );
+                ImGui::TableSetupColumn( _d( "Lista" ), ImGuiTableColumnFlags_WidthStretch, 0.58f );
+                ImGui::TableSetupColumn( _d( "Detalhes" ), ImGuiTableColumnFlags_WidthStretch, 0.42f );
                 ImGui::TableNextRow();
                 ImGui::TableSetColumnIndex( 0 );
                 ImGui::PushStyleVar( ImGuiStyleVar_WindowPadding, ImVec2( 10.0f, 8.0f ) );
@@ -242,8 +243,8 @@ class usar_janela : public cataimgui::window
             ImGui::PopStyleColor();
             ImGui::PopStyleVar();
             ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
-            ImGui::TextWrapped( "Setas ou 8/2: escolher  ·  4/6: escolher o uso  ·  Enter, Espaço ou 5: usar  ·  "
-                                "clique duplo: usar  ·  %s: buscar  ·  Esc: fechar", ctxt.get_desc( "FILTER" ).c_str() );
+            ImGui::TextWrapped( _d( "Setas ou 8/2: escolher  ·  4/6: escolher o uso  ·  Enter, Espaço ou 5: usar  ·  "
+                                "clique duplo: usar  ·  %s: buscar  ·  Esc: fechar" ), ctxt.get_desc( "FILTER" ).c_str() );
             ImGui::PopStyleColor();
         }
 
@@ -276,7 +277,7 @@ class usar_janela : public cataimgui::window
 
         void desenhar_lista( const std::vector<size_t> &vis ) {
             if( vis.empty() ) {
-                ui_estilo::suave( "Nada para usar com você nem no chão em volta." );
+                ui_estilo::suave( _d( "Nada para usar com você nem no chão em volta." ) );
                 return;
             }
             const float alt_linha = std::max( ImGui::GetTextLineHeight() * 2.0f + 12.0f, lado_icone + 14.0f );
@@ -284,7 +285,7 @@ class usar_janela : public cataimgui::window
             std::string cabecalho;
             for( size_t k = 0; k < vis.size(); ++k ) {
                 const util &u = itens[vis[k]];
-                const std::string grupo = u.ligado ? std::string( "Ligados agora" ) : u.categoria;
+                const std::string grupo = u.ligado ? std::string( _d( "Ligados agora" ) ) : u.categoria;
                 if( grupo != cabecalho ) {
                     if( !cabecalho.empty() ) {
                         ImGui::Spacing();
@@ -358,7 +359,7 @@ class usar_janela : public cataimgui::window
             ImGui::TextWrapped( "%s", u.nome.c_str() );
             ImGui::SetWindowFontScale( 1.0f );
             ImGui::PopStyleColor();
-            ui_estilo::suave( ( u.onde + ( u.ligado ? "  ·  ligado" : "" ) ).c_str() );
+            ui_estilo::suave( ( u.onde + ( u.ligado ? _d( "  ·  ligado" ) : "" ) ).c_str() );
             ImGui::Unindent( 52.0f );
             ImGui::Spacing();
             if( !u.descricao.empty() ) {
@@ -367,7 +368,7 @@ class usar_janela : public cataimgui::window
                 ImGui::PopStyleColor();
                 ImGui::Spacing();
             }
-            ui_estilo::suave( u.usos.size() > 1 ? "O que fazer (4/6 trocam):" : "O que fazer:" );
+            ui_estilo::suave( u.usos.size() > 1 ? _d( "O que fazer (4/6 trocam):" ) : _d( "O que fazer:" ) );
             const int n = static_cast<int>( u.usos.size() );
             for( int k = 0; k < n; ++k ) {
                 ImGui::PushID( k );
@@ -396,7 +397,7 @@ void usar_ui::abrir( bool reaberta )
     std::vector<util> lista = juntar( u );
     if( lista.empty() ) {
         if( !reaberta ) {
-            popup( "Você não tem nada para usar, e não há nada por perto." );
+            popup( _d( "Você não tem nada para usar, e não há nada por perto." ) );
         }
         return;
     }

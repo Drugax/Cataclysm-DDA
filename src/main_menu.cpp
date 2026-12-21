@@ -538,7 +538,7 @@ void main_menu::init_strings()
     vSettingsSubItems.emplace_back( pgettext( "Main Menu|Settings", "ImGui <S|s>tyles" ) );
     vSettingsSubItems.emplace_back( pgettext( "Main Menu|Settings", "<I|i>mGui Demo Screen" ) );
     // Doug Edition (índice 7).
-    vSettingsSubItems.emplace_back( "<T|t>raduzir o jogo" );
+    vSettingsSubItems.emplace_back( _d( "<T|t>raduzir o jogo" ) );
 
     vSettingsHotkeys.clear();
     for( const std::string &item : vSettingsSubItems ) {
@@ -979,8 +979,8 @@ class menu_principal_novo : public cataimgui::window
                 y += cel_y;
             }
             // Reconhecimento.
-            const char *agradecimento = "Cataclysm: Dark Days Ahead é feito por uma comunidade de voluntários.";
-            const char *agradecimento2 = "Obrigado a todas as pessoas que constroem este jogo (veja os Créditos).";
+            const char *agradecimento = _d( "Cataclysm: Dark Days Ahead é feito por uma comunidade de voluntários." );
+            const char *agradecimento2 = _d( "Obrigado a todas as pessoas que constroem este jogo (veja os Créditos)." );
             const ImVec2 t1 = ImGui::CalcTextSize( agradecimento );
             const ImVec2 t2 = ImGui::CalcTextSize( agradecimento2 );
             const float cx = origem.x + larg_logo * 0.5f;
@@ -1011,25 +1011,25 @@ class menu_principal_novo : public cataimgui::window
         std::string rotulo( int opt ) const {
             switch( opt ) {
                 case -1:
-                    return "Continuar";
+                    return _d( "Continuar" );
                 case static_cast<int>( main_menu_opts::NEWCHAR ):
-                    return "Novo jogo";
+                    return _d( "Novo jogo" );
                 case static_cast<int>( main_menu_opts::LOADCHAR ):
-                    return "Carregar";
+                    return _d( "Carregar" );
                 case static_cast<int>( main_menu_opts::WORLD ):
-                    return "Mundos";
+                    return _d( "Mundos" );
                 case static_cast<int>( main_menu_opts::SETTINGS ):
-                    return "Configurações";
+                    return _d( "Configurações" );
                 case static_cast<int>( main_menu_opts::TUTORIAL ):
-                    return "Tutorial";
+                    return _d( "Tutorial" );
                 case static_cast<int>( main_menu_opts::HELP ):
-                    return "Ajuda";
+                    return _d( "Ajuda" );
                 case static_cast<int>( main_menu_opts::MOTD ):
-                    return "Mensagem do dia";
+                    return _d( "Mensagem do dia" );
                 case static_cast<int>( main_menu_opts::CREDITS ):
-                    return "Créditos";
+                    return _d( "Créditos" );
                 case static_cast<int>( main_menu_opts::QUIT ):
-                    return "Sair";
+                    return _d( "Sair" );
             }
             return "?";
         }
@@ -1099,11 +1099,11 @@ class menu_principal_novo : public cataimgui::window
             }
             // O nome desta versão (não oficial), discreto, embaixo do título.
             ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::laranja.destaque_claro );
-            ImGui::TextUnformatted( "Doug Edition" );
+            ImGui::TextUnformatted( _d( "Doug Edition" ) );
             ImGui::PopStyleColor();
             ImGui::SameLine( 0.0f, 8.0f );
             ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_apagado );
-            ImGui::TextUnformatted( string_format( "·  versão não oficial  ·  %s", getVersionString() ).c_str() );
+            ImGui::TextUnformatted( string_format( _d( "·  versão não oficial  ·  %s" ), getVersionString() ).c_str() );
             ImGui::PopStyleColor();
             ImGui::Dummy( ImVec2( 1.0f, 18.0f ) );
 
@@ -1170,12 +1170,12 @@ class menu_principal_novo : public cataimgui::window
             if( !mm.vdaytip.empty() ) {
                 ImGui::Dummy( ImVec2( 1.0f, 14.0f ) );
                 ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
-                ImGui::TextWrapped( "Dica: %s", remove_color_tags( mm.vdaytip ).c_str() );
+                ImGui::TextWrapped( _d( "Dica: %s" ), remove_color_tags( mm.vdaytip ).c_str() );
                 ImGui::PopStyleColor();
             }
             ImGui::Dummy( ImVec2( 1.0f, 6.0f ) );
             ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_apagado );
-            ImGui::TextWrapped( "Setas ou 8/2: escolher  ·  6 ou Enter: abrir  ·  4 ou Esc: voltar" );
+            ImGui::TextWrapped( "%s", _d( "Setas ou 8/2: escolher  ·  6 ou Enter: abrir  ·  4 ou Esc: voltar" ) );
             ImGui::PopStyleColor();
         }
 
@@ -1227,7 +1227,7 @@ class menu_principal_novo : public cataimgui::window
                 }
                 const bool hl = ImGui::IsItemHovered();
                 if( hl ) {
-                    ImGui::SetTooltip( "Apagar este mundo" );
+                    ImGui::SetTooltip( "%s", _d( "Apagar este mundo" ) );
                     algum_hover = true;
                 }
                 ImGui::SetCursorScreenPos( cur );
@@ -1290,8 +1290,8 @@ class menu_principal_novo : public cataimgui::window
             sel2_visto = mm.sel2;
             const int opt = item_esquerda();
             if( opt == -1 ) {
-                titulo( "Continuar", "Voltar para o último jogo." );
-                cartao( 0, continuar_personagem, "Mundo: " + continuar_mundo );
+                titulo( _d( "Continuar" ), _d( "Voltar para o último jogo." ) );
+                cartao( 0, continuar_personagem, _d( "Mundo: " ) + continuar_mundo );
                 if( confirmar ) {
                     confirmar = false;
                     continuar = true;
@@ -1301,28 +1301,28 @@ class menu_principal_novo : public cataimgui::window
             }
             switch( static_cast<main_menu_opts>( opt ) ) {
                 case main_menu_opts::NEWCHAR:
-                    titulo( "Novo jogo", "Como você quer criar o personagem?" );
+                    titulo( _d( "Novo jogo" ), _d( "Como você quer criar o personagem?" ) );
                     for( size_t i = 0; i < mm.vNewGameSubItems.size(); ++i ) {
                         cartao( static_cast<int>( i ), sem_marcas( mm.vNewGameSubItems[i] ),
                                 i < mm.vNewGameHints.size() ? mm.vNewGameHints[i] : std::string() );
                     }
                     break;
                 case main_menu_opts::LOADCHAR: {
-                    titulo( "Carregar", "Escolha o mundo; depois, o personagem." );
+                    titulo( _d( "Carregar" ), _d( "Escolha o mundo; depois, o personagem." ) );
                     {
                         // Doug Edition: os jogos salvos em espaços (automático, rápidos, seus).
                         const int n_espacos = salvamentos_ui::quantos();
-                        const std::string rot = string_format( "Jogos salvos (%d)", n_espacos );
+                        const std::string rot = string_format( _d( "Jogos salvos (%d)" ), n_espacos );
                         if( ui_estilo::botao_principal( rot.c_str(), ui_estilo::violeta, ImVec2( 220.0f, 0.0f ) ) ) {
                             abrir_salvamentos = true;
                         }
                         ImGui::SameLine( 0.0f, 10.0f );
-                        ui_estilo::suave( "voltar a um momento salvo (até depois de morrer)" );
+                        ui_estilo::suave( _d( "voltar a um momento salvo (até depois de morrer)" ) );
                         ImGui::Dummy( ImVec2( 1.0f, 8.0f ) );
                     }
                     const size_t n = world_generator->get_all_worlds().size();
                     if( n == 0 ) {
-                        ui_estilo::suave( "Nenhum mundo criado ainda. Comece um Novo jogo." );
+                        ui_estilo::suave( _d( "Nenhum mundo criado ainda. Comece um Novo jogo." ) );
                     }
                     for( size_t i = 0; i < n; ++i ) {
                         const std::string nome = world_generator->get_world_name( i );
@@ -1335,34 +1335,34 @@ class menu_principal_novo : public cataimgui::window
                             }
                         }
                         cartao( static_cast<int>( i ), nome, quem,
-                                string_format( saves == 1 ? "%d personagem" : "%d personagens", saves ), nome );
+                                string_format( saves == 1 ? _d( "%d personagem" ) : _d( "%d personagens" ), saves ), nome );
                     }
                     break;
                 }
                 case main_menu_opts::WORLD: {
-                    titulo( "Mundos", "Crie um mundo novo ou mexa em um que já existe." );
-                    cartao( 0, "Criar mundo novo", "Escolha os mods e as opções do mundo." );
+                    titulo( _d( "Mundos" ), _d( "Crie um mundo novo ou mexa em um que já existe." ) );
+                    cartao( 0, _d( "Criar mundo novo" ), _d( "Escolha os mods e as opções do mundo." ) );
                     const size_t n = world_generator->get_all_worlds().size();
                     for( size_t i = 0; i < n; ++i ) {
                         const std::string nome = world_generator->get_world_name( i );
                         WORLD *w = world_generator->get_world( nome );
                         const int mods = w ? static_cast<int>( w->active_mod_order.size() ) : 0;
-                        cartao( static_cast<int>( i + 1 ), nome, "Ver mods, copiar opções, apagar ou reiniciar.",
-                                string_format( "%d mods", mods ), nome );
+                        cartao( static_cast<int>( i + 1 ), nome, _d( "Ver mods, copiar opções, apagar ou reiniciar." ),
+                                string_format( _d( "%d mods" ), mods ), nome );
                     }
                     break;
                 }
                 case main_menu_opts::SETTINGS: {
-                    titulo( "Configurações" );
-                    static const char *descricoes[] = {
-                        "Gráficos, som, interface, jogabilidade.",
-                        "Qual tecla faz o quê.",
-                        "Regras para pegar itens automaticamente.",
-                        "Quais monstros avisam quando aparecem.",
-                        "Cores do texto do jogo.",
-                        "Tema das janelas.",
-                        "Demonstração da biblioteca de janelas (para testes).",
-                        "Traduza o jogo para qualquer idioma (itens e monstros: dentro do jogo, Esc → Traduzir)."
+                    titulo( _d( "Configurações" ) );
+                    const char *descricoes[] = {
+                        _d( "Gráficos, som, interface, jogabilidade." ),
+                        _d( "Qual tecla faz o quê." ),
+                        _d( "Regras para pegar itens automaticamente." ),
+                        _d( "Quais monstros avisam quando aparecem." ),
+                        _d( "Cores do texto do jogo." ),
+                        _d( "Tema das janelas." ),
+                        _d( "Demonstração da biblioteca de janelas (para testes)." ),
+                        _d( "Traduza o jogo para qualquer idioma (itens e monstros: dentro do jogo, Esc → Traduzir)." )
                     };
                     for( size_t i = 0; i < mm.vSettingsSubItems.size(); ++i ) {
                         cartao( static_cast<int>( i ), sem_marcas( mm.vSettingsSubItems[i] ), i < 8 ? descricoes[i] : "" );
@@ -1370,24 +1370,24 @@ class menu_principal_novo : public cataimgui::window
                     break;
                 }
                 case main_menu_opts::TUTORIAL:
-                    titulo( "Tutorial", "Um mundo pequeno com instruções passo a passo." );
-                    botao_acao( "Começar o tutorial" );
+                    titulo( _d( "Tutorial" ), _d( "Um mundo pequeno com instruções passo a passo." ) );
+                    botao_acao( _d( "Começar o tutorial" ) );
                     break;
                 case main_menu_opts::HELP:
-                    titulo( "Ajuda", "Explicações sobre o jogo e suas telas." );
-                    botao_acao( "Abrir a ajuda" );
+                    titulo( _d( "Ajuda" ), _d( "Explicações sobre o jogo e suas telas." ) );
+                    botao_acao( _d( "Abrir a ajuda" ) );
                     break;
                 case main_menu_opts::MOTD:
-                    titulo( "Mensagem do dia" );
+                    titulo( _d( "Mensagem do dia" ) );
                     texto_longo( mm.mmenu_motd );
                     break;
                 case main_menu_opts::CREDITS:
-                    titulo( "Créditos" );
+                    titulo( _d( "Créditos" ) );
                     texto_longo( mm.mmenu_credits );
                     break;
                 case main_menu_opts::QUIT:
-                    titulo( "Sair", "Fechar o jogo." );
-                    botao_acao( "Sair do jogo" );
+                    titulo( _d( "Sair" ), _d( "Fechar o jogo." ) );
+                    botao_acao( _d( "Sair do jogo" ) );
                     break;
                 default:
                     break;
@@ -1554,7 +1554,7 @@ bool main_menu::opening_screen()
             const int marcado_antes = novo->marcado_esquerda;
             novo.reset();
             if( world_generator->get_world( nome ) != nullptr &&
-                query_yn( string_format( "Apagar o mundo \"%s\" e todos os personagens dele?  Não dá para desfazer.", nome ) ) ) {
+                query_yn( string_format( _d( "Apagar o mundo \"%s\" e todos os personagens dele?  Não dá para desfazer." ), nome ) ) ) {
                 const std::vector<std::string> nomes = world_generator->all_worldnames();
                 // NOLINTNEXTLINE(cata-use-localized-sorting)
                 if( last_world_pos > 0 && last_world_pos < nomes.size() && nome <= nomes[last_world_pos] ) {
@@ -2130,21 +2130,21 @@ bool main_menu::escolher_personagem_novo( const std::string &worldname )
             return std::string();
         }
         const long long t = playtime->count();
-        return string_format( "jogado por %lldh%02lld", t / 3600, ( t % 3600 ) / 60 );
+        return string_format( _d( "jogado por %lldh%02lld" ), t / 3600, ( t % 3600 ) / 60 );
     };
     j.corpo = [&]() {
         ImGui::SetWindowFontScale( 1.4f );
         ImGui::PushStyleColor( ImGuiCol_Text, tema.texto_claro );
-        ImGui::TextUnformatted( "Carregar personagem" );
+        ImGui::TextUnformatted( _d( "Carregar personagem" ) );
         ImGui::PopStyleColor();
         ImGui::SetWindowFontScale( 1.0f );
-        ui_estilo::suave( string_format( "Mundo: %s", worldname ).c_str() );
+        ui_estilo::suave( string_format( _d( "Mundo: %s" ), worldname ).c_str() );
         ImGui::Spacing();
         const float rodape = ImGui::GetFrameHeightWithSpacing() * 2.0f + 6.0f;
         if( ImGui::BeginChild( "lista", ImVec2( 0.0f, ImGui::GetContentRegionAvail().y - rodape ), ImGuiChildFlags_None,
                                ImGuiWindowFlags_NoNavInputs ) ) {
             if( savegames.empty() ) {
-                ui_estilo::suave( "Este mundo não tem mais personagens." );
+                ui_estilo::suave( _d( "Este mundo não tem mais personagens." ) );
             }
             for( int i = 0; i < static_cast<int>( savegames.size() ); ++i ) {
                 const save_t &sv = savegames[i];
@@ -2162,12 +2162,12 @@ bool main_menu::escolher_personagem_novo( const std::string &worldname )
                         ui_estilo::suave( t.c_str() );
                     }
                     ImGui::SameLine( std::max( ImGui::GetCursorPosX() + 10.0f, w - 210.0f ) );
-                    if( ui_estilo::botao_principal( "Jogar", tema, ImVec2( 110.0f, 0.0f ) ) ) {
+                    if( ui_estilo::botao_principal( _d( "Jogar" ), tema, ImVec2( 110.0f, 0.0f ) ) ) {
                         escolhido = i;
                     }
                     ImGui::SameLine( 0.0f, 8.0f );
                     ImGui::PushStyleColor( ImGuiCol_ButtonHovered, ImVec4( 0.55f, 0.16f, 0.14f, 1.0f ) );
-                    if( ui_estilo::botao_secundario( "Apagar", ImVec2( 80.0f, 0.0f ) ) ) {
+                    if( ui_estilo::botao_secundario( _d( "Apagar" ), ImVec2( 80.0f, 0.0f ) ) ) {
                         sel = i;
                         apagar = "sim";
                     }
@@ -2189,10 +2189,10 @@ bool main_menu::escolher_personagem_novo( const std::string &worldname )
         ImGui::Spacing();
         ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
         ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted( "8/2: escolher  ·  Enter, Espaço ou 5: jogar  ·  Del: apagar  ·  Esc: voltar" );
+        ImGui::TextUnformatted( _d( "8/2: escolher  ·  Enter, Espaço ou 5: jogar  ·  Del: apagar  ·  Esc: voltar" ) );
         ImGui::PopStyleColor();
         ImGui::SameLine( ImGui::GetWindowContentRegionMax().x - 120.0f );
-        if( ui_estilo::botao_secundario( "Voltar", ImVec2( 120.0f, 0.0f ) ) ) {
+        if( ui_estilo::botao_secundario( _d( "Voltar" ), ImVec2( 120.0f, 0.0f ) ) ) {
             j.acao = "VOLTAR";
         }
     };
@@ -2227,10 +2227,10 @@ bool main_menu::escolher_personagem_novo( const std::string &worldname )
             apagar.clear();
             const save_t sv = savegames[sel];
             const ui_dialogos::oculta_livre o( j );
-            if( query_yn( string_format( "Apagar o personagem \"%s\"?  Os arquivos vão para a pasta \"graveyard\".",
+            if( query_yn( string_format( _d( "Apagar o personagem \"%s\"?  Os arquivos vão para a pasta \"graveyard\"." ),
                                          sv.decoded_name() ) ) ) {
                 if( !apagar_personagem( cur_world, sv ) ) {
-                    popup( "Não consegui mover todos os arquivos do personagem." );
+                    popup( _d( "Não consegui mover todos os arquivos do personagem." ) );
                 }
                 savegames.erase( savegames.begin() + sel );
                 sel = std::max( 0, std::min( sel, static_cast<int>( savegames.size() ) - 1 ) );

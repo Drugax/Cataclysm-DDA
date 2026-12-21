@@ -1,4 +1,5 @@
 #include "magic.h"
+#include "traducao_doug.h"
 
 #include <algorithm>
 #include <cmath>
@@ -932,8 +933,8 @@ std::optional<tripoint_bub_ms> spell::select_target( Creature *source )
                 }
                 if( !target_is_valid ) {
                     // Alvo que o feitiço não alcança ou não aceita: avisa e continua mirando.
-                    add_msg( m_info, "Esse alvo não serve para %s (longe demais, fora da vista ou de um tipo "
-                             "que o feitiço não atinge).  Escolha outro ou aperte Esc.", name() );
+                    add_msg( m_info, _d( "Esse alvo não serve para %s (longe demais, fora da vista ou de um tipo "
+                             "que o feitiço não atinge).  Escolha outro ou aperte Esc." ), name() );
                 }
             } while( !target_is_valid );
         } else if( source->is_npc() ) {

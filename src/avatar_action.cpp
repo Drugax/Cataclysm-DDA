@@ -1,4 +1,5 @@
 #include "avatar_action.h"
+#include "traducao_doug.h"
 #include "ui_escolha.h"
 #include "ui_dialogos.h"
 
@@ -411,7 +412,7 @@ bool avatar_action::move( avatar &you, map &m, const tripoint_rel_ms &d )
                 const bool ja_confirmou = std::find( ja_confirmados.begin(), ja_confirmados.end(),
                                                      &critter ) != ja_confirmados.end();
                 if( critter.attitude_to( you ) == Creature::Attitude::NEUTRAL && !ja_confirmou ) {
-                    if( !query_yn( string_format( "Atacar %s?  Ele vai revidar.", critter.disp_name() ) ) ) {
+                    if( !query_yn( string_format( _d( "Atacar %s?  Ele vai revidar." ), critter.disp_name() ) ) ) {
                         return false;
                     }
                     ja_confirmados.push_back( &critter );

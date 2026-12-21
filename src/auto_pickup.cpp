@@ -1,4 +1,5 @@
 #include "auto_pickup.h"
+#include "traducao_doug.h"
 #include "ui_dialogos.h"
 #include "ui_estilo.h"
 #include "cata_imgui.h"
@@ -327,37 +328,37 @@ void user_interface::show()
         };
         // Exemplos escritos para a nova interface (a tradução antiga perdia os "*").
         const std::vector<std::pair<std::string, std::string>> exemplos = {
-            { "", "O * vale por \"qualquer coisa\":" },
-            { "flecha de madeira", "só o item com esse nome exato" },
-            { "flecha de ma*", "itens que começam com \"flecha de ma\"" },
-            { "*flecha", "itens que terminam com \"flecha\"" },
-            { "*fle*de*ra", "pode usar vários *" },
-            { "FLEcha De MADEIRA", "maiúsculas e minúsculas tanto faz" },
-            { "", "Pelo material do item:" },
-            { "m:kevlar", "itens que têm kevlar" },
-            { "M:cobre", "itens feitos só de cobre" },
-            { "M:aço,ferro", "vários materiais (um ou outro)" }
+            { "", _d( "O * vale por \"qualquer coisa\":" ) },
+            { _d( "flecha de madeira" ), _d( "só o item com esse nome exato" ) },
+            { _d( "flecha de ma*" ), _d( "itens que começam com \"flecha de ma\"" ) },
+            { "*flecha", _d( "itens que terminam com \"flecha\"" ) },
+            { "*fle*de*ra", _d( "pode usar vários *" ) },
+            { _d( "FLEcha De MADEIRA" ), _d( "maiúsculas e minúsculas tanto faz" ) },
+            { "", _d( "Pelo material do item:" ) },
+            { "m:kevlar", _d( "itens que têm kevlar" ) },
+            { _d( "M:cobre" ), _d( "itens feitos só de cobre" ) },
+            { _d( "M:aço,ferro" ), _d( "vários materiais (um ou outro)" ) }
         };
-        const std::string ajuda = "Exemplos: flecha de madeira  ·  flecha*  ·  *flecha  ·  m:kevlar (material)  ·  "
-                                  "M:cobre (só desse material)";
+        const std::string ajuda = _d( "Exemplos: flecha de madeira  ·  flecha*  ·  *flecha  ·  m:kevlar (material)  ·  "
+                                  "M:cobre (só desse material)" );
 
         j.corpo = [&]() {
             rule_list &regras = tabs[aba].new_rules;
             ImGui::SetWindowFontScale( 1.4f );
             ImGui::PushStyleColor( ImGuiCol_Text, tema.texto_claro );
-            ImGui::TextUnformatted( "Auto-pegar" );
+            ImGui::TextUnformatted( _d( "Auto-pegar" ) );
             ImGui::PopStyleColor();
             ImGui::SetWindowFontScale( 1.0f );
-            ui_estilo::suave( "Itens que combinam com uma regra \"Pegar\" são pegos sozinhos quando você passa por cima. "
-                              "\"Ignorar\" faz o item nunca ser pego." );
+            ui_estilo::suave( _d( "Itens que combinam com uma regra \"Pegar\" são pegos sozinhos quando você passa por cima. "
+                              "\"Ignorar\" faz o item nunca ser pego." ) );
             ImGui::Spacing();
             const bool ligado = get_option<bool>( "AUTO_PICKUP" );
             ImGui::AlignTextToFramePadding();
-            ImGui::TextUnformatted( "Auto-pegar:" );
+            ImGui::TextUnformatted( _d( "Auto-pegar:" ) );
             ImGui::SameLine();
             ImGui::PushStyleColor( ImGuiCol_Button, ligado ? ImVec4( 0.18f, 0.45f, 0.25f, 1.0f ) : ui_estilo::cor_cartao_claro );
             ImGui::PushStyleVar( ImGuiStyleVar_FrameRounding, 12.0f );
-            if( ImGui::Button( ligado ? "Ligado" : "Desligado", ImVec2( 110.0f, 0.0f ) ) ) {
+            if( ImGui::Button( ligado ? _d( "Ligado" ) : _d( "Desligado" ), ImVec2( 110.0f, 0.0f ) ) ) {
                 j.acao = "LIGAR";
             }
             ImGui::PopStyleVar();
@@ -382,7 +383,7 @@ void user_interface::show()
             if( ImGui::BeginChild( "lista", ImVec2( esq, alt ), ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding,
                                    ImGuiWindowFlags_NoNavInputs ) ) {
                 if( regras.empty() ) {
-                    ui_estilo::suave( "Nenhuma regra ainda. Use \"Nova regra\" (ou A)." );
+                    ui_estilo::suave( _d( "Nenhuma regra ainda. Use \"Nova regra\" (ou A)." ) );
                 }
                 for( int i = 0; i < static_cast<int>( regras.size() ); ++i ) {
                     rule &r = regras[i];
@@ -399,17 +400,17 @@ void user_interface::show()
                             j.acao = "ATIVAR";
                         }
                         if( ImGui::IsItemHovered() ) {
-                            ImGui::SetTooltip( "Regra ligada/desligada" );
+                            ImGui::SetTooltip( "%s", _d( "Regra ligada/desligada" ) );
                         }
                         ImGui::SameLine();
                         ImGui::PushStyleColor( ImGuiCol_Text, r.bActive ? ui_estilo::cor_texto : ui_estilo::cor_apagado );
-                        ImGui::TextUnformatted( r.sRule.empty() ? "(regra vazia)" : r.sRule.c_str() );
+                        ImGui::TextUnformatted( r.sRule.empty() ? _d( "(regra vazia)" ) : r.sRule.c_str() );
                         ImGui::PopStyleColor();
                         ImGui::SameLine( std::max( ImGui::GetCursorPosX() + 10.0f, w - 100.0f ) );
                         ImGui::PushStyleColor( ImGuiCol_Button, r.bExclude ? ImVec4( 0.45f, 0.16f, 0.14f, 1.0f ) :
                                                ImVec4( 0.18f, 0.42f, 0.24f, 1.0f ) );
                         ImGui::PushStyleVar( ImGuiStyleVar_FrameRounding, 12.0f );
-                        if( ImGui::Button( r.bExclude ? "Ignorar" : "Pegar", ImVec2( 90.0f, 0.0f ) ) ) {
+                        if( ImGui::Button( r.bExclude ? _d( "Ignorar" ) : _d( "Pegar" ), ImVec2( 90.0f, 0.0f ) ) ) {
                             sel = i;
                             j.acao = "INCLUIR";
                         }
@@ -438,7 +439,7 @@ void user_interface::show()
             ImGui::SameLine( 0.0f, 12.0f );
             if( ImGui::BeginChild( "ajuda", ImVec2( 0.0f, alt ), ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding ) ) {
                 ImGui::PushStyleColor( ImGuiCol_Text, tema.texto_claro );
-                ImGui::TextUnformatted( "Como escrever uma regra" );
+                ImGui::TextUnformatted( _d( "Como escrever uma regra" ) );
                 ImGui::PopStyleColor();
                 ImGui::Spacing();
                 ui_dialogos::tabela_exemplos( exemplos, tema.texto_claro );
@@ -449,54 +450,54 @@ void user_interface::show()
             // Botões
             ImGui::Spacing();
             const bool tem = !regras.empty();
-            if( ui_estilo::botao_principal( "Nova regra", tema, ImVec2( 0.0f, 0.0f ) ) ) {
+            if( ui_estilo::botao_principal( _d( "Nova regra" ), tema, ImVec2( 0.0f, 0.0f ) ) ) {
                 j.acao = "NOVA";
             }
             ImGui::SameLine( 0.0f, 6.0f );
             ImGui::BeginDisabled( !tem );
-            if( ui_estilo::botao_secundario( "Editar", ImVec2( 0.0f, 0.0f ) ) ) {
+            if( ui_estilo::botao_secundario( _d( "Editar" ), ImVec2( 0.0f, 0.0f ) ) ) {
                 j.acao = "EDITAR";
             }
             ImGui::SameLine( 0.0f, 6.0f );
-            if( ui_estilo::botao_secundario( "Copiar", ImVec2( 0.0f, 0.0f ) ) ) {
+            if( ui_estilo::botao_secundario( _d( "Copiar" ), ImVec2( 0.0f, 0.0f ) ) ) {
                 j.acao = "COPIAR";
             }
             ImGui::SameLine( 0.0f, 6.0f );
-            if( ui_estilo::botao_secundario( "Subir", ImVec2( 0.0f, 0.0f ) ) ) {
+            if( ui_estilo::botao_secundario( _d( "Subir" ), ImVec2( 0.0f, 0.0f ) ) ) {
                 j.acao = "SUBIR";
             }
             ImGui::SameLine( 0.0f, 6.0f );
-            if( ui_estilo::botao_secundario( "Descer", ImVec2( 0.0f, 0.0f ) ) ) {
+            if( ui_estilo::botao_secundario( _d( "Descer" ), ImVec2( 0.0f, 0.0f ) ) ) {
                 j.acao = "DESCER";
             }
             if( pode_mover ) {
                 ImGui::SameLine( 0.0f, 6.0f );
-                const std::string t = "Mover para " + nome_aba( ( aba + 1 ) % 2 );
+                const std::string t = _d( "Mover para " ) + nome_aba( ( aba + 1 ) % 2 );
                 if( ui_estilo::botao_secundario( t.c_str(), ImVec2( 0.0f, 0.0f ) ) ) {
                     j.acao = "MOVER";
                 }
             }
             ImGui::SameLine( 0.0f, 6.0f );
             ImGui::BeginDisabled( pc.name.empty() );
-            if( ui_estilo::botao_secundario( "Testar", ImVec2( 0.0f, 0.0f ) ) ) {
+            if( ui_estilo::botao_secundario( _d( "Testar" ), ImVec2( 0.0f, 0.0f ) ) ) {
                 j.acao = "TESTAR";
             }
             ImGui::EndDisabled();
             ImGui::SameLine( 0.0f, 6.0f );
             ImGui::PushStyleColor( ImGuiCol_ButtonHovered, ImVec4( 0.55f, 0.16f, 0.14f, 1.0f ) );
-            if( ui_estilo::botao_secundario( "Apagar", ImVec2( 0.0f, 0.0f ) ) ) {
+            if( ui_estilo::botao_secundario( _d( "Apagar" ), ImVec2( 0.0f, 0.0f ) ) ) {
                 j.acao = "APAGAR";
             }
             ImGui::PopStyleColor();
             ImGui::EndDisabled();
             ImGui::SameLine( ImGui::GetWindowContentRegionMax().x - 120.0f );
-            if( ui_estilo::botao_principal( "Fechar", tema, ImVec2( 120.0f, 0.0f ) ) ) {
+            if( ui_estilo::botao_principal( _d( "Fechar" ), tema, ImVec2( 120.0f, 0.0f ) ) ) {
                 j.acao = "FECHAR";
             }
             ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
-            ImGui::TextUnformatted( "8/2: escolher  ·  Enter ou 5: editar  ·  A: nova  ·  Espaço: liga/desliga  ·  "
+            ImGui::TextUnformatted( _d( "8/2: escolher  ·  Enter ou 5: editar  ·  A: nova  ·  Espaço: liga/desliga  ·  "
                                     "I: pegar/ignorar  ·  -/+: subir/descer  ·  C: copiar  ·  Del: apagar  ·  "
-                                    "Q/E ou 7/9: aba  ·  Esc: fechar" );
+                                    "Q/E ou 7/9: aba  ·  Esc: fechar" ) );
             ImGui::PopStyleColor();
         };
 
@@ -559,7 +560,7 @@ void user_interface::show()
             if( acao == "NOVA" || ( acao == "EDITAR" && total > 0 ) ) {
                 const bool nova = acao == "NOVA";
                 const std::string atual = nova ? std::string() : regras[sel].sRule;
-                const std::optional<std::string> r = ui_dialogos::digitar( "Regra (nome do item, pode usar *)",
+                const std::optional<std::string> r = ui_dialogos::digitar( _d( "Regra (nome do item, pode usar *)" ),
                                                      ajuda, atual, 0, false );
                 if( r && !r->empty() ) {
                     if( nova ) {
@@ -609,7 +610,7 @@ void user_interface::show()
             } else if( acao == "TESTAR" && !pc.name.empty() ) {
                 regras[sel].test_pattern();
             } else if( acao == "APAGAR" ) {
-                if( query_yn( string_format( "Apagar a regra \"%s\"?", regras[sel].sRule ) ) ) {
+                if( query_yn( string_format( _d( "Apagar a regra \"%s\"?" ), regras[sel].sRule ) ) ) {
                     regras.erase( regras.begin() + sel );
                     sel = std::max( 0, std::min( sel, static_cast<int>( regras.size() ) - 1 ) );
                     bStuffChanged = true;

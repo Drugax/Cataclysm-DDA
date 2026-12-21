@@ -1,4 +1,5 @@
 #include "ui_municao.h"
+#include "traducao_doug.h"
 
 #include <imgui/imgui.h>
 #include <imgui/imgui_internal.h>
@@ -97,18 +98,18 @@ void talvez_incluir( avatar &u, const item_location &loc, const std::string &ond
         u.list_ammo( loc, qualquer, true );
         c.tem_carga = !com_carga.empty();
         if( c.tem_carga && com_carga.front().ammo ) {
-            c.dica = "usa: " + remove_color_tags( com_carga.front().ammo->display_name() );
+            c.dica = _d( "usa: " ) + remove_color_tags( com_carga.front().ammo->display_name() );
             if( com_carga.size() > 1 ) {
                 c.dica += string_format( " (+%d)", static_cast<int>( com_carga.size() - 1 ) );
             }
         } else if( !qualquer.empty() && qualquer.front().ammo ) {
             c.vazia = remove_color_tags( qualquer.front().ammo->display_name() );
-            c.dica = "só tem " + c.vazia + ", vazia";
+            c.dica = _d( "só tem " ) + c.vazia + _d( ", vazia" );
         } else if( const std::string v = carregador_vazio( u, *loc ); !v.empty() ) {
             c.vazia = v;
-            c.dica = "só tem " + c.vazia + ", vazia";
+            c.dica = _d( "só tem " ) + c.vazia + _d( ", vazia" );
         } else {
-            c.dica = "nada que sirva com você";
+            c.dica = _d( "nada que sirva com você" );
         }
     }
     r.push_back( c );
@@ -120,9 +121,9 @@ std::vector<carregavel> juntar( avatar &u )
     const item_location na_mao = u.get_wielded_item();
     for( item_location &loc : u.all_items_loc() ) {
         if( loc && !loc->is_null() ) {
-            const std::string onde = na_mao && loc.get_item() == na_mao.get_item() ? std::string( "na mão" ) :
+            const std::string onde = na_mao && loc.get_item() == na_mao.get_item() ? std::string( _d( "na mão" ) ) :
                                      loc.has_parent() ? remove_color_tags( loc.parent_item()->tname( 1, false ) ) :
-                                     std::string( "com você" );
+                                     std::string( _d( "com você" ) );
             talvez_incluir( u, loc, onde, r );
         }
     }
@@ -133,13 +134,13 @@ std::vector<carregavel> juntar( avatar &u )
             continue;
         }
         for( item &it : here.i_at( p ) ) {
-            talvez_incluir( u, item_location( map_cursor( p ), &it ), "chão · " + direcao( ( p - eu ).xy() ), r );
+            talvez_incluir( u, item_location( map_cursor( p ), &it ), _d( "chão · " ) + direcao( ( p - eu ).xy() ), r );
         }
     }
     // A arma da mão primeiro; depois o nome.
     std::stable_sort( r.begin(), r.end(), []( const carregavel & a, const carregavel & b ) {
-        if( ( a.onde == "na mão" ) != ( b.onde == "na mão" ) ) {
-            return a.onde == "na mão";
+        if( ( a.onde == _d( "na mão" ) ) != ( b.onde == _d( "na mão" ) ) ) {
+            return a.onde == _d( "na mão" );
         }
         return localized_compare( a.nome, b.nome );
     } );
@@ -150,7 +151,7 @@ class municao_janela : public cataimgui::window
 {
     public:
         municao_janela( std::vector<carregavel> lista, bool descarregar ) :
-            cataimgui::window( "Recarregar e descarregar", ImGuiWindowFlags_NoCollapse |
+            cataimgui::window( _d( "Recarregar e descarregar" ), ImGuiWindowFlags_NoCollapse |
                                ImGuiWindowFlags_NoNavInputs | ImGuiWindowFlags_NoNavFocus ),
             itens( std::move( lista ) ), acao_descarregar( descarregar ) {
             ctxt = input_context( "default", keyboard_mode::keychar );
@@ -200,10 +201,10 @@ class municao_janela : public cataimgui::window
 
         void draw_controls() override {
             ImGui::PushStyleColor( ImGuiCol_Text, tema_mun.texto_claro );
-            ImGui::TextUnformatted( "O que você quer recarregar ou descarregar?" );
+            ImGui::TextUnformatted( _d( "O que você quer recarregar ou descarregar?" ) );
             ImGui::PopStyleColor();
             ImGui::SameLine();
-            ui_estilo::suave( "armas, carregadores, lanternas e aparelhos com bateria" );
+            ui_estilo::suave( _d( "armas, carregadores, lanternas e aparelhos com bateria" ) );
             ImGui::Spacing();
             const float altura = ImGui::GetContentRegionAvail().y - ImGui::GetTextLineHeightWithSpacing() *
                                  ( aviso.empty() ? 1.8f : 3.0f );
@@ -222,8 +223,8 @@ class municao_janela : public cataimgui::window
                 ImGui::PopStyleColor();
             }
             ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
-            ImGui::TextWrapped( "Setas ou 8/2: escolher  ·  4/6: recarregar ou descarregar  ·  Enter, Espaço ou 5: "
-                                "fazer  ·  Esc: fechar" );
+            ImGui::TextWrapped( "%s", _d( "Setas ou 8/2: escolher  ·  4/6: recarregar ou descarregar  ·  Enter, Espaço ou 5: "
+                                "fazer  ·  Esc: fechar" ) );
             ImGui::PopStyleColor();
         }
 
@@ -242,9 +243,9 @@ class municao_janela : public cataimgui::window
                 if( !c.tem_carga ) {
                     // Pôr uma bateria vazia não adianta: avisa em vez de "não fazer nada".
                     aviso = c.vazia.empty() ?
-                            "Você não tem munição nem bateria que sirva em " + c.nome + "." :
-                            "Não adianta: o que serve em " + c.nome + " é " + c.vazia +
-                            ", que está vazia. Encontre uma com carga.";
+                            _d( "Você não tem munição nem bateria que sirva em " ) + c.nome + "." :
+                            _d( "Não adianta: o que serve em " ) + c.nome + " é " + c.vazia +
+                            _d( ", que está vazia. Encontre uma com carga." );
                     return;
                 }
                 pedido = municao_ui::pedido{ c.loc, true };
@@ -285,8 +286,8 @@ class municao_janela : public cataimgui::window
                     ImGui::EndDisabled();
                     xb += bw + 6.0f;
                 };
-                botao( "Recarregar", c.recarrega, false );
-                botao( "Descarregar", c.descarrega, true );
+                botao( _d( "Recarregar" ), c.recarrega, false );
+                botao( _d( "Descarregar" ), c.descarrega, true );
                 // Nome e onde está.
                 const float x = centro.x + lado_icone * 0.5f + 10.0f;
                 const float y = a.y + ( b.y - a.y - ImGui::GetTextLineHeight() ) * 0.5f;
@@ -326,7 +327,7 @@ std::optional<municao_ui::pedido> municao_ui::escolher( bool descarregar_primeir
     avatar &u = get_avatar();
     std::vector<carregavel> lista = juntar( u );
     if( lista.empty() ) {
-        popup( "Você não tem nada para recarregar ou descarregar." );
+        popup( _d( "Você não tem nada para recarregar ou descarregar." ) );
         return std::nullopt;
     }
     municao_janela janela( std::move( lista ), descarregar_primeiro );

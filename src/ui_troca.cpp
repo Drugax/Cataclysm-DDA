@@ -1,4 +1,5 @@
 #include "ui_troca.h"
+#include "traducao_doug.h"
 
 #include <imgui/imgui.h>
 #include <imgui/imgui_internal.h>
@@ -63,10 +64,10 @@ std::string onde_esta( const item_location &loc, const Character &dono )
         return remove_color_tags( loc.parent_item()->tname( 1, false ) );
     }
     if( loc.where() == item_location::type::map || loc.where() == item_location::type::vehicle ) {
-        return "no chão";
+        return _d( "no chão" );
     }
     if( dono.is_wielding( *loc ) ) {
-        return "na mão";
+        return _d( "na mão" );
     }
     if( dono.is_worn( *loc ) ) {
         return "vestindo";
@@ -118,8 +119,8 @@ std::vector<linha> montar( std::vector<item_location> todos, Character &dono, Ch
         if( a.negado.empty() != b.negado.empty() ) {
             return a.negado.empty();
         }
-        const bool a_fim = a.onde == "vestindo" || a.onde == "na mão";
-        const bool b_fim = b.onde == "vestindo" || b.onde == "na mão";
+        const bool a_fim = a.onde == "vestindo" || a.onde == _d( "na mão" );
+        const bool b_fim = b.onde == "vestindo" || b.onde == _d( "na mão" );
         if( a_fim != b_fim ) {
             return !a_fim;
         }
@@ -147,7 +148,7 @@ class troca_janela : public cataimgui::window
 {
     public:
         troca_janela( avatar &voce, npc &np, int custo, const std::string &titulo ) :
-            cataimgui::window( "Troca", ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoNavInputs |
+            cataimgui::window( _d( "Troca" ), ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoNavInputs |
                                ImGuiWindowFlags_NoNavFocus ), u( voce ), outro( np ), titulo_troca( titulo ) {
             ctxt = input_context( "default", keyboard_mode::keychar );
             ctxt.register_action( "SELECT" );
@@ -342,7 +343,7 @@ class troca_janela : public cataimgui::window
             if( !antes && l.escolhido > 0 && !it.is_container_empty() ) {
                 const int n_dentro = static_cast<int>( it.all_items_top( pocket_type::CONTAINER ).size() );
                 if( n_dentro > 0 ) {
-                    aviso = string_format( "Atenção: %s vai com tudo o que está dentro (%d %s).",
+                    aviso = string_format( _d( "Atenção: %s vai com tudo o que está dentro (%d %s)." ),
                                            l.nome, n_dentro, n_dentro == 1 ? "item" : "itens" );
                 }
             }
@@ -361,7 +362,7 @@ class troca_janela : public cataimgui::window
             // Coluna do NPC: pegar mais dele reduz o saldo; coluna sua: dar mais aumenta.
             const int sinal = coluna == 1 ? 1 : -1;
             if( ( sinal > 0 && saldo >= 0 ) || ( sinal < 0 && saldo <= 0 ) ) {
-                aviso = coluna == 1 ? "A troca já está a seu favor." : "Não sobra crédito para pegar mais.";
+                aviso = coluna == 1 ? _d( "A troca já está a seu favor." ) : _d( "Não sobra crédito para pegar mais." );
                 return;
             }
             const double falta = -static_cast<double>( saldo ) * sinal;
@@ -390,14 +391,14 @@ class troca_janela : public cataimgui::window
         void confirmar() {
             if( !aceita() ) {
                 aviso = outro.max_credit_extended() == 0 ?
-                        string_format( "%s quer mais do que isso.", outro.get_name() ) :
-                        string_format( "%s só aceita ficar devendo até %s.", outro.get_name(),
+                        string_format( _d( "%s quer mais do que isso." ), outro.get_name() ) :
+                        string_format( _d( "%s só aceita ficar devendo até %s." ), outro.get_name(),
                                        format_money( outro.max_credit_extended() ) );
                 return;
             }
             const trade_selector::select_t meus = selecao( 1 );
             if( !outro.is_shopkeeper() && !npc_trading::npc_can_fit_items( outro, meus ) ) {
-                aviso = string_format( "%s não tem onde guardar o que você está dando.", outro.get_name() );
+                aviso = string_format( _d( "%s não tem onde guardar o que você está dando." ), outro.get_name() );
                 return;
             }
             if( npc_trading::calc_npc_owes_you( outro, saldo ) < saldo ) {
@@ -418,29 +419,29 @@ class troca_janela : public cataimgui::window
             ImGui::SetWindowFontScale( 1.0f );
             ImGui::PopStyleColor();
             ImGui::SameLine();
-            ui_estilo::suave( ( "com " + outro.get_name() ).c_str() );
+            ui_estilo::suave( ( _d( "com " ) + outro.get_name() ).c_str() );
 
             ui_estilo::comecar_cartao( "saldo", false, tema_troca );
             if( de_graca ) {
                 ImGui::PushStyleColor( ImGuiCol_Text, tema_troca.destaque_claro );
-                ImGui::TextUnformatted( "Troca livre" );
+                ImGui::TextUnformatted( _d( "Troca livre" ) );
                 ImGui::PopStyleColor();
                 ImGui::SameLine();
-                ui_estilo::suave( string_format( "%s divide as coisas com você sem cobrar.", outro.get_name() ).c_str() );
+                ui_estilo::suave( string_format( _d( "%s divide as coisas com você sem cobrar." ), outro.get_name() ).c_str() );
             } else {
                 const bool ok = aceita();
                 ImGui::BeginGroup();
-                ui_estilo::suave( "Você dá" );
+                ui_estilo::suave( _d( "Você dá" ) );
                 ImGui::Text( "%s", format_money( valor[1] ).c_str() );
                 ImGui::EndGroup();
                 ImGui::SameLine( 0.0f, 30.0f );
                 ImGui::BeginGroup();
-                ui_estilo::suave( "Você recebe" );
+                ui_estilo::suave( _d( "Você recebe" ) );
                 ImGui::Text( "%s", format_money( valor[0] ).c_str() );
                 ImGui::EndGroup();
                 ImGui::SameLine( 0.0f, 30.0f );
                 ImGui::BeginGroup();
-                ui_estilo::suave( saldo >= 0 ? "Seu crédito" : "Sua dívida" );
+                ui_estilo::suave( saldo >= 0 ? _d( "Seu crédito" ) : _d( "Sua dívida" ) );
                 ImGui::PushStyleColor( ImGuiCol_Text, ok ? tema_troca.destaque_claro : ui_estilo::cor_falta );
                 ImGui::SetWindowFontScale( 1.2f );
                 ImGui::Text( "%s", format_money( std::abs( saldo ) ).c_str() );
@@ -449,32 +450,32 @@ class troca_janela : public cataimgui::window
                 ImGui::EndGroup();
                 ImGui::SameLine( 0.0f, 30.0f );
                 ImGui::BeginGroup();
-                ui_estilo::suave( "Situação" );
+                ui_estilo::suave( _d( "Situação" ) );
                 if( ok ) {
                     ImGui::PushStyleColor( ImGuiCol_Text, tema_troca.destaque_claro );
-                    ImGui::TextUnformatted( string_format( "%s aceita", outro.get_name() ).c_str() );
+                    ImGui::TextUnformatted( string_format( _d( "%s aceita" ), outro.get_name() ).c_str() );
                 } else {
                     ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_falta );
                     const int falta = -( saldo + outro.max_credit_extended() );
-                    ImGui::TextUnformatted( string_format( "falta oferecer %s", format_money( falta ) ).c_str() );
+                    ImGui::TextUnformatted( string_format( _d( "falta oferecer %s" ), format_money( falta ) ).c_str() );
                 }
                 ImGui::PopStyleColor();
                 ImGui::EndGroup();
                 if( outro.max_credit_extended() > 0 ) {
                     ImGui::SameLine( 0.0f, 30.0f );
                     ImGui::BeginGroup();
-                    ui_estilo::suave( "Fiado até" );
+                    ui_estilo::suave( _d( "Fiado até" ) );
                     ImGui::Text( "%s", format_money( outro.max_credit_extended() ).c_str() );
                     ImGui::EndGroup();
                 }
                 if( get_option<bool>( "CAPITALISM" ) ) {
                     ImGui::SameLine( 0.0f, 30.0f );
                     ImGui::BeginGroup();
-                    ui_estilo::suave( "No banco" );
+                    ui_estilo::suave( _d( "No banco" ) );
                     ImGui::Text( "%s", format_money( banco ).c_str() );
                     ImGui::EndGroup();
                     ImGui::SameLine( 0.0f, 12.0f );
-                    if( ui_estilo::botao_secundario( "Acertar com o banco", ImVec2( 180.0f, 0.0f ) ) ) {
+                    if( ui_estilo::botao_secundario( _d( "Acertar com o banco" ), ImVec2( 180.0f, 0.0f ) ) ) {
                         usar_banco();
                     }
                 }
@@ -485,8 +486,8 @@ class troca_janela : public cataimgui::window
         void coluna_de_itens( int lado, float largura, float altura ) {
             ImGui::BeginGroup();
             ImGui::PushStyleColor( ImGuiCol_Text, coluna == lado ? tema_troca.texto_claro : ui_estilo::cor_suave );
-            ImGui::TextUnformatted( lado == 0 ? string_format( "%s oferece", outro.get_name() ).c_str() :
-                                    "Você oferece" );
+            ImGui::TextUnformatted( lado == 0 ? string_format( _d( "%s oferece" ), outro.get_name() ).c_str() :
+                                    _d( "Você oferece" ) );
             ImGui::PopStyleColor();
             ImGui::SameLine();
             ui_estilo::suave( format_money( valor[lado] ).c_str() );
@@ -508,7 +509,7 @@ class troca_janela : public cataimgui::window
         void linhas( int lado ) {
             std::vector<linha> &l = lados[lado];
             if( l.empty() ) {
-                ui_estilo::suave( lado == 0 ? "Nada para trocar." : "Você não tem nada que dê para trocar." );
+                ui_estilo::suave( lado == 0 ? _d( "Nada para trocar." ) : _d( "Você não tem nada que dê para trocar." ) );
                 return;
             }
             const std::set<const item *> pais = escolhidos( lado );
@@ -535,7 +536,7 @@ class troca_janela : public cataimgui::window
                     definir( x, x.escolhido > 0 ? 0 : x.maximo );
                 }
                 if( ImGui::IsItemHovered() && ( negado || no_pai ) ) {
-                    ImGui::SetTooltip( "%s", negado ? x.negado.c_str() : "Já vai junto com a bolsa onde está." );
+                    ImGui::SetTooltip( "%s", negado ? x.negado.c_str() : _d( "Já vai junto com a bolsa onde está." ) );
                 }
                 if( eh && rolar ) {
                     ImGui::SetScrollHereY( 0.5f );
@@ -623,24 +624,24 @@ class troca_janela : public cataimgui::window
                 ImGui::PopStyleColor();
             } else {
                 ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
-                ImGui::TextWrapped( "Clique ou Espaço/5: marcar  ·  -/+: quantidade  ·  4/6 ou Tab: trocar de lado  ·  "
-                                    "E: equilibrar com o item marcado  ·  Enter: trocar  ·  Esc: cancelar" );
+                ImGui::TextWrapped( "%s", _d( "Clique ou Espaço/5: marcar  ·  -/+: quantidade  ·  4/6 ou Tab: trocar de lado  ·  "
+                                    "E: equilibrar com o item marcado  ·  Enter: trocar  ·  Esc: cancelar" ) );
                 ImGui::PopStyleColor();
             }
             const bool tem_algo = !selecao( 0 ).empty() || !selecao( 1 ).empty();
             ImGui::BeginDisabled( !tem_algo );
-            if( ui_estilo::botao_principal( "Trocar", tema_troca, ImVec2( 200.0f, 0.0f ) ) ) {
+            if( ui_estilo::botao_principal( _d( "Trocar" ), tema_troca, ImVec2( 200.0f, 0.0f ) ) ) {
                 confirmar();
             }
             ImGui::EndDisabled();
             ImGui::SameLine( 0.0f, 8.0f );
             ImGui::BeginDisabled( de_graca );
-            if( ui_estilo::botao_secundario( "Equilibrar com o item marcado", ImVec2( 260.0f, 0.0f ) ) ) {
+            if( ui_estilo::botao_secundario( _d( "Equilibrar com o item marcado" ), ImVec2( 260.0f, 0.0f ) ) ) {
                 equilibrar();
             }
             ImGui::EndDisabled();
             ImGui::SameLine( 0.0f, 8.0f );
-            if( ui_estilo::botao_secundario( "Cancelar", ImVec2( 140.0f, 0.0f ) ) ) {
+            if( ui_estilo::botao_secundario( _d( "Cancelar" ), ImVec2( 140.0f, 0.0f ) ) ) {
                 pronto = true;
             }
         }

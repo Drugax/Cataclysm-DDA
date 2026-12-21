@@ -1,4 +1,5 @@
 #include "ui_feiticos.h"
+#include "traducao_doug.h"
 
 #include <imgui/imgui.h>
 #include <imgui/imgui_internal.h>
@@ -66,13 +67,13 @@ std::vector<feitico> juntar( avatar &u )
         }
         f.custo = remove_color_tags( sp.energy_cost_string( u ) );
         if( f.custo == "nada" || f.custo == "none" ) {
-            f.custo = "grátis";
+            f.custo = _d( "grátis" );
         }
         if( !f.custo.empty() && sp.energy_string().size() > 0 ) {
             f.custo += " " + remove_color_tags( sp.energy_string() );
         }
         const int movimentos = sp.casting_time( u );
-        f.tempo = movimentos <= 0 ? std::string( "instantâneo" ) :
+        f.tempo = movimentos <= 0 ? std::string( _d( "instantâneo" ) ) :
                   to_string_clipped( time_duration::from_moves( movimentos ) );
         f.alcance = sp.range( u );
         f.falha = static_cast<int>( std::round( sp.spell_fail( u ) * 100.0f ) );
@@ -82,12 +83,12 @@ std::vector<feitico> juntar( avatar &u )
         }
         f.duracao = sp.duration( u ) > 0 ? remove_color_tags( sp.duration_string( u ) ) : std::string();
         // O jogo às vezes escreve a duração em "moves" (sem tradução).
-        if( const size_t pos = f.duracao.find( " moves" ); pos != std::string::npos ) {
-            f.duracao.replace( pos, 6, " movimentos" );
+        if( const size_t pos = f.duracao.find( _d( " moves" ) ); pos != std::string::npos ) {
+            f.duracao.replace( pos, 6, _d( " movimentos" ) );
         }
         f.pode = sp.can_cast( u );
         if( !f.pode ) {
-            f.motivo = "falta energia, ou algo impede agora";
+            f.motivo = _d( "falta energia, ou algo impede agora" );
         }
         r.push_back( f );
     }
@@ -101,7 +102,7 @@ class feiticos_janela : public cataimgui::window
 {
     public:
         feiticos_janela( avatar &personagem, std::vector<feitico> lista ) :
-            cataimgui::window( "Feitiços", ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoNavInputs |
+            cataimgui::window( _d( "Feitiços" ), ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoNavInputs |
                                ImGuiWindowFlags_NoNavFocus ), u( personagem ), feiticos( std::move( lista ) ) {
             ctxt = input_context( "default", keyboard_mode::keychar );
             ctxt.register_action( "SELECT" );
@@ -148,7 +149,7 @@ class feiticos_janela : public cataimgui::window
                 // Número da fileira de cima: põe o feitiço marcado naquele atalho.
                 const int slot = ch == '0' ? 9 : ch - '1';
                 atalhos_ui::definir_feitico( slot, feiticos[marcada].id.str() );
-                aviso = string_format( "%s foi para o atalho %s.", feiticos[marcada].nome,
+                aviso = string_format( _d( "%s foi para o atalho %s." ), feiticos[marcada].nome,
                                        atalhos_ui::tecla_do_slot( slot ) );
             }
         }
@@ -160,13 +161,13 @@ class feiticos_janela : public cataimgui::window
 
         void draw_controls() override {
             ImGui::PushStyleColor( ImGuiCol_Text, tema_mag.texto_claro );
-            ImGui::TextUnformatted( "Qual feitiço você quer lançar?" );
+            ImGui::TextUnformatted( _d( "Qual feitiço você quer lançar?" ) );
             ImGui::PopStyleColor();
             // Mana disponível.
             const int mana = u.magic->available_mana();
             const int max = std::max( 1, u.magic->max_mana( u ) );
             ImGui::SameLine( 0.0f, 20.0f );
-            ui_estilo::suave( "Mana" );
+            ui_estilo::suave( _d( "Mana" ) );
             ImGui::SameLine();
             const ImVec2 a = ImGui::GetCursorScreenPos();
             const float w = 240.0f;
@@ -185,8 +186,8 @@ class feiticos_janela : public cataimgui::window
             ImGui::PushStyleVar( ImGuiStyleVar_CellPadding, ImVec2( 10.0f, 0.0f ) );
             ImGui::PushStyleColor( ImGuiCol_ChildBg, ui_estilo::cor_cartao );
             if( ImGui::BeginTable( "colunas", 2, ImGuiTableFlags_Resizable ) ) {
-                ImGui::TableSetupColumn( "Lista", ImGuiTableColumnFlags_WidthStretch, 0.5f );
-                ImGui::TableSetupColumn( "Detalhes", ImGuiTableColumnFlags_WidthStretch, 0.5f );
+                ImGui::TableSetupColumn( _d( "Lista" ), ImGuiTableColumnFlags_WidthStretch, 0.5f );
+                ImGui::TableSetupColumn( _d( "Detalhes" ), ImGuiTableColumnFlags_WidthStretch, 0.5f );
                 ImGui::TableNextRow();
                 ImGui::TableSetColumnIndex( 0 );
                 ImGui::PushStyleVar( ImGuiStyleVar_WindowPadding, ImVec2( 10.0f, 8.0f ) );
@@ -217,8 +218,8 @@ class feiticos_janela : public cataimgui::window
                 ImGui::PopStyleColor();
             }
             ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
-            ImGui::TextWrapped( "Setas ou 8/2: escolher  ·  Enter, Espaço ou 5: lançar  ·  clique duplo: lançar  ·  "
-                                "1 a 0 (fileira de cima): pôr no atalho  ·  Esc: fechar" );
+            ImGui::TextWrapped( "%s", _d( "Setas ou 8/2: escolher  ·  Enter, Espaço ou 5: lançar  ·  clique duplo: lançar  ·  "
+                                "1 a 0 (fileira de cima): pôr no atalho  ·  Esc: fechar" ) );
             ImGui::PopStyleColor();
         }
 
@@ -266,12 +267,12 @@ class feiticos_janela : public cataimgui::window
                 const float x = a.x + 12.0f;
                 const float y1 = a.y + 6.0f;
                 const float y2 = y1 + ImGui::GetTextLineHeight() + 3.0f;
-                const std::string nivel = string_format( "nível %d/%d", f.nivel, f.nivel_max );
+                const std::string nivel = string_format( _d( "nível %d/%d" ), f.nivel, f.nivel_max );
                 const float x_nivel = b.x - 10.0f - ImGui::CalcTextSize( nivel.c_str() ).x;
                 dl->AddText( ImVec2( x_nivel, y1 ), ImGui::GetColorU32( ui_estilo::cor_suave ), nivel.c_str() );
                 dl->AddText( ImVec2( x, y1 ), ImGui::GetColorU32( f.pode ? ui_estilo::cor_texto : ui_estilo::cor_suave ),
                              f.nome.c_str() );
-                const std::string linha2 = f.pode ? string_format( "%s  ·  %s  ·  falha %d%%", f.custo, f.tempo,
+                const std::string linha2 = f.pode ? string_format( _d( "%s  ·  %s  ·  falha %d%%" ), f.custo, f.tempo,
                                            f.falha ) : f.motivo;
                 ImGui::PushStyleColor( ImGuiCol_Text, f.pode ? tema_mag.destaque_claro : ui_estilo::cor_falta );
                 ImGui::RenderTextEllipsis( dl, ImVec2( x, y2 ), ImVec2( b.x - 10.0f, y2 + ImGui::GetTextLineHeight() ),
@@ -297,7 +298,7 @@ class feiticos_janela : public cataimgui::window
             ImGui::TextWrapped( "%s", f.nome.c_str() );
             ImGui::SetWindowFontScale( 1.0f );
             ImGui::PopStyleColor();
-            ui_estilo::suave( string_format( "nível %d de %d  ·  %d%% até o próximo", f.nivel, f.nivel_max,
+            ui_estilo::suave( string_format( _d( "nível %d de %d  ·  %d%% até o próximo" ), f.nivel, f.nivel_max,
                                              static_cast<int>( f.progresso * 100.0f ) ).c_str() );
             ImGui::Spacing();
             if( !f.descricao.empty() ) {
@@ -314,21 +315,21 @@ class feiticos_janela : public cataimgui::window
                 ImGui::SameLine( 150.0f );
                 ImGui::TextWrapped( "%s", v.c_str() );
             };
-            linha( "Custo", f.custo );
-            linha( "Tempo para lançar", f.tempo );
-            linha( "Alcance", f.alcance > 0 ? string_format( "%d casas", f.alcance ) : std::string( "em você" ) );
-            linha( "Chance de falhar", string_format( "%d%%", f.falha ) );
-            linha( "Dano", f.dano );
-            linha( "Duração", f.duracao );
+            linha( _d( "Custo" ), f.custo );
+            linha( _d( "Tempo para lançar" ), f.tempo );
+            linha( _d( "Alcance" ), f.alcance > 0 ? string_format( _d( "%d casas" ), f.alcance ) : std::string( _d( "em você" ) ) );
+            linha( _d( "Chance de falhar" ), string_format( "%d%%", f.falha ) );
+            linha( _d( "Dano" ), f.dano );
+            linha( _d( "Duração" ), f.duracao );
             if( !f.pode ) {
                 ImGui::Spacing();
                 ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_falta );
-                ImGui::TextWrapped( "Não dá para lançar agora: %s.", f.motivo.c_str() );
+                ImGui::TextWrapped( _d( "Não dá para lançar agora: %s." ), f.motivo.c_str() );
                 ImGui::PopStyleColor();
             }
             ImGui::Spacing();
             ImGui::BeginDisabled( !f.pode );
-            if( ui_estilo::botao_principal( "Lançar", tema_mag, ImVec2( 220.0f, 0.0f ) ) ) {
+            if( ui_estilo::botao_principal( _d( "Lançar" ), tema_mag, ImVec2( 220.0f, 0.0f ) ) ) {
                 lancar( static_cast<size_t>( marcada ) );
             }
             ImGui::EndDisabled();

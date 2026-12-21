@@ -1,4 +1,5 @@
 #include "ui_missoes.h"
+#include "traducao_doug.h"
 
 #include <imgui/imgui.h>
 #include <imgui/imgui_internal.h>
@@ -58,7 +59,7 @@ std::string tempo( const time_duration &t )
 class missoes_janela : public cataimgui::window
 {
     public:
-        missoes_janela() : cataimgui::window( "Missões", ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoNavInputs |
+        missoes_janela() : cataimgui::window( _d( "Missões" ), ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoNavInputs |
                                                   ImGuiWindowFlags_NoNavFocus ) {
             ctxt = input_context( "default", keyboard_mode::keychar );
             ctxt.register_action( "SELECT" );
@@ -123,8 +124,8 @@ class missoes_janela : public cataimgui::window
             const std::vector<mission *> l = lista();
             const float alt = ImGui::GetContentRegionAvail().y - ImGui::GetTextLineHeightWithSpacing() * 1.6f;
             if( l.empty() ) {
-                static const char *vazio[] = { "Você não tem missões em andamento.", "Você ainda não concluiu nenhuma missão.",
-                                               "Você não falhou em nenhuma missão."
+                const char *vazio[] = { _d( "Você não tem missões em andamento." ), _d( "Você ainda não concluiu nenhuma missão." ),
+                                               _d( "Você não falhou em nenhuma missão." )
                                              };
                 ImGui::BeginChild( "vazio", ImVec2( 0, alt ) );
                 ui_estilo::suave( vazio[aba] );
@@ -151,8 +152,8 @@ class missoes_janela : public cataimgui::window
                 ImGui::PopStyleColor();
             }
             ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
-            ImGui::TextWrapped( "Setas ou 8/2: escolher  ·  4/6 ou Tab: trocar de aba  ·  Enter, Espaço ou 5: objetivo atual  ·  "
-                                "M: ver no mapa  ·  Esc: fechar" );
+            ImGui::TextWrapped( "%s", _d( "Setas ou 8/2: escolher  ·  4/6 ou Tab: trocar de aba  ·  Enter, Espaço ou 5: objetivo atual  ·  "
+                                "M: ver no mapa  ·  Esc: fechar" ) );
             ImGui::PopStyleColor();
         }
 
@@ -197,7 +198,7 @@ class missoes_janela : public cataimgui::window
         }
 
         void abas() {
-            static const char *nomes[] = { "Ativas", "Concluídas", "Falhas" };
+            const char *nomes[] = { _d( "Ativas" ), _d( "Concluídas" ), _d( "Falhas" ) };
             for( int a = 0; a < 3; ++a ) {
                 if( a > 0 ) {
                     ImGui::SameLine( 0.0f, 6.0f );
@@ -217,7 +218,7 @@ class missoes_janela : public cataimgui::window
             if( mission *atual = get_avatar().get_active_mission() ) {
                 ImGui::SameLine( 0.0f, 20.0f );
                 ImGui::AlignTextToFramePadding();
-                ui_estilo::suave( "Objetivo atual:" );
+                ui_estilo::suave( _d( "Objetivo atual:" ) );
                 ImGui::SameLine();
                 ImGui::PushStyleColor( ImGuiCol_Text, tema_miss.texto_claro );
                 ImGui::TextUnformatted( remove_color_tags( atual->name() ).c_str() );
@@ -278,7 +279,7 @@ class missoes_janela : public cataimgui::window
                 if( aba == 0 && m.has_deadline() ) {
                     const time_duration falta = m.get_deadline() - calendar::turn;
                     urgente = falta < 1_days;
-                    l2 += ( l2.empty() ? "" : "  ·  " ) + std::string( "prazo: " ) + ( falta <= 0_turns ?
+                    l2 += ( l2.empty() ? "" : "  ·  " ) + std::string( _d( "prazo: " ) ) + ( falta <= 0_turns ?
                             std::string( "acabou" ) : tempo( falta ) );
                 }
                 ImGui::PushStyleColor( ImGuiCol_Text, urgente ? ui_estilo::cor_falta : ui_estilo::cor_suave );
@@ -306,7 +307,7 @@ class missoes_janela : public cataimgui::window
             ImGui::PopStyleColor();
             if( m.get_npc_id().is_valid() ) {
                 if( npc *guy = g->find_npc( m.get_npc_id() ) ) {
-                    std::string quem = "Dada por " + guy->disp_name();
+                    std::string quem = _d( "Dada por " ) + guy->disp_name();
                     if( guy->get_faction() && guy->get_faction()->id.str() != "no_faction" ) {
                         quem += "  ·  " + remove_color_tags( guy->get_faction()->name );
                     }
@@ -328,26 +329,26 @@ class missoes_janela : public cataimgui::window
                 const time_point prazo = m.get_deadline();
                 if( aba == 0 ) {
                     const time_duration falta = prazo - calendar::turn;
-                    linha( "Prazo", to_string( prazo ) );
-                    linha( "Tempo restante", falta <= 0_turns ? std::string( "acabou!" ) : tempo( falta ),
+                    linha( _d( "Prazo" ), to_string( prazo ) );
+                    linha( _d( "Tempo restante" ), falta <= 0_turns ? std::string( "acabou!" ) : tempo( falta ),
                            falta < 1_days ? ui_estilo::cor_falta : ui_estilo::cor_texto );
                 } else if( prazo != calendar::turn_zero ) {
-                    linha( aba == 1 ? "Concluída em" : "Falhou em", to_string( prazo ),
+                    linha( aba == 1 ? _d( "Concluída em" ) : _d( "Falhou em" ), to_string( prazo ),
                            aba == 1 ? tema_miss.destaque_claro : ui_estilo::cor_falta );
-                    linha( "Faz", tempo( calendar::turn - prazo ) );
+                    linha( _d( "Faz" ), tempo( calendar::turn - prazo ) );
                 }
             } else if( aba == 0 ) {
-                linha( "Prazo", "sem prazo" );
+                linha( _d( "Prazo" ), _d( "sem prazo" ) );
             }
             if( m.has_target() ) {
                 const tripoint_abs_omt eu = get_player_character().pos_abs_omt();
                 const tripoint_abs_omt alvo = m.get_target();
                 const int d = rl_dist( eu, alvo );
                 if( d == 0 ) {
-                    linha( "Alvo", "você está no lugar" );
+                    linha( _d( "Alvo" ), _d( "você está no lugar" ) );
                 } else {
                     const std::string dir = direction_name( direction_from( eu.xy().raw(), alvo.xy().raw() ) );
-                    linha( "Alvo", string_format( "%d quadrados do mapa (%s), para %s", d,
+                    linha( _d( "Alvo" ), string_format( _d( "%d quadrados do mapa (%s), para %s" ), d,
                                                   length_to_string_approx( d * 24_meter ), dir ) );
                 }
             }
@@ -356,7 +357,7 @@ class missoes_janela : public cataimgui::window
             if( aba == 0 ) {
                 const bool ja = get_avatar().get_active_mission() == &m;
                 ImGui::BeginDisabled( ja );
-                if( ui_estilo::botao_principal( ja ? "Este é o objetivo atual" : "Definir como objetivo atual", tema_miss,
+                if( ui_estilo::botao_principal( ja ? _d( "Este é o objetivo atual" ) : _d( "Definir como objetivo atual" ), tema_miss,
                                                 ImVec2( 280.0f, 0.0f ) ) ) {
                     definir_objetivo();
                 }
@@ -365,7 +366,7 @@ class missoes_janela : public cataimgui::window
             }
             // (Aberta de dentro do mapa-múndi, o mapa já está atrás: sem "Ver no mapa".)
             ImGui::BeginDisabled( !m.has_target() || mapa_ui::ativo() );
-            if( ui_estilo::botao_secundario( "Ver no mapa", ImVec2( 160.0f, 0.0f ) ) ) {
+            if( ui_estilo::botao_secundario( _d( "Ver no mapa" ), ImVec2( 160.0f, 0.0f ) ) ) {
                 mapa();
             }
             ImGui::EndDisabled();

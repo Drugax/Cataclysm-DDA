@@ -1,4 +1,5 @@
 #include "ranged.h"
+#include "traducao_doug.h"
 
 #include <imgui/imgui.h>
 
@@ -2810,11 +2811,11 @@ target_handler::trajectory target_ui::run()
             ImGui::PopStyleColor();
             // Estado.
             if( status == Status::OutOfRange && mode != TargetMode::Turrets ) {
-                ui_estilo::pilula( "fora do alcance", ui_estilo::cor_falta_fundo, ui_estilo::cor_falta );
+                ui_estilo::pilula( _d( "fora do alcance" ), ui_estilo::cor_falta_fundo, ui_estilo::cor_falta );
             } else if( status == Status::OutOfAmmo ) {
-                ui_estilo::pilula( "sem munição", ui_estilo::cor_falta_fundo, ui_estilo::cor_falta );
+                ui_estilo::pilula( _d( "sem munição" ), ui_estilo::cor_falta_fundo, ui_estilo::cor_falta );
             } else if( status == Status::BadTarget ) {
-                ui_estilo::pilula( "alvo inválido", ui_estilo::cor_falta_fundo, ui_estilo::cor_falta );
+                ui_estilo::pilula( _d( "alvo inválido" ), ui_estilo::cor_falta_fundo, ui_estilo::cor_falta );
             } else {
                 ui_estilo::pilula( "pronto", t.fundo_suave, t.texto_claro );
             }
@@ -2880,9 +2881,9 @@ target_handler::trajectory target_ui::run()
                 }
             };
             const bool bom = status == Status::Good;
-            const char *verbo = mode == TargetMode::Throw || mode == TargetMode::ThrowBlind ? "Arremessar" :
-                                mode == TargetMode::Spell ? "Lançar" : mode == TargetMode::Reach ? "Atacar" :
-                                mode == TargetMode::SelectOnly ? "Escolher" : "Disparar";
+            const char *verbo = mode == TargetMode::Throw || mode == TargetMode::ThrowBlind ? _d( "Arremessar" ) :
+                                mode == TargetMode::Spell ? _d( "Lançar" ) : mode == TargetMode::Reach ? _d( "Atacar" ) :
+                                mode == TargetMode::SelectOnly ? _d( "Escolher" ) : _d( "Disparar" );
             botao( verbo, "FIRE", bom, true );
             if( mode == TargetMode::Fire ) {
                 for( const aim_type &e : aim_types ) {
@@ -2890,19 +2891,19 @@ target_handler::trajectory target_ui::run()
                         botao( e.name, e.action, bom, false );
                     }
                 }
-                botao( "Mirar", "AIM", bom, false );
-                botao( "Parar de mirar", "STOPAIM", bom, false );
+                botao( _d( "Mirar" ), "AIM", bom, false );
+                botao( _d( "Parar de mirar" ), "STOPAIM", bom, false );
             }
             if( mode == TargetMode::Fire || mode == TargetMode::TurretManual ) {
-                botao( "Modo de tiro", "SWITCH_MODE", true, false );
-                botao( "Munição", "SWITCH_AMMO", true, false );
+                botao( _d( "Modo de tiro" ), "SWITCH_MODE", true, false );
+                botao( _d( "Munição" ), "SWITCH_AMMO", true, false );
             }
             primeiro_na_linha = true;
-            botao( "Alvo anterior", "PREV_TARGET", true, false );
-            botao( "Próximo alvo", "NEXT_TARGET", true, false );
-            botao( "Cancelar", "QUIT", true, false );
+            botao( _d( "Alvo anterior" ), "PREV_TARGET", true, false );
+            botao( _d( "Próximo alvo" ), "NEXT_TARGET", true, false );
+            botao( _d( "Cancelar" ), "QUIT", true, false );
             ImGui::PushTextWrapPos( 0.0f );
-            ui_estilo::suave( "Setas ou teclado numérico movem a mira · clique no mapa mira · roda do mouse troca de alvo" );
+            ui_estilo::suave( _d( "Setas ou teclado numérico movem a mira · clique no mapa mira · roda do mouse troca de alvo" ) );
             ImGui::PopTextWrapPos();
         };
     }

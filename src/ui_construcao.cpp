@@ -1,4 +1,5 @@
 #include "ui_construcao.h"
+#include "traducao_doug.h"
 
 #include <imgui/imgui.h>
 #include <imgui/imgui_internal.h>
@@ -118,7 +119,7 @@ void montar_linhas( const std::vector<std::vector<T>> &grupos, const inventory &
         linha_req linha;
         for( size_t i = 0; i < grupo.size(); ++i ) {
             if( i > 0 ) {
-                linha.texto += " ou ";
+                linha.texto += _d( " ou " );
             }
             linha.texto += remove_color_tags( grupo[i].to_string( 1 ) );
             if( grupo[i].has( inv, filtro, 1, craft_flags::none ) ) {
@@ -244,7 +245,7 @@ class construcao_janela : public cataimgui::window
 {
     public:
         construcao_janela( avatar &personagem, const std::optional<tripoint_bub_ms> &onde ) :
-            cataimgui::window( "Construção", ImGuiWindowFlags_NoCollapse ), u( personagem ), alvo( onde ) {
+            cataimgui::window( _d( "Construção" ), ImGuiWindowFlags_NoCollapse ), u( personagem ), alvo( onde ) {
             ctxt = input_context( "default", keyboard_mode::keychar );
             ctxt.register_action( "QUIT" );
             ctxt.register_action( "FILTER" );
@@ -280,21 +281,21 @@ class construcao_janela : public cataimgui::window
 
         void draw_controls() override {
             ImGui::PushStyleColor( ImGuiCol_Text, tema_con.texto_claro );
-            ImGui::TextUnformatted( "O que você quer construir?" );
+            ImGui::TextUnformatted( _d( "O que você quer construir?" ) );
             ImGui::PopStyleColor();
             ImGui::SameLine();
             if( alvo ) {
-                const std::string onde = "na casa que você clicou: " + remove_color_tags( get_map().name( *alvo ) );
+                const std::string onde = _d( "na casa que você clicou: " ) + remove_color_tags( get_map().name( *alvo ) );
                 ui_estilo::suave( onde.c_str() );
             } else {
-                ui_estilo::suave( "a construção é feita numa das 8 casas ao seu lado" );
+                ui_estilo::suave( _d( "a construção é feita numa das 8 casas ao seu lado" ) );
             }
             draw_filter( ctxt, filtrando );
             ImGui::SameLine();
             ImGui::PushStyleColor( ImGuiCol_Button, ImVec4( 0, 0, 0, 0 ) );
             ImGui::PushStyleColor( ImGuiCol_Border, ui_estilo::cor_borda );
             ImGui::PushStyleVar( ImGuiStyleVar_FrameBorderSize, 1.0f );
-            if( ImGui::Button( "Construção clássica" ) ) {
+            if( ImGui::Button( _d( "Construção clássica" ) ) ) {
                 pedido = pedido_construcao{ tipo_pedido::classico, construction_group_str_id::NULL_ID() };
             }
             ImGui::PopStyleVar();
@@ -305,15 +306,15 @@ class construcao_janela : public cataimgui::window
             ImGui::Spacing();
 
             if( ImGui::BeginTabBar( "abas" ) ) {
-                aba_item( alvo ? "Posso construir ali" : "Posso construir aqui", 0 );
-                aba_item( "Falta pouco", 1 );
-                aba_item( "Todas", 2 );
+                aba_item( alvo ? _d( "Posso construir ali" ) : _d( "Posso construir aqui" ), 0 );
+                aba_item( _d( "Falta pouco" ), 1 );
+                aba_item( _d( "Todas" ), 2 );
                 ImGui::EndTabBar();
             }
             aba_forcada = -1;
             {
-                ui_estilo::suave( "Ordem:" );
-                static const char *ordens[] = { "padrão", "mais fácil primeiro", "mais difícil primeiro" };
+                ui_estilo::suave( _d( "Ordem:" ) );
+                const char *ordens[] = { _d( "padrão" ), _d( "mais fácil primeiro" ), _d( "mais difícil primeiro" ) };
                 for( int k = 0; k < 3; ++k ) {
                     ImGui::SameLine( 0.0f, k == 0 ? 8.0f : 4.0f );
                     if( ui_dialogos::pilula( ordens[k], ordem == k, tema_con ) ) {
@@ -321,7 +322,7 @@ class construcao_janela : public cataimgui::window
                     }
                 }
                 ImGui::SameLine( 0.0f, 10.0f );
-                ui_estilo::suave( "(tecla o)" );
+                ui_estilo::suave( _d( "(tecla o)" ) );
             }
             atualizar_lista_visivel();
             // Sempre tem uma construção marcada, para dar para usar só o teclado.
@@ -342,8 +343,8 @@ class construcao_janela : public cataimgui::window
             const float altura = ImGui::GetContentRegionAvail().y - ImGui::GetTextLineHeightWithSpacing() * 1.8f;
             ImGui::PushStyleVar( ImGuiStyleVar_CellPadding, ImVec2( 10.0f, 0.0f ) );
             if( ImGui::BeginTable( "colunas", 2, ImGuiTableFlags_Resizable ) ) {
-                ImGui::TableSetupColumn( "Construções", ImGuiTableColumnFlags_WidthStretch, 0.42f );
-                ImGui::TableSetupColumn( "Detalhes", ImGuiTableColumnFlags_WidthStretch, 0.58f );
+                ImGui::TableSetupColumn( _d( "Construções" ), ImGuiTableColumnFlags_WidthStretch, 0.42f );
+                ImGui::TableSetupColumn( _d( "Detalhes" ), ImGuiTableColumnFlags_WidthStretch, 0.58f );
                 ImGui::TableNextRow();
                 ImGui::PushStyleColor( ImGuiCol_ChildBg, ui_estilo::cor_cartao );
                 ImGui::PushStyleVar( ImGuiStyleVar_WindowPadding, ImVec2( 10.0f, 10.0f ) );
@@ -367,8 +368,8 @@ class construcao_janela : public cataimgui::window
             }
             ImGui::PopStyleVar();
             ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
-            ImGui::TextWrapped( "8/2: escolher  ·  4/6 ou Q/E: aba  ·  5, Enter ou Espaço: construir  ·  o: ordem  ·  "
-                                "%s busca  ·  clique duplo: construir  ·  Esc fecha", ctxt.get_desc( "FILTER" ).c_str() );
+            ImGui::TextWrapped( _d( "8/2: escolher  ·  4/6 ou Q/E: aba  ·  5, Enter ou Espaço: construir  ·  o: ordem  ·  "
+                                "%s busca  ·  clique duplo: construir  ·  Esc fecha" ), ctxt.get_desc( "FILTER" ).c_str() );
             ImGui::PopStyleColor();
         }
 
@@ -619,16 +620,16 @@ class construcao_janela : public cataimgui::window
             if( visiveis.empty() ) {
                 ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
                 ImGui::TextWrapped( "%s", aba == 0 ?
-                                    ( alvo ? "Nada que dê para construir na casa que você clicou agora. Veja a aba "
-                                      "\"Falta pouco\"." :
-                                      "Nada que dê para construir aqui agora. Veja a aba \"Falta pouco\": às vezes "
+                                    ( alvo ? _d( "Nada que dê para construir na casa que você clicou agora. Veja a aba "
+                                      "\"Falta pouco\"." ) :
+                                      _d( "Nada que dê para construir aqui agora. Veja a aba \"Falta pouco\": às vezes "
                                       "só falta ficar ao lado do lugar certo (terra para cavar, uma parede para "
-                                      "consertar…)." ) :
-                                    "Nenhuma construção encontrada." );
+                                      "consertar…)." ) ) :
+                                    _d( "Nenhuma construção encontrada." ) );
                 ImGui::PopStyleColor();
                 return;
             }
-            const float largura_situacao = ImGui::CalcTextSize( "pode construir" ).x + 22.0f;
+            const float largura_situacao = ImGui::CalcTextSize( _d( "pode construir" ) ).x + 22.0f;
             ImGui::PushStyleVar( ImGuiStyleVar_ItemSpacing, ImVec2( 10.0f, 4.0f ) );
             ImGui::PushStyleVar( ImGuiStyleVar_SelectableTextAlign, ImVec2( 0.0f, 0.5f ) );
             const float altura_linha = std::max( ImGui::GetTextLineHeight() + 12.0f, lado_icone + 8.0f );
@@ -686,19 +687,19 @@ class construcao_janela : public cataimgui::window
         void pilula_situacao( const info_grupo &g ) const {
             switch( g.sit ) {
                 case situacao::pode:
-                    ui_estilo::pilula( "pode construir", ui_estilo::cor_tem_fundo, ui_estilo::cor_tem );
+                    ui_estilo::pilula( _d( "pode construir" ), ui_estilo::cor_tem_fundo, ui_estilo::cor_tem );
                     break;
                 case situacao::pouco:
                     if( g.so_falta_lugar ) {
-                        ui_estilo::pilula( alvo ? "não dá ali" : "falta lugar", ui_estilo::cor_falta_fundo,
+                        ui_estilo::pilula( alvo ? _d( "não dá ali" ) : _d( "falta lugar" ), ui_estilo::cor_falta_fundo,
                                            ui_estilo::cor_falta );
                     } else {
-                        ui_estilo::pilula( string_format( "falta %d", g.faltando ).c_str(), ui_estilo::cor_falta_fundo,
+                        ui_estilo::pilula( string_format( _d( "falta %d" ), g.faltando ).c_str(), ui_estilo::cor_falta_fundo,
                                            ui_estilo::cor_falta );
                     }
                     break;
                 case situacao::longe:
-                    ui_estilo::pilula( "falta mais", ui_estilo::cor_cartao_claro, ui_estilo::cor_suave );
+                    ui_estilo::pilula( _d( "falta mais" ), ui_estilo::cor_cartao_claro, ui_estilo::cor_suave );
                     break;
             }
         }
@@ -738,7 +739,7 @@ class construcao_janela : public cataimgui::window
             const std::string resultado = nome_resultado( con );
             if( total > 1 ) {
                 ImGui::PushStyleColor( ImGuiCol_Text, tema_con.texto_claro );
-                ImGui::Text( "Opção %d de %d", numero, total );
+                ImGui::Text( _d( "Opção %d de %d" ), numero, total );
                 ImGui::PopStyleColor();
             }
             if( !resultado.empty() ) {
@@ -749,7 +750,7 @@ class construcao_janela : public cataimgui::window
                 if( desenhou ) {
                     ImGui::Indent( 42.0f );
                 }
-                ImGui::Text( "Resultado: %s", resultado.c_str() );
+                ImGui::Text( _d( "Resultado: %s" ), resultado.c_str() );
                 const std::string desc = descricao_resultado( con );
                 if( !desc.empty() ) {
                     ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
@@ -764,40 +765,40 @@ class construcao_janela : public cataimgui::window
 
             // Onde: o que precisa existir na casa ao lado.
             ImGui::Spacing();
-            ui_estilo::suave( "Onde" );
+            ui_estilo::suave( _d( "Onde" ) );
             std::string onde;
             if( !con.pre_terrain.empty() ) {
                 std::vector<std::string> nomes;
                 for( const std::string &pre : con.pre_terrain ) {
                     nomes.push_back( con.pre_is_furniture ? furn_str_id( pre )->name() : ter_str_id( pre )->name() );
                 }
-                onde = "Em cima de: " + enumerate_as_string( nomes, enumeration_conjunction::or_ );
+                onde = _d( "Em cima de: " ) + enumerate_as_string( nomes, enumeration_conjunction::or_ );
             } else {
-                onde = "Numa casa ao seu lado";
+                onde = _d( "Numa casa ao seu lado" );
             }
             if( alvo ) {
-                onde += a.lugar ? "  (a casa que você clicou serve)" : "  (a casa que você clicou não serve)";
+                onde += a.lugar ? _d( "  (a casa que você clicou serve)" ) : _d( "  (a casa que você clicou não serve)" );
             } else {
-                onde += a.lugar ? "  (há um lugar assim ao seu lado)" : "  (nenhuma casa ao seu lado serve)";
+                onde += a.lugar ? _d( "  (há um lugar assim ao seu lado)" ) : _d( "  (nenhuma casa ao seu lado serve)" );
             }
             linha_com_pilula( a.lugar, onde );
             if( !con.pre_note.empty() ) {
                 ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
-                ImGui::TextWrapped( "Observação: %s", con.pre_note.translated().c_str() );
+                ImGui::TextWrapped( _d( "Observação: %s" ), con.pre_note.translated().c_str() );
                 ImGui::PopStyleColor();
             }
 
             ImGui::Spacing();
             ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
-            ImGui::Text( "Tempo: cerca de %s", to_string( time_duration::from_moves( con.adjusted_time() ) ).c_str() );
+            ImGui::Text( _d( "Tempo: cerca de %s" ), to_string( time_duration::from_moves( con.adjusted_time() ) ).c_str() );
             ImGui::PopStyleColor();
 
             if( !con.required_skills.empty() ) {
                 ImGui::Spacing();
-                ui_estilo::suave( "Habilidades" );
+                ui_estilo::suave( _d( "Habilidades" ) );
                 for( const auto &pr : con.required_skills ) {
                     const int tem = static_cast<int>( u.get_skill_level( pr.first ) );
-                    linha_com_pilula( tem >= pr.second, string_format( "%s %d  (você tem %d)",
+                    linha_com_pilula( tem >= pr.second, string_format( _d( "%s %d  (você tem %d)" ),
                                       pr.first->name(), pr.second, tem ) );
                 }
             }
@@ -809,12 +810,12 @@ class construcao_janela : public cataimgui::window
             montar_linhas( req.get_tools(), inv, ferramentas );
             montar_linhas( req.get_qualities(), inv, qualidades );
             montar_linhas( req.get_components(), inv, materiais );
-            secao( "Ferramentas", ferramentas );
-            secao( "Qualidades de ferramenta", qualidades );
-            secao( "Materiais", materiais );
+            secao( _d( "Ferramentas" ), ferramentas );
+            secao( _d( "Qualidades de ferramenta" ), qualidades );
+            secao( _d( "Materiais" ), materiais );
             if( ferramentas.empty() && qualidades.empty() && materiais.empty() ) {
                 ImGui::Spacing();
-                ui_estilo::suave( "Não precisa de ferramentas nem materiais." );
+                ui_estilo::suave( _d( "Não precisa de ferramentas nem materiais." ) );
             }
             ui_estilo::terminar_cartao();
         }
@@ -823,20 +824,20 @@ class construcao_janela : public cataimgui::window
             const info_grupo *g = grupo_selecionado();
             if( g == nullptr ) {
                 ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
-                ImGui::TextWrapped( "Clique numa construção para ver o que ela precisa e o que está faltando." );
+                ImGui::TextWrapped( "%s", _d( "Clique numa construção para ver o que ela precisa e o que está faltando." ) );
                 ImGui::Spacing();
                 ImGui::PushStyleColor( ImGuiCol_Text, tema_con.texto_claro );
-                ImGui::TextWrapped( "Como funciona" );
+                ImGui::TextWrapped( "%s", _d( "Como funciona" ) );
                 ImGui::PopStyleColor();
-                ImGui::TextWrapped( "1. Escolha uma construção e clique em Construir." );
+                ImGui::TextWrapped( "%s", _d( "1. Escolha uma construção e clique em Construir." ) );
                 if( alvo ) {
-                    ImGui::TextWrapped( "2. A obra começa na casa que você clicou com o botão direito." );
+                    ImGui::TextWrapped( "%s", _d( "2. A obra começa na casa que você clicou com o botão direito." ) );
                 } else {
-                    ImGui::TextWrapped( "2. No mapa, as casas ao seu lado onde dá para construir ficam destacadas. "
-                                        "Escolha uma com as setas (ou o clique) e confirme." );
+                    ImGui::TextWrapped( "%s", _d( "2. No mapa, as casas ao seu lado onde dá para construir ficam destacadas. "
+                                        "Escolha uma com as setas (ou o clique) e confirme." ) );
                 }
-                ImGui::TextWrapped( "3. O personagem trabalha sozinho até terminar. Se for interrompido, "
-                                    "examine a obra pela metade para continuar." );
+                ImGui::TextWrapped( "%s", _d( "3. O personagem trabalha sozinho até terminar. Se for interrompido, "
+                                    "examine a obra pela metade para continuar." ) );
                 ImGui::PopStyleColor();
                 return;
             }
@@ -850,14 +851,14 @@ class construcao_janela : public cataimgui::window
             ImGui::PopStyleColor();
             ui_estilo::suave( g->categoria.is_valid() ? g->categoria->name().c_str() : "" );
             if( !ja_construiu( *g ) ) {
-                ui_estilo::suave( "Você ainda não construiu isto: o desenho aparece depois da primeira vez." );
+                ui_estilo::suave( _d( "Você ainda não construiu isto: o desenho aparece depois da primeira vez." ) );
             }
             ImGui::Unindent( 52.0f );
             pilula_situacao( *g );
             if( g->so_falta_lugar ) {
                 ImGui::SameLine();
-                ui_estilo::suave( alvo ? "você tem tudo, mas não dá para fazer isto na casa que você clicou" :
-                                  "você tem tudo; só precisa ficar ao lado de um lugar que sirva" );
+                ui_estilo::suave( alvo ? _d( "você tem tudo, mas não dá para fazer isto na casa que você clicou" ) :
+                                  _d( "você tem tudo; só precisa ficar ao lado de um lugar que sirva" ) );
             }
             ImGui::Spacing();
 
@@ -871,11 +872,11 @@ class construcao_janela : public cataimgui::window
 
             ImGui::Spacing();
             ImGui::BeginDisabled( g->sit != situacao::pode );
-            if( ui_estilo::botao_principal( "Construir", tema_con ) ) {
+            if( ui_estilo::botao_principal( _d( "Construir" ), tema_con ) ) {
                 pedido = pedido_construcao{ tipo_pedido::construir, g->grupo };
             }
             ImGui::EndDisabled();
-            if( ui_estilo::botao_secundario( "Abrir esta construção na construção clássica" ) ) {
+            if( ui_estilo::botao_secundario( _d( "Abrir esta construção na construção clássica" ) ) ) {
                 pedido = pedido_construcao{ tipo_pedido::classico_no_grupo, g->grupo };
             }
         }
@@ -912,7 +913,7 @@ const construction *opcao_em( avatar &u, const construction_group_str_id &grupo,
 void comecar( avatar &u, const construction_group_str_id &grupo, const std::optional<tripoint_bub_ms> &alvo )
 {
     if( grupo != construction_group_deconstruct_simple_furniture && !enxerga_para_construir( u, grupo ) ) {
-        add_msg( m_info, "Está escuro demais para construir agora." );
+        add_msg( m_info, _d( "Está escuro demais para construir agora." ) );
         return;
     }
     if( !g->warn_player_maybe_anger_local_faction( true ) ) {
@@ -925,7 +926,7 @@ void comecar( avatar &u, const construction_group_str_id &grupo, const std::opti
     }
     const construction *con = opcao_em( u, grupo, *alvo );
     if( con == nullptr ) {
-        add_msg( m_info, "Não dá para construir isso ali." );
+        add_msg( m_info, _d( "Não dá para construir isso ali." ) );
         return;
     }
     place_construction_at( *con, *alvo );
@@ -938,7 +939,7 @@ void abrir_tela( const std::optional<tripoint_bub_ms> &alvo )
     {
         construcao_janela janela( u, alvo );
         if( janela.vazio() ) {
-            popup( "Não há nada que você saiba construir." );
+            popup( _d( "Não há nada que você saiba construir." ) );
             return;
         }
         while( true ) {
@@ -1060,8 +1061,8 @@ std::optional<std::string> construcao_ui::cavar_possivel( const tripoint_bub_ms 
     if( con == nullptr ) {
         return std::nullopt;
     }
-    return con->post_terrain == "t_pit" ? std::string( "Cavar mais fundo" ) :
-           std::string( "Cavar buraco" );
+    return con->post_terrain == "t_pit" ? std::string( _d( "Cavar mais fundo" ) ) :
+           std::string( _d( "Cavar buraco" ) );
 }
 
 void construcao_ui::cavar( const tripoint_bub_ms &alvo )
@@ -1069,11 +1070,11 @@ void construcao_ui::cavar( const tripoint_bub_ms &alvo )
     avatar &u = get_avatar();
     const construction *con = construcao_de_cavar( u, alvo );
     if( con == nullptr ) {
-        add_msg( m_info, "Não dá para cavar ali agora." );
+        add_msg( m_info, _d( "Não dá para cavar ali agora." ) );
         return;
     }
     if( !enxerga_para_construir( u, con->group ) ) {
-        add_msg( m_info, "Está escuro demais para cavar agora." );
+        add_msg( m_info, _d( "Está escuro demais para cavar agora." ) );
         return;
     }
     if( !g->warn_player_maybe_anger_local_faction( true ) ) {

@@ -115,6 +115,23 @@ const char *traducao_doug::buscar( const char *contexto, const char *msg )
     return procurar( e, contexto, msg );
 }
 
+const char *traducao_doug::texto_doug( const char *pt )
+{
+    if( pt == nullptr || *pt == '\0' ) {
+        return pt;
+    }
+    estado_t &e = E();
+    if( e.m != modo::normal ) {
+        return pt;
+    }
+    std::lock_guard<std::mutex> l( trava() );
+    if( !e.ligado || e.indice.empty() ) {
+        return pt;
+    }
+    const char *r = procurar( e, nullptr, pt );
+    return r != nullptr ? r : pt;
+}
+
 const char *traducao_doug::buscar_plural( const char *contexto, const char *singular,
         const char *plural, std::size_t n )
 {
@@ -424,7 +441,7 @@ bool salvar_idioma()
         for( const auto &kv : tudo ) {
             escrever_linha( out, { kv.first, kv.second } );
         }
-    }, "Não consegui salvar a tradução" );
+    }, _d( "Não consegui salvar a tradução" ) );
 }
 
 void salvar_config()
@@ -530,9 +547,10 @@ void traducao_doug::iniciar()
 namespace
 {
 
-enum grupo_t : int { G_ITENS, G_MONSTROS, G_TERRENO, G_MOVEIS, G_MUTACOES, G_DESCRICOES, G_VISTOS, G_N };
-const char *const nomes_grupo[G_N] = { "Itens", "Monstros", "Terreno", "Móveis", "Mutações", "Descrições", "Textos vistos" };
-const char *const nome_grupo_singular[G_N] = { "Item", "Monstro", "Terreno", "Móvel", "Mutação", "Descrição", "Texto do jogo" };
+enum grupo_t : int { G_ITENS, G_MONSTROS, G_TERRENO, G_MOVEIS, G_MUTACOES, G_DESCRICOES, G_INTERFACE, G_VISTOS, G_N };
+// Traduzidos na hora de mostrar (com _d), não aqui: estas listas são montadas antes do jogo abrir.
+const char *const nomes_grupo[G_N] = { "Itens", "Monstros", "Terreno", "Móveis", "Mutações", "Descrições", "Interface", "Textos vistos" };
+const char *const nome_grupo_singular[G_N] = { "Item", "Monstro", "Terreno", "Móvel", "Mutação", "Descrição", "Interface", "Texto do jogo" };
 
 struct termo {
     int g = G_ITENS;
@@ -594,8 +612,8 @@ std::string conferir_marcadores( const std::string &original, const std::string 
     for( const std::string &m : a ) {
         lista += ( lista.empty() ? "" : "  " ) + m;
     }
-    return lista.empty() ? "A tradução tem marcadores (%s, <...>) que o original não tem." :
-           "A tradução precisa ter os mesmos marcadores do original: " + lista;
+    return lista.empty() ? _d( "A tradução tem marcadores (%s, <...>) que o original não tem." ) :
+           _d( "A tradução precisa ter os mesmos marcadores do original: " ) + lista;
 }
 
 std::string curto( const std::string &s, size_t n )
@@ -696,8 +714,8 @@ std::vector<termo> montar_lista( const std::unordered_set<std::string> &vistos )
             d.id = a.id;
             d.original = a.resumo_en;
             d.no_jogo = b.resumo_en;
-            d.resumo_en = "Descrição de: " + a.original;
-            d.resumo_jogo = "Descrição de: " + b.original;
+            d.resumo_en = _d( "Descrição de: " ) + a.original;
+            d.resumo_jogo = _d( "Descrição de: " ) + b.original;
             descricoes.push_back( std::move( d ) );
         }
     }
@@ -720,6 +738,30 @@ std::vector<termo> montar_lista( const std::unordered_set<std::string> &vistos )
     }
     for( termo &d : descricoes ) {
         r.push_back( std::move( d ) );
+    }
+    // Textos da própria Doug Edition (o original já está em português).
+    {
+        std::size_t n = 0;
+        const char *const *lista = traducao_doug::textos_da_interface( n );
+        std::vector<termo> interface;
+        for( std::size_t i = 0; i < n; ++i ) {
+            if( lista[i] == nullptr || *lista[i] == '\0' || !ja.insert( lista[i] ).second ) {
+                continue;
+            }
+            termo x;
+            x.g = G_INTERFACE;
+            x.dono = G_INTERFACE;
+            x.original = lista[i];
+            x.no_jogo = lista[i];
+            x.resumo_en = _d( "Texto da interface da Doug Edition (o original já está em português)." );
+            interface.push_back( std::move( x ) );
+        }
+        std::sort( interface.begin(), interface.end(), []( const termo & a, const termo & b ) {
+            return a.original < b.original;
+        } );
+        for( termo &x : interface ) {
+            r.push_back( std::move( x ) );
+        }
     }
     std::vector<termo> outros;
     for( const auto &kv : vistos_jogo ) {
@@ -839,8 +881,8 @@ int escolher_da_lista( const std::string &titulo, const std::string &dica,
             rolar = false;
         }
         ImGui::EndChild();
-        ui_estilo::suave( extra.empty() ? "8/2: escolher  ·  5 ou Enter: confirmar  ·  Esc: voltar" :
-                          "8/2: escolher  ·  5 ou Enter: confirmar  ·  n: novo  ·  Esc: voltar" );
+        ui_estilo::suave( extra.empty() ? _d( "8/2: escolher  ·  5 ou Enter: confirmar  ·  Esc: voltar" ) :
+                          _d( "8/2: escolher  ·  5 ou Enter: confirmar  ·  n: novo  ·  Esc: voltar" ) );
     };
     while( resposta == -100 ) {
         const int ch = j.proxima_tecla();
@@ -880,20 +922,20 @@ std::optional<std::string> escolher_idioma()
     const std::vector<std::string> idiomas = listar_idiomas();
     std::vector<std::string> det;
     for( const std::string &n : idiomas ) {
-        det.push_back( string_format( "%d textos traduzidos", linhas_do_arquivo( n ) ) );
+        det.push_back( string_format( _d( "%d textos traduzidos" ), linhas_do_arquivo( n ) ) );
     }
     const int r = idiomas.empty() ? -2 :
-                  escolher_da_lista( "Para qual idioma?",
-                                     "Continue um idioma que você já começou ou crie um novo.",
-                                     idiomas, det, "Novo idioma…  (n)" );
+                  escolher_da_lista( _d( "Para qual idioma?" ),
+                                     _d( "Continue um idioma que você já começou ou crie um novo." ),
+                                     idiomas, det, _d( "Novo idioma…  (n)" ) );
     if( r == -1 ) {
         return std::nullopt;
     }
     if( r >= 0 ) {
         return idiomas[r];
     }
-    const std::optional<std::string> nome = ui_dialogos::digitar( "Novo idioma",
-                                            "Digite o nome do idioma do jeito que quiser (ex.: Español, English, Deutsch, Português de Portugal).",
+    const std::optional<std::string> nome = ui_dialogos::digitar( _d( "Novo idioma" ),
+                                            _d( "Digite o nome do idioma do jeito que quiser (ex.: Español, English, Deutsch, Português de Portugal)." ),
                                             "", 40, false, "/\\:*?\"<>|" );
     if( !nome ) {
         return std::nullopt;
@@ -923,15 +965,16 @@ void usar_idioma( const std::string &nome )
 std::string texto_para_ia( const std::string &idioma, const std::string &arquivo )
 {
     return string_format(
-               "Traduza para %s a coluna \"traducao\" do arquivo CSV em anexo (separado por ponto e vírgula).\n"
+               _d( "Traduza para %s a coluna \"traducao\" do arquivo CSV em anexo (separado por ponto e vírgula).\n"
                "São textos do jogo Cataclysm: Dark Days Ahead (sobrevivência num apocalipse zumbi).\n"
                "- \"original\" é o texto em inglês: é ele que deve ser traduzido.\n"
+               "- Nas linhas do grupo \"Interface\" o \"original\" está em português (são textos da Doug Edition): traduza a partir dele.\n"
                "- \"descricao\" explica o que a coisa é (só para ajudar; não traduza essa coluna).\n"
                "- \"no_jogo\" é como o texto aparece hoje no jogo (em outro idioma).\n"
                "- Mantenha exatamente os marcadores como %%s, %%d, %%1$s e as etiquetas como <color_red> e </color>.\n"
                "- Não mude as outras colunas, não junte nem apague linhas e mantenha o cabeçalho.\n"
                "- Devolva o CSV completo, no mesmo formato, para eu salvar e importar no jogo.\n\n"
-               "Arquivo: %s", idioma, arquivo );
+               "Arquivo: %s" ), idioma, arquivo );
 }
 
 } // namespace
@@ -961,7 +1004,7 @@ void abrir_tela()
         termos = montar_lista( vistos );
     } catch( const std::exception &ex ) {
         traducao_doug::mudar_modo( traducao_doug::modo::normal );
-        popup( "Não consegui montar a lista de textos: %s", ex.what() );
+        popup( _d( "Não consegui montar a lista de textos: %s" ), ex.what() );
         return;
     }
 
@@ -970,7 +1013,7 @@ void abrir_tela()
     ui_dialogos::janela_livre j( "##traducao", tema, 1240.0f, 0.92f );
 
     const bool sem_dados = !dados_carregados();
-    int grupo = sem_dados ? G_VISTOS : G_ITENS;   // -1 = tudo
+    int grupo = sem_dados ? G_INTERFACE : G_ITENS;   // -1 = tudo
     bool so_faltam = false;
     bool so_vistos = false;
     bool seguir = true;           // depois de salvar, abrir o próximo que falta
@@ -1057,18 +1100,18 @@ void abrir_tela()
         // ---------- Cabeçalho ----------
         ImGui::SetWindowFontScale( 1.4f );
         ImGui::PushStyleColor( ImGuiCol_Text, tema.texto_claro );
-        ImGui::TextUnformatted( "Traduzir o jogo" );
+        ImGui::TextUnformatted( _d( "Traduzir o jogo" ) );
         ImGui::PopStyleColor();
         ImGui::SetWindowFontScale( 1.0f );
         ImGui::SameLine( 0.0f, 18.0f );
         ImGui::AlignTextToFramePadding();
-        ImGui::Text( "Idioma: %s", e.idioma.c_str() );
+        ImGui::Text( _d( "Idioma: %s" ), e.idioma.c_str() );
         ImGui::SameLine( 0.0f, 10.0f );
-        if( ui_estilo::botao_secundario( "Trocar (n)", ImVec2( 110.0f, 0.0f ) ) ) {
+        if( ui_estilo::botao_secundario( _d( "Trocar (n)" ), ImVec2( 110.0f, 0.0f ) ) ) {
             pedido = "idioma";
         }
         ImGui::SameLine( 0.0f, 10.0f );
-        if( ui_dialogos::pilula( e.ligado ? "Usando no jogo (u)" : "Desligada no jogo (u)", e.ligado, tema ) ) {
+        if( ui_dialogos::pilula( e.ligado ? _d( "Usando no jogo (u)" ) : _d( "Desligada no jogo (u)" ), e.ligado, tema ) ) {
             pedido = "usar";
         }
         int total = 0;
@@ -1077,23 +1120,23 @@ void abrir_tela()
             total += total_grupo[g];
             feitos += feitos_grupo[g];
         }
-        ui_estilo::suave( string_format( "%d de %d textos traduzidos.  Passe o mouse num texto para ver o que é; clique (ou 5/Enter) para traduzir.",
+        ui_estilo::suave( string_format( _d( "%d de %d textos traduzidos.  Passe o mouse num texto para ver o que é; clique (ou 5/Enter) para traduzir." ),
                                          feitos, total ).c_str() );
         if( sem_dados ) {
             ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_falta );
-            ImGui::TextUnformatted( "Daqui do menu só dá para ver os textos que já apareceram no seu jogo. Para traduzir itens, monstros, terreno e o resto, entre num jogo e use Esc → Traduzir o jogo." );
+            ImGui::TextUnformatted( _d( "Daqui do menu só dá para ver os textos que já apareceram no seu jogo. Para traduzir itens, monstros, terreno e o resto, entre num jogo e use Esc → Traduzir o jogo." ) );
             ImGui::PopStyleColor();
         }
         ImGui::Spacing();
 
         // ---------- Grupos (com o progresso) ----------
-        if( ui_dialogos::pilula( "Tudo", grupo == -1, tema ) ) {
+        if( ui_dialogos::pilula( _d( "Tudo" ), grupo == -1, tema ) ) {
             grupo = -1;
             sujo = true;
         }
         for( int g = 0; g < G_N; ++g ) {
             ImGui::SameLine( 0.0f, 6.0f );
-            const std::string r = string_format( "%s %d/%d", nomes_grupo[g], feitos_grupo[g], total_grupo[g] );
+            const std::string r = string_format( "%s %d/%d", _d( nomes_grupo[g] ), feitos_grupo[g], total_grupo[g] );
             ImGui::PushID( g );
             if( ui_dialogos::pilula( r.c_str(), grupo == g, tema ) ) {
                 grupo = g;
@@ -1106,29 +1149,29 @@ void abrir_tela()
                               ImGui::GetContentRegionAvail().x, tema.destaque_claro );
         }
         ImGui::Spacing();
-        if( ui_dialogos::pilula( "Só os que faltam (l)", so_faltam, tema ) ) {
+        if( ui_dialogos::pilula( _d( "Só os que faltam (l)" ), so_faltam, tema ) ) {
             so_faltam = !so_faltam;
             sujo = true;
         }
         ImGui::SameLine( 0.0f, 6.0f );
-        if( ui_dialogos::pilula( "Só os que já vi no meu jogo (v)", so_vistos, tema ) ) {
+        if( ui_dialogos::pilula( _d( "Só os que já vi no meu jogo (v)" ), so_vistos, tema ) ) {
             so_vistos = !so_vistos;
             sujo = true;
         }
         ImGui::SameLine( 0.0f, 6.0f );
-        if( ui_dialogos::pilula( "Ao salvar, abrir o próximo", seguir, tema ) ) {
+        if( ui_dialogos::pilula( _d( "Ao salvar, abrir o próximo" ), seguir, tema ) ) {
             seguir = !seguir;
         }
         ImGui::SameLine( 0.0f, 18.0f );
-        if( ui_estilo::botao_secundario( "Exportar CSV (e)", ImVec2( 150.0f, 0.0f ) ) ) {
+        if( ui_estilo::botao_secundario( _d( "Exportar CSV (e)" ), ImVec2( 150.0f, 0.0f ) ) ) {
             pedido = "exportar";
         }
         ImGui::SameLine( 0.0f, 6.0f );
-        if( ui_estilo::botao_secundario( "Importar CSV (i)", ImVec2( 150.0f, 0.0f ) ) ) {
+        if( ui_estilo::botao_secundario( _d( "Importar CSV (i)" ), ImVec2( 150.0f, 0.0f ) ) ) {
             pedido = "importar";
         }
         ImGui::SameLine( 0.0f, 6.0f );
-        if( ui_estilo::botao_secundario( "Copiar pedido para IA (c)", ImVec2( 210.0f, 0.0f ) ) ) {
+        if( ui_estilo::botao_secundario( _d( "Copiar pedido para IA (c)" ), ImVec2( 210.0f, 0.0f ) ) ) {
             pedido = "ia";
         }
         j.desenhar_filtro();
@@ -1148,7 +1191,7 @@ void abrir_tela()
         if( ImGui::BeginChild( "lista", ImVec2( 0.0f, ImGui::GetContentRegionAvail().y - rodape ), ImGuiChildFlags_Borders,
                                ImGuiWindowFlags_NoNavInputs ) ) {
             if( vis.empty() ) {
-                ui_estilo::suave( "Nada aqui com esses filtros." );
+                ui_estilo::suave( _d( "Nada aqui com esses filtros." ) );
             }
             if( rolar && !vis.empty() ) {
                 const float alvo = sel * alt - ImGui::GetWindowHeight() * 0.4f;
@@ -1192,7 +1235,7 @@ void abrir_tela()
                                      ImGui::GetColorU32( tema.destaque_claro ), 6.0f );
                     }
                     float x = c0.x + 8.0f;
-                    if( t.dono != G_MUTACOES && t.dono != G_VISTOS ) {
+                    if( t.dono != G_MUTACOES && t.dono != G_VISTOS && t.dono != G_INTERFACE ) {
                         desenhar_sprite( t, ImVec2( x + lado * 0.5f, c0.y + alt * 0.5f ), lado, dl );
                         x += lado + 10.0f;
                     }
@@ -1202,7 +1245,7 @@ void abrir_tela()
                     const std::string o = curto( t.original, 140 );
                     dl->AddText( ImVec2( x, c0.y + 4.0f ), ImGui::GetColorU32( ui_estilo::cor_texto ), o.c_str() );
                     const std::string dica = t.g == G_DESCRICOES ? curto( t.resumo_jogo, 120 ) :
-                                             t.no_jogo != t.original ? "no jogo: " + curto( t.no_jogo, 120 ) : std::string();
+                                             t.no_jogo != t.original ? _d( "no jogo: " ) + curto( t.no_jogo, 120 ) : std::string();
                     if( !dica.empty() ) {
                         dl->AddText( ImVec2( x, c0.y + 6.0f + h ), ImGui::GetColorU32( ui_estilo::cor_suave ), dica.c_str() );
                     }
@@ -1215,7 +1258,7 @@ void abrir_tela()
                         dl->AddText( ImVec2( x2, c0.y + ( alt - h ) * 0.5f ), ImGui::GetColorU32( cor_traduzido ), v.c_str() );
                     } else {
                         dl->AddText( ImVec2( x2, c0.y + ( alt - h ) * 0.5f ), ImGui::GetColorU32( ui_estilo::cor_suave ),
-                                     "— falta traduzir —" );
+                                     _d( "— falta traduzir —" ) );
                     }
                     dl->PopClipRect();
                     // Resumo ao passar o mouse.
@@ -1225,13 +1268,13 @@ void abrir_tela()
                         ImGui::PushStyleColor( ImGuiCol_Text, tema.texto_claro );
                         ImGui::TextUnformatted( curto( t.original, 300 ).c_str() );
                         ImGui::PopStyleColor();
-                        ui_estilo::suave( ( std::string( nome_grupo_singular[t.g] ) + ( t.id.empty() ? "" : "  ·  id: " + t.id ) ).c_str() );
+                        ui_estilo::suave( ( std::string( _d( nome_grupo_singular[t.g] ) ) + ( t.id.empty() ? "" : _d( "  ·  id: " ) + t.id ) ).c_str() );
                         if( t.no_jogo != t.original ) {
-                            ImGui::Text( "Como aparece hoje: %s", curto( t.no_jogo, 300 ).c_str() );
+                            ImGui::Text( _d( "Como aparece hoje: %s" ), curto( t.no_jogo, 300 ).c_str() );
                         }
                         if( traduzido[idx] ) {
                             ImGui::PushStyleColor( ImGuiCol_Text, cor_traduzido );
-                            ImGui::Text( "Sua tradução: %s", curto( valor_de( t.original ), 300 ).c_str() );
+                            ImGui::Text( _d( "Sua tradução: %s" ), curto( valor_de( t.original ), 300 ).c_str() );
                             ImGui::PopStyleColor();
                         }
                         const std::string &resumo = t.resumo_jogo.empty() ? t.resumo_en : t.resumo_jogo;
@@ -1251,7 +1294,7 @@ void abrir_tela()
                             }
                             ImGui::Spacing();
                             ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_falta );
-                            ImGui::TextUnformatted( ( "Mantenha na tradução: " + lista ).c_str() );
+                            ImGui::TextUnformatted( ( _d( "Mantenha na tradução: " ) + lista ).c_str() );
                             ImGui::PopStyleColor();
                         }
                         ImGui::PopTextWrapPos();
@@ -1267,9 +1310,9 @@ void abrir_tela()
             ImGui::TextUnformatted( aviso.c_str() );
             ImGui::PopStyleColor();
         } else {
-            ui_estilo::suave( string_format( "Arquivos em: %s", dir_usuario() ).c_str() );
+            ui_estilo::suave( string_format( _d( "Arquivos em: %s" ), dir_usuario() ).c_str() );
         }
-        ui_estilo::suave( "8/2: andar  ·  9/3: página  ·  4/6: grupo  ·  5/Enter: traduzir  ·  x: apagar tradução  ·  f ou /: buscar  ·  Esc: sair" );
+        ui_estilo::suave( _d( "8/2: andar  ·  9/3: página  ·  4/6: grupo  ·  5/Enter: traduzir  ·  x: apagar tradução  ·  f ou /: buscar  ·  Esc: sair" ) );
     };
 
     // Salva uma tradução (ou apaga, se vazia). Devolve false se o texto tiver problema.
@@ -1293,9 +1336,9 @@ void abrir_tela()
         while( k >= 0 && k < static_cast<int>( vis.size() ) ) {
             const termo &t = termos[vis[k]];
             const std::string atual = valor_de( t.original );
-            std::string desc = "Original (inglês): " + remove_color_tags( t.original );
+            std::string desc = _d( "Original (inglês): " ) + remove_color_tags( t.original );
             if( t.no_jogo != t.original ) {
-                desc += "\nComo aparece hoje: " + remove_color_tags( t.no_jogo );
+                desc += _d( "\nComo aparece hoje: " ) + remove_color_tags( t.no_jogo );
             }
             const std::string &resumo = t.resumo_jogo.empty() ? t.resumo_en : t.resumo_jogo;
             if( !resumo.empty() ) {
@@ -1303,9 +1346,9 @@ void abrir_tela()
             }
             const std::vector<std::string> m = marcadores( t.original );
             if( !m.empty() ) {
-                desc += "\n\nEste texto tem marcadores que precisam continuar iguais (o campo já veio com o original para você trocar só as palavras).";
+                desc += _d( "\n\nEste texto tem marcadores que precisam continuar iguais (o campo já veio com o original para você trocar só as palavras)." );
             }
-            desc += "\n\nEnter: salvar  ·  Esc: voltar  ·  deixe vazio para apagar a tradução.";
+            desc += _d( "\n\nEnter: salvar  ·  Esc: voltar  ·  deixe vazio para apagar a tradução." );
             if( !tentativa.empty() && !aviso.empty() ) {
                 desc = "<color_light_red>" + aviso + "</color>\n\n" + desc;
             }
@@ -1315,7 +1358,7 @@ void abrir_tela()
             std::optional<std::string> r;
             {
                 const ui_dialogos::oculta_livre o( j );
-                r = ui_dialogos::digitar( "Traduzir para " + e.idioma, desc, inicial, 0, false );
+                r = ui_dialogos::digitar( _d( "Traduzir para " ) + e.idioma, desc, inicial, 0, false );
             }
             if( !r ) {
                 return;
@@ -1325,7 +1368,7 @@ void abrir_tela()
                 tentativa = v;
                 continue;   // mostra o aviso e abre de novo o mesmo texto
             }
-            aviso = v.empty() ? "Tradução apagada." : "Salvo.";
+            aviso = v.empty() ? _d( "Tradução apagada." ) : _d( "Salvo." );
             if( so_faltam ) {
                 // O texto traduzido sai da lista; o próximo fica no mesmo lugar.
                 refazer( filtro_ant );
@@ -1354,12 +1397,12 @@ void abrir_tela()
             for( const int i : vis ) {
                 const termo &t = termos[i];
                 const std::string desc = t.g == G_DESCRICOES ? t.resumo_en : curto( t.resumo_en, 300 );
-                escrever_linha( out, { nome_grupo_singular[t.g], t.id, t.original, desc, t.no_jogo, valor_de( t.original ) } );
+                escrever_linha( out, { _d( nome_grupo_singular[t.g] ), t.id, t.original, desc, t.no_jogo, valor_de( t.original ) } );
             }
-        }, "Não consegui exportar" );
+        }, _d( "Não consegui exportar" ) );
         if( ok ) {
             ImGui::SetClipboardText( caminho.c_str() );
-            aviso = string_format( "Exportei %d linhas (as da lista atual) em: %s  (caminho copiado)",
+            aviso = string_format( _d( "Exportei %d linhas (as da lista atual) em: %s  (caminho copiado)" ),
                                    static_cast<int>( vis.size() ), caminho );
         }
     };
@@ -1388,8 +1431,8 @@ void abrir_tela()
         int r = 0;
         {
             const ui_dialogos::oculta_livre o( j );
-            r = escolher_da_lista( "Importar qual arquivo?",
-                                   "Precisa ter as colunas \"original\" e \"traducao\" (ou o original na 1ª coluna e a tradução na última).",
+            r = escolher_da_lista( _d( "Importar qual arquivo?" ),
+                                   _d( "Precisa ter as colunas \"original\" e \"traducao\" (ou o original na 1ª coluna e a tradução na última)." ),
                                    nomes, {}, "" );
         }
         if( r < 0 ) {
@@ -1400,7 +1443,7 @@ void abrir_tela()
         int ct = 0;
         bool cab = false;
         if( !achar_colunas( t, co, ct, cab ) ) {
-            aviso = "Não entendi esse arquivo (precisa de pelo menos 2 colunas).";
+            aviso = _d( "Não entendi esse arquivo (precisa de pelo menos 2 colunas)." );
             return;
         }
         int ok = 0;
@@ -1426,8 +1469,8 @@ void abrir_tela()
         traducao_doug::invalidar_cache();
         recontar();
         sujo = true;
-        aviso = erros == 0 ? string_format( "Importei %d traduções de %s.", ok, nomes[r] ) :
-                string_format( "Importei %d traduções de %s. %d ficaram de fora porque os marcadores (%%s, <...>) não batiam.",
+        aviso = erros == 0 ? string_format( _d( "Importei %d traduções de %s." ), ok, nomes[r] ) :
+                string_format( _d( "Importei %d traduções de %s. %d ficaram de fora porque os marcadores (%%s, <...>) não batiam." ),
                                ok, nomes[r], erros );
     };
 
@@ -1443,7 +1486,7 @@ void abrir_tela()
         usar_idioma( *nome );
         recontar();
         sujo = true;
-        aviso = "Idioma: " + *nome;
+        aviso = _d( "Idioma: " ) + *nome;
     };
 
     while( true ) {
@@ -1471,7 +1514,7 @@ void abrir_tela()
             } else if( p == "ia" ) {
                 const std::string arq = dir_usuario() + e.idioma + " - para traduzir.csv";
                 ImGui::SetClipboardText( texto_para_ia( e.idioma, arq ).c_str() );
-                aviso = "Pedido copiado. Exporte o CSV (e), mande para a IA com o pedido, salve a resposta na pasta e use Importar (i).";
+                aviso = _d( "Pedido copiado. Exporte o CSV (e), mande para a IA com o pedido, salve a resposta na pasta e use Importar (i)." );
             }
             continue;
         }
@@ -1507,7 +1550,7 @@ void abrir_tela()
         } else if( ch == 'x' || ch == KEY_DC ) {
             if( sel >= 0 && sel < n && traduzido[vis[sel]] ) {
                 guardar( termos[vis[sel]], std::string() );
-                aviso = "Tradução apagada.";
+                aviso = _d( "Tradução apagada." );
                 sujo = so_faltam;
             }
         } else if( ch == 'l' ) {
@@ -1538,6 +1581,6 @@ void traducao_ui::abrir()
         abrir_tela();
     } catch( const std::exception &ex ) {
         traducao_doug::mudar_modo( traducao_doug::modo::normal );
-        popup( "A tela de tradução teve um erro: %s", ex.what() );
+        popup( _d( "A tela de tradução teve um erro: %s" ), ex.what() );
     }
 }

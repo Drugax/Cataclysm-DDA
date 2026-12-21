@@ -1,4 +1,5 @@
 #include "ui_mensagens.h"
+#include "traducao_doug.h"
 
 #include <imgui/imgui.h>
 #include <string>
@@ -23,7 +24,7 @@ namespace
 class mensagens_janela : public cataimgui::window
 {
     public:
-        mensagens_janela() : cataimgui::window( "Mensagens", ImGuiWindowFlags_NoCollapse |
+        mensagens_janela() : cataimgui::window( _d( "Mensagens" ), ImGuiWindowFlags_NoCollapse |
                                                     ImGuiWindowFlags_NoNavInputs | ImGuiWindowFlags_NoNavFocus ) {
             ctxt = input_context( "default", keyboard_mode::keychar );
             ctxt.register_action( "FILTER" );
@@ -82,7 +83,7 @@ class mensagens_janela : public cataimgui::window
         }
 
         void draw_controls() override {
-            ImGui::TextUnformatted( "Tudo o que aconteceu, da mais antiga (em cima) à mais nova (embaixo)." );
+            ImGui::TextUnformatted( _d( "Tudo o que aconteceu, da mais antiga (em cima) à mais nova (embaixo)." ) );
             draw_filter( ctxt, filtrando );
             ImGui::Spacing();
             const float altura = ImGui::GetContentRegionAvail().y - ImGui::GetTextLineHeightWithSpacing() * 1.6f;
@@ -127,7 +128,7 @@ class mensagens_janela : public cataimgui::window
             ImGui::PopStyleVar();
             ImGui::PopStyleColor();
             ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
-            ImGui::TextWrapped( "Setas ou 8/2: rolar  ·  9/3: rolar uma página  ·  %s: buscar  ·  Esc: fechar",
+            ImGui::TextWrapped( _d( "Setas ou 8/2: rolar  ·  9/3: rolar uma página  ·  %s: buscar  ·  Esc: fechar" ),
                                 ctxt.get_desc( "FILTER" ).c_str() );
             ImGui::PopStyleColor();
         }

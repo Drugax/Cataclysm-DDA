@@ -1,4 +1,5 @@
 #include "ui_teclas.h"
+#include "traducao_doug.h"
 
 #include <imgui/imgui.h>
 #include <algorithm>
@@ -152,7 +153,7 @@ std::string nome_de( const input_context &ctxt, const std::string &id )
 {
     const auto it = nomes_curtos().find( id );
     if( it != nomes_curtos().end() ) {
-        return it->second;
+        return _d( it->second.c_str() );
     }
     return ctxt.get_action_name( id );
 }
@@ -268,7 +269,7 @@ void teclas_ui::desenhar( ImDrawList *dl, float x0, float y_topo, float y_base )
     const ImU32 cor_suave = ImGui::GetColorU32( com_alfa( ui_estilo::cor_suave, alfa ) );
 
     if( e.recolhido ) {
-        const char *texto = "Teclas  +";
+        const char *texto = _d( "Teclas  +" );
         const ImVec2 t = ImGui::CalcTextSize( texto );
         const ImVec2 a( x0, y_topo );
         const ImVec2 b( a.x + t.x + 24.0f, a.y + t.y + 12.0f );
@@ -285,7 +286,7 @@ void teclas_ui::desenhar( ImDrawList *dl, float x0, float y_topo, float y_base )
     const float alt_linha = std::max( alt_texto + 5.0f, 21.0f );
     // Largura: a maior tecla + o maior nome.
     float larg_tecla = ImGui::CalcTextSize( "W" ).x;
-    float larg_nome = ImGui::CalcTextSize( "Teclas  editar  −" ).x;
+    float larg_nome = ImGui::CalcTextSize( _d( "Teclas  editar  −" ) ).x;
     for( const linha &l : e.linhas ) {
         larg_tecla = std::max( larg_tecla, ImGui::CalcTextSize( l.tecla.empty() ? "—" : l.tecla.c_str() ).x );
         larg_nome = std::max( larg_nome, ImGui::CalcTextSize( l.nome.c_str() ).x );
@@ -309,7 +310,7 @@ void teclas_ui::desenhar( ImDrawList *dl, float x0, float y_topo, float y_base )
 
     // Título, "editar" e "−".
     const float yt = a.y + pad;
-    dl->AddText( ImVec2( a.x + pad, yt ), cor_suave, "Teclas" );
+    dl->AddText( ImVec2( a.x + pad, yt ), cor_suave, _d( "Teclas" ) );
     {
         const char *menos = "−";
         const ImVec2 tm = ImGui::CalcTextSize( menos );
@@ -331,7 +332,7 @@ void teclas_ui::desenhar( ImDrawList *dl, float x0, float y_topo, float y_base )
 
     float y = a.y + pad + alt_titulo;
     if( e.linhas.empty() ) {
-        dl->AddText( ImVec2( a.x + pad, y + 2.0f ), cor_suave, "vazio (clique em editar)" );
+        dl->AddText( ImVec2( a.x + pad, y + 2.0f ), cor_suave, _d( "vazio (clique em editar)" ) );
     }
     for( size_t i = 0; i < mostrar; ++i ) {
         const linha &l = e.linhas[i];
@@ -364,9 +365,9 @@ void teclas_ui::desenhar( ImDrawList *dl, float x0, float y_topo, float y_base )
 
     // Dica embaixo, só com o mouse em cima.
     if( sobre ) {
-        std::string dica = "clique: fazer · botão direito: tirar";
+        std::string dica = _d( "clique: fazer · botão direito: tirar" );
         if( mostrar < e.linhas.size() ) {
-            dica += string_format( " · +%d sem espaço", static_cast<int>( e.linhas.size() - mostrar ) );
+            dica += string_format( _d( " · +%d sem espaço" ), static_cast<int>( e.linhas.size() - mostrar ) );
         }
         const ImVec2 td = ImGui::CalcTextSize( dica.c_str() );
         const ImVec2 da( a.x, b.y + 4.0f );
@@ -469,10 +470,10 @@ void teclas_ui::editar()
     j.corpo = [&]() {
         ImGui::PushStyleColor( ImGuiCol_Text, tema.texto_claro );
         ImGui::SetWindowFontScale( 1.25f );
-        ImGui::TextUnformatted( "Quadro de teclas" );
+        ImGui::TextUnformatted( _d( "Quadro de teclas" ) );
         ImGui::SetWindowFontScale( 1.0f );
         ImGui::PopStyleColor();
-        ui_estilo::suave( "Marque as ações que quer ver no canto do mapa. As novas entram no fim da lista." );
+        ui_estilo::suave( _d( "Marque as ações que quer ver no canto do mapa. As novas entram no fim da lista." ) );
         j.desenhar_filtro();
 
         const std::string filtro = j.get_filter();
@@ -513,7 +514,7 @@ void teclas_ui::editar()
             const float yt = c0.y + ( alt_linha - ImGui::GetTextLineHeight() ) * 0.5f;
             dl->AddText( ImVec2( cb.x + 10.0f, yt ), ImGui::GetColorU32( m ? ui_estilo::cor_texto : ui_estilo::cor_suave ),
                          o.nome.c_str() );
-            const std::string tecla = o.tecla.empty() ? "sem tecla" : o.tecla;
+            const std::string tecla = o.tecla.empty() ? _d( "sem tecla" ) : o.tecla;
             const float lt = ImGui::CalcTextSize( tecla.c_str() ).x;
             dl->AddText( ImVec2( c0.x + larg - lt - 10.0f, yt ),
                          ImGui::GetColorU32( o.tecla.empty() ? ui_estilo::cor_apagado : ui_estilo::laranja.destaque_claro ),
@@ -522,14 +523,14 @@ void teclas_ui::editar()
         }
         rolar = false;
         ImGui::EndChild();
-        ui_estilo::suave( "8/2: mover · 5, Enter ou Espaço: marcar · / : buscar · Esc: fechar" );
-        if( ui_estilo::botao_secundario( "Restaurar padrão", ImVec2( 180.0f, 0.0f ) ) ) {
+        ui_estilo::suave( _d( "8/2: mover · 5, Enter ou Espaço: marcar · / : buscar · Esc: fechar" ) );
+        if( ui_estilo::botao_secundario( _d( "Restaurar padrão" ), ImVec2( 180.0f, 0.0f ) ) ) {
             e.ids = padrao();
             e.sujo = true;
             salvar();
         }
         ImGui::SameLine( ImGui::GetWindowContentRegionMax().x - 140.0f );
-        if( ui_estilo::botao_principal( "Pronto", tema, ImVec2( 140.0f, 0.0f ) ) ) {
+        if( ui_estilo::botao_principal( _d( "Pronto" ), tema, ImVec2( 140.0f, 0.0f ) ) ) {
             fechar = true;
         }
     };

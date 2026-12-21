@@ -1,4 +1,5 @@
 #include "ui_comer.h"
+#include "traducao_doug.h"
 
 #include <imgui/imgui.h>
 #include <imgui/imgui_internal.h>
@@ -119,7 +120,7 @@ std::vector<opcao> juntar( avatar &u )
     std::vector<opcao> r;
     for( item_location &loc : u.all_items_loc() ) {
         if( loc && !loc->is_null() && consumivel( *loc ) ) {
-            std::string onde = "com você";
+            std::string onde = _d( "com você" );
             if( loc.has_parent() ) {
                 onde = remove_color_tags( loc.parent_item()->tname( 1, false ) );
             }
@@ -132,7 +133,7 @@ std::vector<opcao> juntar( avatar &u )
         if( !here.inbounds( p ) || !u.sees( here, p ) ) {
             continue;
         }
-        const std::string onde = "chão · " + direcao( ( p - eu ).xy() );
+        const std::string onde = _d( "chão · " ) + direcao( ( p - eu ).xy() );
         for( item &it : here.i_at( p ) ) {
             item_location loc( map_cursor( p ), &it );
             if( consumivel( it ) ) {
@@ -170,7 +171,7 @@ class comer_janela : public cataimgui::window
 {
     public:
         comer_janela( avatar &personagem, std::vector<opcao> lista ) :
-            cataimgui::window( "Comer e beber", ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoNavInputs |
+            cataimgui::window( _d( "Comer e beber" ), ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoNavInputs |
                                ImGuiWindowFlags_NoNavFocus ),
             u( personagem ), opcoes( std::move( lista ) ) {
             ctxt = input_context( "default", keyboard_mode::keychar );
@@ -242,7 +243,7 @@ class comer_janela : public cataimgui::window
 
         void draw_controls() override {
             ImGui::PushStyleColor( ImGuiCol_Text, tema_comer.texto_claro );
-            ImGui::TextUnformatted( "O que você quer comer ou beber?" );
+            ImGui::TextUnformatted( _d( "O que você quer comer ou beber?" ) );
             ImGui::PopStyleColor();
             ImGui::SameLine();
             desenhar_estado();
@@ -259,8 +260,8 @@ class comer_janela : public cataimgui::window
             const float altura = ImGui::GetContentRegionAvail().y - ImGui::GetTextLineHeightWithSpacing() * 1.8f;
             ImGui::PushStyleVar( ImGuiStyleVar_CellPadding, ImVec2( 10.0f, 0.0f ) );
             if( ImGui::BeginTable( "colunas", 2, ImGuiTableFlags_Resizable ) ) {
-                ImGui::TableSetupColumn( "Lista", ImGuiTableColumnFlags_WidthStretch, 0.6f );
-                ImGui::TableSetupColumn( "Detalhes", ImGuiTableColumnFlags_WidthStretch, 0.4f );
+                ImGui::TableSetupColumn( _d( "Lista" ), ImGuiTableColumnFlags_WidthStretch, 0.6f );
+                ImGui::TableSetupColumn( _d( "Detalhes" ), ImGuiTableColumnFlags_WidthStretch, 0.4f );
                 ImGui::TableNextRow();
                 ImGui::PushStyleColor( ImGuiCol_ChildBg, ui_estilo::cor_cartao );
                 ImGui::TableSetColumnIndex( 0 );
@@ -286,8 +287,8 @@ class comer_janela : public cataimgui::window
             }
             ImGui::PopStyleVar();
             ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
-            ImGui::TextWrapped( "Setas ou 8/2: escolher  ·  4/6 ou Tab: categoria  ·  Enter, Espaço ou 5: consumir  ·  "
-                                "clique duplo: consumir  ·  %s: buscar  ·  Esc: fechar", ctxt.get_desc( "FILTER" ).c_str() );
+            ImGui::TextWrapped( _d( "Setas ou 8/2: escolher  ·  4/6 ou Tab: categoria  ·  Enter, Espaço ou 5: consumir  ·  "
+                                "clique duplo: consumir  ·  %s: buscar  ·  Esc: fechar" ), ctxt.get_desc( "FILTER" ).c_str() );
             ImGui::PopStyleColor();
         }
 
@@ -333,12 +334,12 @@ class comer_janela : public cataimgui::window
                 ui_estilo::pilula( s.c_str(), ok ? ui_estilo::cor_tem_fundo : ui_estilo::cor_falta_fundo,
                                    ok ? ui_estilo::cor_tem : ui_estilo::cor_falta );
             };
-            pil( display::hunger_text_color( u ), "sem fome" );
-            pil( display::thirst_text_color( u ), "sem sede" );
+            pil( display::hunger_text_color( u ), _d( "sem fome" ) );
+            pil( display::thirst_text_color( u ), _d( "sem sede" ) );
         }
 
         void desenhar_categorias() {
-            const char *nomes[] = { "Tudo", "Comida", "Bebida", "Remédios" };
+            const char *nomes[] = { _d( "Tudo" ), _d( "Comida" ), _d( "Bebida" ), _d( "Remédios" ) };
             for( int i = 0; i < 4; ++i ) {
                 int n = 0;
                 for( const opcao &o : opcoes ) {
@@ -370,27 +371,27 @@ class comer_janela : public cataimgui::window
             std::vector<std::pair<std::string, ImVec4>> r;
             const ImVec4 azul( 0.36f, 0.72f, 0.86f, 1.0f );
             if( o.sede > 0 ) {
-                r.emplace_back( string_format( "sede -%d", o.sede ), azul );
+                r.emplace_back( string_format( _d( "sede -%d" ), o.sede ), azul );
             }
             if( o.kcal > 0 ) {
-                r.emplace_back( string_format( "%d kcal", o.kcal ), ui_estilo::cor_texto );
+                r.emplace_back( string_format( _d( "%d kcal" ), o.kcal ), ui_estilo::cor_texto );
             }
             if( o.alegria > 0 ) {
-                r.emplace_back( string_format( "alegria +%d", o.alegria ), ui_estilo::cor_tem );
+                r.emplace_back( string_format( _d( "alegria +%d" ), o.alegria ), ui_estilo::cor_tem );
             } else if( o.alegria < 0 ) {
-                r.emplace_back( string_format( "alegria %d", o.alegria ), ui_estilo::cor_falta );
+                r.emplace_back( string_format( _d( "alegria %d" ), o.alegria ), ui_estilo::cor_falta );
             }
             if( o.estragado ) {
                 r.emplace_back( "estragado", ui_estilo::cor_falta );
             } else if( o.estraga && o.falta_estragar < 3_days ) {
-                r.emplace_back( "estraga em " + tempo_curto( o.falta_estragar ), ImVec4( 0.94f, 0.62f, 0.15f, 1.0f ) );
+                r.emplace_back( _d( "estraga em " ) + tempo_curto( o.falta_estragar ), ImVec4( 0.94f, 0.62f, 0.15f, 1.0f ) );
             }
             return r;
         }
 
         void desenhar_lista( const std::vector<size_t> &vis ) {
             if( vis.empty() ) {
-                ui_estilo::suave( "Nada para comer ou beber aqui." );
+                ui_estilo::suave( _d( "Nada para comer ou beber aqui." ) );
                 return;
             }
             const float alt_linha = std::max( ImGui::GetTextLineHeight() * 2.0f + 12.0f, lado_icone + 14.0f );
@@ -401,7 +402,7 @@ class comer_janela : public cataimgui::window
                 if( !o.pode && !cabecalho_nao_da ) {
                     cabecalho_nao_da = true;
                     ImGui::Spacing();
-                    ui_estilo::suave( "Não dá para consumir agora" );
+                    ui_estilo::suave( _d( "Não dá para consumir agora" ) );
                 }
                 ImGui::PushID( static_cast<int>( vis[k] ) );
                 const ImVec2 a = ImGui::GetCursorScreenPos();
@@ -450,7 +451,7 @@ class comer_janela : public cataimgui::window
                 // Linha 2: etiquetas, ou o motivo de não dar.
                 float xe = x;
                 if( !o.pode ) {
-                    const std::string m = o.motivo.empty() ? std::string( "não dá agora" ) : o.motivo;
+                    const std::string m = o.motivo.empty() ? std::string( _d( "não dá agora" ) ) : o.motivo;
                     ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_falta );
                     ImGui::RenderTextEllipsis( dl, ImVec2( xe, y2 ), ImVec2( b.x - 10.0f, y2 + ImGui::GetTextLineHeight() ),
                                                b.x - 10.0f, b.x - 10.0f, m.c_str(), nullptr, nullptr );
@@ -489,7 +490,7 @@ class comer_janela : public cataimgui::window
             ImGui::Spacing();
             if( !o.pode ) {
                 ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_falta );
-                ImGui::TextWrapped( "Não dá agora: %s", o.motivo.empty() ? "—" : o.motivo.c_str() );
+                ImGui::TextWrapped( _d( "Não dá agora: %s" ), o.motivo.empty() ? "—" : o.motivo.c_str() );
                 ImGui::PopStyleColor();
                 ImGui::Spacing();
             }
@@ -501,20 +502,20 @@ class comer_janela : public cataimgui::window
                 ImGui::PopStyleColor();
             };
             if( o.kcal > 0 ) {
-                linha( "Fome", string_format( "%d kcal", o.kcal ), ui_estilo::cor_texto );
+                linha( _d( "Fome" ), string_format( _d( "%d kcal" ), o.kcal ), ui_estilo::cor_texto );
             }
             if( o.sede != 0 ) {
-                linha( "Sede", string_format( "%+d", -o.sede ), ImVec4( 0.36f, 0.72f, 0.86f, 1.0f ) );
+                linha( _d( "Sede" ), string_format( "%+d", -o.sede ), ImVec4( 0.36f, 0.72f, 0.86f, 1.0f ) );
             }
             if( o.alegria != 0 ) {
-                linha( "Alegria", string_format( "%+d", o.alegria ), o.alegria > 0 ? ui_estilo::cor_tem : ui_estilo::cor_falta );
+                linha( _d( "Alegria" ), string_format( "%+d", o.alegria ), o.alegria > 0 ? ui_estilo::cor_tem : ui_estilo::cor_falta );
             }
             if( o.estragado ) {
-                linha( "Validade", "estragado", ui_estilo::cor_falta );
+                linha( _d( "Validade" ), "estragado", ui_estilo::cor_falta );
             } else if( o.estraga ) {
-                linha( "Validade", "estraga em " + tempo_curto( o.falta_estragar ), ui_estilo::cor_texto );
+                linha( _d( "Validade" ), _d( "estraga em " ) + tempo_curto( o.falta_estragar ), ui_estilo::cor_texto );
             } else {
-                linha( "Validade", "não estraga", ui_estilo::cor_suave );
+                linha( _d( "Validade" ), _d( "não estraga" ), ui_estilo::cor_suave );
             }
             if( !o.descricao.empty() ) {
                 ImGui::Spacing();
@@ -524,8 +525,8 @@ class comer_janela : public cataimgui::window
             }
             ImGui::Spacing();
             ImGui::Spacing();
-            const char *verbo = o.cat == categoria::bebida ? "Beber" : o.cat == categoria::remedio ? "Tomar / usar" :
-                                "Comer";
+            const char *verbo = o.cat == categoria::bebida ? _d( "Beber" ) : o.cat == categoria::remedio ? _d( "Tomar / usar" ) :
+                                _d( "Comer" );
             ImGui::BeginDisabled( !o.pode );
             if( ui_estilo::botao_principal( verbo, tema_comer ) ) {
                 confirmar( i );
@@ -542,7 +543,7 @@ item_location comer_ui::escolher( bool reaberta )
     std::vector<opcao> lista = juntar( u );
     if( lista.empty() ) {
         if( !reaberta ) {
-            popup( "Você não tem nada para comer ou beber, e não há nada por perto." );
+            popup( _d( "Você não tem nada para comer ou beber, e não há nada por perto." ) );
         }
         return item_location();
     }

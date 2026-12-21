@@ -1,4 +1,5 @@
 #include "help.h"
+#include "traducao_doug.h"
 
 #include <algorithm>
 #include <array>
@@ -225,11 +226,11 @@ void help::display_help() const
         j.corpo = [&]() {
             ImGui::PushStyleColor( ImGuiCol_Text, tema.texto_claro );
             ImGui::SetWindowFontScale( 1.3f );
-            ImGui::TextUnformatted( "Ajuda" );
+            ImGui::TextUnformatted( _d( "Ajuda" ) );
             ImGui::SetWindowFontScale( 1.0f );
             ImGui::PopStyleColor();
             ImGui::SameLine();
-            ui_estilo::suave( "   o manual do jogo, por assunto" );
+            ui_estilo::suave( _d( "   o manual do jogo, por assunto" ) );
             j.desenhar_filtro();
             const std::string filtro = j.get_filter();
             visiveis.clear();
@@ -260,7 +261,7 @@ void help::display_help() const
                 ImGui::PopID();
             }
             if( visiveis.empty() ) {
-                ui_estilo::suave( "Nada encontrado." );
+                ui_estilo::suave( _d( "Nada encontrado." ) );
             }
             rolar_lista = false;
             ImGui::EndChild();
@@ -302,7 +303,7 @@ void help::display_help() const
                 }
             }
             ImGui::EndChild();
-            ui_estilo::suave( "8/2: assunto · 9/3 ou PgUp/PgDn: rolar o texto · / : buscar em tudo · Esc: fechar" );
+            ui_estilo::suave( _d( "8/2: assunto · 9/3 ou PgUp/PgDn: rolar o texto · / : buscar em tudo · Esc: fechar" ) );
         };
         while( !fechar ) {
             const int ch = j.proxima_tecla();

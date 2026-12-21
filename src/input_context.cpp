@@ -1,4 +1,5 @@
 #include "input_context.h"
+#include "traducao_doug.h"
 
 #include <algorithm>
 #include <array>
@@ -1042,26 +1043,26 @@ action_id input_context::display_menu( bool permit_execute_action )
         j.corpo = [&]() {
             ImGui::SetWindowFontScale( 1.4f );
             ImGui::PushStyleColor( ImGuiCol_Text, tema.texto_claro );
-            ImGui::TextUnformatted( "Teclas" );
+            ImGui::TextUnformatted( _d( "Teclas" ) );
             ImGui::PopStyleColor();
             ImGui::SetWindowFontScale( 1.0f );
             ImGui::PushStyleColor( ImGuiCol_Text, cor_local );
-            ImGui::TextUnformatted( "verde: só nesta tela" );
+            ImGui::TextUnformatted( _d( "verde: só nesta tela" ) );
             ImGui::PopStyleColor();
             ImGui::SameLine( 0.0f, 16.0f );
             ImGui::PushStyleColor( ImGuiCol_Text, cor_global );
-            ImGui::TextUnformatted( "cinza: no jogo todo" );
+            ImGui::TextUnformatted( _d( "cinza: no jogo todo" ) );
             ImGui::PopStyleColor();
             ImGui::SameLine( 0.0f, 16.0f );
             ImGui::PushStyleColor( ImGuiCol_Text, cor_sem );
-            ImGui::TextUnformatted( "vermelho: sem tecla" );
+            ImGui::TextUnformatted( _d( "vermelho: sem tecla" ) );
             ImGui::PopStyleColor();
             ImGui::SameLine( 0.0f, 16.0f );
-            ui_estilo::suave( "\"mudada\": você alterou" );
+            ui_estilo::suave( _d( "\"mudada\": você alterou" ) );
             // Teclas livres nesta tela, em pílulas pequenas.
             {
                 ImGui::AlignTextToFramePadding();
-                ui_estilo::suave( livres.empty() ? "Teclas livres nesta tela: nenhuma" : "Teclas livres nesta tela:" );
+                ui_estilo::suave( livres.empty() ? _d( "Teclas livres nesta tela: nenhuma" ) : _d( "Teclas livres nesta tela:" ) );
                 const float x_max = ImGui::GetWindowContentRegionMax().x;
                 ImGui::SameLine();
                 for( const std::string &k : livres ) {
@@ -1081,7 +1082,7 @@ action_id input_context::display_menu( bool permit_execute_action )
             if( ImGui::BeginChild( "lista", ImVec2( 0.0f, ImGui::GetContentRegionAvail().y - rodape ),
                                    ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding, ImGuiWindowFlags_NoNavInputs ) ) {
                 if( lista.empty() ) {
-                    ui_estilo::suave( "Nenhuma ação encontrada com essa busca." );
+                    ui_estilo::suave( _d( "Nenhuma ação encontrada com essa busca." ) );
                 }
                 for( int i = 0; i < static_cast<int>( lista.size() ); ++i ) {
                     const std::string &id = lista[i];
@@ -1100,7 +1101,7 @@ action_id input_context::display_menu( bool permit_execute_action )
                         ImGui::SetCursorPosY( ImGui::GetCursorPosY() + ImGui::GetStyle().FramePadding.y );
                         const ImVec4 cor = inf.vazia ? cor_sem : inf.local ? cor_local : cor_global;
                         if( inf.vazia ) {
-                            ui_estilo::pilula( "sem tecla", ImVec4( 0.35f, 0.13f, 0.12f, 1.0f ), cor );
+                            ui_estilo::pilula( _d( "sem tecla" ), ImVec4( 0.35f, 0.13f, 0.12f, 1.0f ), cor );
                         } else {
                             bool local_tmp = false;
                             const std::vector<input_event> &evs = inp_mngr.get_input_for_action( id, category, &local_tmp );
@@ -1146,44 +1147,44 @@ action_id input_context::display_menu( bool permit_execute_action )
                 inf = info( lista[sel] );
             }
             ImGui::BeginDisabled( !tem );
-            if( ui_estilo::botao_secundario( "+ Tecla nesta tela", ImVec2( 0.0f, 0.0f ) ) ) {
+            if( ui_estilo::botao_secundario( _d( "+ Tecla nesta tela" ), ImVec2( 0.0f, 0.0f ) ) ) {
                 j.acao = "ADD_LOCAL";
             }
             ImGui::SameLine( 0.0f, 6.0f );
             ImGui::BeginDisabled( inf.local );
-            if( ui_estilo::botao_secundario( "+ Tecla no jogo todo", ImVec2( 0.0f, 0.0f ) ) ) {
+            if( ui_estilo::botao_secundario( _d( "+ Tecla no jogo todo" ), ImVec2( 0.0f, 0.0f ) ) ) {
                 j.acao = "ADD_GLOBAL";
             }
             ImGui::EndDisabled();
             ImGui::SameLine( 0.0f, 6.0f );
             ImGui::BeginDisabled( !inf.local && inf.vazia );
-            if( ui_estilo::botao_secundario( "Tirar tecla", ImVec2( 0.0f, 0.0f ) ) ) {
+            if( ui_estilo::botao_secundario( _d( "Tirar tecla" ), ImVec2( 0.0f, 0.0f ) ) ) {
                 j.acao = "REMOVE";
             }
             ImGui::EndDisabled();
             ImGui::SameLine( 0.0f, 6.0f );
             ImGui::BeginDisabled( !inf.mudada );
-            if( ui_estilo::botao_secundario( "Voltar ao padrão", ImVec2( 0.0f, 0.0f ) ) ) {
+            if( ui_estilo::botao_secundario( _d( "Voltar ao padrão" ), ImVec2( 0.0f, 0.0f ) ) ) {
                 j.acao = "RESET";
             }
             ImGui::EndDisabled();
             if( permit_execute_action ) {
                 ImGui::SameLine( 0.0f, 6.0f );
-                if( ui_estilo::botao_secundario( "Fazer esta ação", ImVec2( 0.0f, 0.0f ) ) ) {
+                if( ui_estilo::botao_secundario( _d( "Fazer esta ação" ), ImVec2( 0.0f, 0.0f ) ) ) {
                     j.acao = "EXECUTE";
                 }
             }
             ImGui::EndDisabled();
             ImGui::SameLine( ImGui::GetWindowContentRegionMax().x - 140.0f );
-            if( ui_estilo::botao_principal( "Fechar", tema, ImVec2( 140.0f, 0.0f ) ) ) {
+            if( ui_estilo::botao_principal( _d( "Fechar" ), tema, ImVec2( 140.0f, 0.0f ) ) ) {
                 j.acao = "QUIT";
             }
             ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
             ImGui::TextUnformatted( permit_execute_action ?
-                                    "8/2: escolher  ·  +: nesta tela  ·  =: no jogo todo  ·  -: tirar  ·  *: padrão  ·  "
-                                    "Enter ou 5: fazer a ação  ·  / ou F: buscar  ·  Esc: fechar" :
-                                    "8/2: escolher  ·  Enter, 5 ou +: tecla nesta tela  ·  =: no jogo todo  ·  -: tirar  ·  "
-                                    "*: padrão  ·  / ou F: buscar  ·  Esc: fechar" );
+                                    _d( "8/2: escolher  ·  +: nesta tela  ·  =: no jogo todo  ·  -: tirar  ·  *: padrão  ·  "
+                                    "Enter ou 5: fazer a ação  ·  / ou F: buscar  ·  Esc: fechar" ) :
+                                    _d( "8/2: escolher  ·  Enter, 5 ou +: tecla nesta tela  ·  =: no jogo todo  ·  -: tirar  ·  "
+                                    "*: padrão  ·  / ou F: buscar  ·  Esc: fechar" ) );
             ImGui::PopStyleColor();
         };
 

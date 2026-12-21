@@ -1,4 +1,5 @@
 #include "action.h"
+#include "traducao_doug.h"
 #include "ui_salvamentos.h"
 #include "ui_traducao.h"
 #include "ui_dialogos.h"
@@ -1077,12 +1078,12 @@ action_id handle_main_menu()
     constexpr int traduzir = NUM_ACTIONS + 3;
     if( ui_dialogos::ativo() ) {
         REGISTER_ACTION( ACTION_SAVE );
-        entries.back().txt = "Salvar jogo…";
+        entries.back().txt = _d( "Salvar jogo…" );
         REGISTER_ACTION( ACTION_QUICKLOAD );
-        entries.back().txt = "Carregar jogo…";
-        entries.emplace_back( salvar_e_sair, true, 'x', std::string( "Salvar e sair" ) );
-        entries.emplace_back( sair_sem_salvar, true, 'q', std::string( "Sair sem salvar" ) );
-        entries.emplace_back( traduzir, true, MENU_AUTOASSIGN, std::string( "Traduzir o jogo…" ) );
+        entries.back().txt = _d( "Carregar jogo…" );
+        entries.emplace_back( salvar_e_sair, true, 'x', std::string( _d( "Salvar e sair" ) ) );
+        entries.emplace_back( sair_sem_salvar, true, 'q', std::string( _d( "Sair sem salvar" ) ) );
+        entries.emplace_back( traduzir, true, MENU_AUTOASSIGN, std::string( _d( "Traduzir o jogo…" ) ) );
     } else {
         REGISTER_ACTION( ACTION_SAVE );
     }
@@ -1107,7 +1108,7 @@ action_id handle_main_menu()
         return ACTION_NULL;
     }
     if( selection == sair_sem_salvar ) {
-        if( query_yn( "Sair sem salvar?  O que aconteceu desde o último salvamento será perdido." ) ) {
+        if( query_yn( _d( "Sair sem salvar?  O que aconteceu desde o último salvamento será perdido." ) ) ) {
             get_avatar().set_moves( 0 );
             g->uquit = QUIT_NOSAVED;
         }

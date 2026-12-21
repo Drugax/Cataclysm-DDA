@@ -1,4 +1,5 @@
 #include "ui_escolha.h"
+#include "traducao_doug.h"
 
 #include <imgui/imgui.h>
 #include <algorithm>
@@ -141,17 +142,17 @@ std::vector<entrada> juntar( const escolha_ui::config &c )
                 continue;
             }
             if( na_mao && loc.get_item() == na_mao.get_item() ) {
-                nome = "Na mão";
+                nome = _d( "Na mão" );
             } else if( loc.has_parent() ) {
-                nome = "Dentro de: " + remove_color_tags( loc.parent_item()->tname( 1, false ) );
+                nome = _d( "Dentro de: " ) + remove_color_tags( loc.parent_item()->tname( 1, false ) );
             } else {
-                nome = "Vestindo";
+                nome = _d( "Vestindo" );
             }
             lugar( nome ).push_back( loc );
         }
         // O que você veste vai para o fim: quase nunca é o que se quer jogar ou empunhar.
         std::stable_partition( lugares.begin(), lugares.end(), []( const auto & l ) {
-            return l.first != "Vestindo";
+            return l.first != _d( "Vestindo" );
         } );
         // Os grupos em destaque vêm antes de tudo, numa linha por tipo.
         for( size_t k = 0; k < destacados.size(); ++k ) {
@@ -190,7 +191,7 @@ std::vector<entrada> juntar( const escolha_ui::config &c )
             for( item &it : here.i_at( p ) ) {
                 itens.emplace_back( map_cursor( p ), &it );
             }
-            const std::string onde = here.has_furn( p ) ? here.furnname( p ) : std::string( "Chão" );
+            const std::string onde = here.has_furn( p ) ? here.furnname( p ) : std::string( _d( "Chão" ) );
             agrupar( c, itens, onde + " · " + dir, r );
         }
     }
@@ -250,7 +251,7 @@ std::vector<size_t> executar( const escolha_ui::config &c, std::vector<entrada> 
         // ---------- Lista ----------
         ImGui::BeginChild( "##lista", ImVec2( std::floor( larg * 0.58f ), alt ), true );
         if( visiveis.empty() ) {
-            ui_estilo::suave( itens.empty() ? c.vazio.c_str() : "Nenhum item com esse nome." );
+            ui_estilo::suave( itens.empty() ? c.vazio.c_str() : _d( "Nenhum item com esse nome." ) );
         }
         const float alt_linha = std::max( ImGui::GetTextLineHeight() + 10.0f, 30.0f );
         std::string lugar_atual;
@@ -309,7 +310,7 @@ std::vector<size_t> executar( const escolha_ui::config &c, std::vector<entrada> 
             std::string nome = g.nome;
             const int total = g.maximo;
             if( varios && g.marcado && g.quantidade != total ) {
-                nome += string_format( "  (%d de %d)", g.quantidade, total );
+                nome += string_format( _d( "  (%d de %d)" ), g.quantidade, total );
             } else if( total > 1 ) {
                 nome += string_format( "  ×%d", total );
             }
@@ -394,9 +395,9 @@ std::vector<size_t> executar( const escolha_ui::config &c, std::vector<entrada> 
             marcados += g.marcado ? 1 : 0;
         }
         const bool pronto = varios ? marcados > 0 : pode( sel ) && !visiveis.empty();
-        std::string verbo = c.verbo + "  (Enter)";
+        std::string verbo = c.verbo + _d( "  (Enter)" );
         if( varios && marcados > 0 ) {
-            verbo = string_format( "%s %d %s  (Enter)", c.verbo, static_cast<int>( marcados ),
+            verbo = string_format( _d( "%s %d %s  (Enter)" ), c.verbo, static_cast<int>( marcados ),
                                    marcados == 1 ? "item" : "itens" );
         }
         if( !pronto ) {
@@ -410,12 +411,12 @@ std::vector<size_t> executar( const escolha_ui::config &c, std::vector<entrada> 
         }
         if( varios ) {
             ImGui::SameLine( 0.0f, 8.0f );
-            if( ui_estilo::botao_secundario( "Marcar todos  (a)", ImVec2( 0.0f, 0.0f ) ) ) {
+            if( ui_estilo::botao_secundario( _d( "Marcar todos  (a)" ), ImVec2( 0.0f, 0.0f ) ) ) {
                 pedido = "todos";
             }
         }
         ImGui::SameLine( 0.0f, 8.0f );
-        if( ui_estilo::botao_secundario( "Cancelar  (Esc)", ImVec2( 0.0f, 0.0f ) ) ) {
+        if( ui_estilo::botao_secundario( _d( "Cancelar  (Esc)" ), ImVec2( 0.0f, 0.0f ) ) ) {
             pedido = "cancelar";
         }
         if( !aviso.empty() ) {
@@ -424,8 +425,8 @@ std::vector<size_t> executar( const escolha_ui::config &c, std::vector<entrada> 
             ImGui::PopStyleColor();
         } else {
             ui_estilo::suave( varios ?
-                              "8/2 ou setas: andar  ·  Espaço ou 5: marcar  ·  a: marcar todos  ·  4/6: quantidade  ·  f ou /: buscar  ·  Enter: confirmar  ·  Esc: cancelar" :
-                              "8/2 ou setas: andar  ·  Enter ou 5: escolher  ·  f ou /: buscar  ·  Esc: cancelar" );
+                              _d( "8/2 ou setas: andar  ·  Espaço ou 5: marcar  ·  a: marcar todos  ·  4/6: quantidade  ·  f ou /: buscar  ·  Enter: confirmar  ·  Esc: cancelar" ) :
+                              _d( "8/2 ou setas: andar  ·  Enter ou 5: escolher  ·  f ou /: buscar  ·  Esc: cancelar" ) );
         }
     };
 
@@ -477,7 +478,7 @@ std::vector<size_t> executar( const escolha_ui::config &c, std::vector<entrada> 
                 itens[sel].marcado = true;
                 return true;
             }
-            aviso = "Marque algum item primeiro (Espaço ou 5).";
+            aviso = _d( "Marque algum item primeiro (Espaço ou 5)." );
             return false;
         }
         if( !pode( sel ) || visiveis.empty() )
@@ -614,19 +615,19 @@ item_location escolha_ui::para_empunhar()
 {
     avatar &u = get_avatar();
     config c;
-    c.titulo = "Empunhar";
-    c.dica = "O que segurar na mão: arma, ferramenta ou qualquer objeto. O que estava na mão vai para uma bolsa.";
+    c.titulo = _d( "Empunhar" );
+    c.dica = _d( "O que segurar na mão: arma, ferramenta ou qualquer objeto. O que estava na mão vai para uma bolsa." );
     c.tema = &ui_estilo::laranja;
-    c.verbo = "Empunhar";
+    c.verbo = _d( "Empunhar" );
     c.perto = true;
-    c.vazio = "Você não tem nada para empunhar.";
+    c.vazio = _d( "Você não tem nada para empunhar." );
     c.mostrar = []( const item_location & loc ) {
         return loc->made_of( phase_id::SOLID );
     };
     c.negar = [&u]( const item_location & loc ) -> std::string {
         if( u.is_wielding( *loc ) )
         {
-            return "Já está na sua mão.";
+            return _d( "Já está na sua mão." );
         }
         const ret_val<void> r = u.can_wield( *loc );
         return r.success() ? std::string() : r.str();
@@ -635,20 +636,20 @@ item_location escolha_ui::para_empunhar()
         const int dano = dano_corpo_a_corpo( *loc );
         const int custo = loc.obtain_cost( u ) + ( u.is_wielding( *loc ) ? 0 : loc->on_wield_cost( u ) );
         if( dano > 0 ) {
-            return string_format( "dano %d  ·  %d mov", dano, custo );
+            return string_format( _d( "dano %d  ·  %d mov" ), dano, custo );
         }
-        return string_format( "%d mov", custo );
+        return string_format( _d( "%d mov" ), custo );
     };
     c.detalhes = [&u]( const item_location & loc ) {
         std::vector<std::pair<std::string, std::string>> r;
         for( const damage_type &dt : damage_type::get_all() ) {
             const int d = loc->damage_melee( dt.id );
             if( d > 0 ) {
-                r.emplace_back( "Dano (" + dt.name.translated() + ")", std::to_string( d ) );
+                r.emplace_back( _d( "Dano (" ) + dt.name.translated() + ")", std::to_string( d ) );
             }
         }
-        r.emplace_back( "Tempo do golpe", string_format( "%d mov", loc->attack_time( u ) ) );
-        r.emplace_back( "Para pegar na mão", string_format( "%d mov", loc.obtain_cost( u ) +
+        r.emplace_back( _d( "Tempo do golpe" ), string_format( _d( "%d mov" ), loc->attack_time( u ) ) );
+        r.emplace_back( _d( "Para pegar na mão" ), string_format( _d( "%d mov" ), loc.obtain_cost( u ) +
                         ( u.is_wielding( *loc ) ? 0 : loc->on_wield_cost( u ) ) ) );
         return r;
     };
@@ -722,13 +723,13 @@ item_location escolha_ui::para_arremessar( const std::optional<tripoint_bub_ms> 
     avatar &u = get_avatar();
     const int distancia = alvo ? rl_dist( u.pos_bub(), *alvo ) : 0;
     config c;
-    c.titulo = alvo ? "Arremessar no alvo" : "Arremessar";
-    c.dica = alvo ? string_format( "O alvo está a %d %s. Só aparece o que você consegue jogar até lá.", distancia,
+    c.titulo = alvo ? _d( "Arremessar no alvo" ) : _d( "Arremessar" );
+    c.dica = alvo ? string_format( _d( "O alvo está a %d %s. Só aparece o que você consegue jogar até lá." ), distancia,
                                    distancia == 1 ? "casa" : "casas" ) :
-             "Escolha o que jogar; depois você mira onde.";
+             _d( "Escolha o que jogar; depois você mira onde." );
     c.tema = &ui_estilo::coral;
-    c.verbo = "Arremessar";
-    c.vazio = "Você não tem nada para arremessar.";
+    c.verbo = _d( "Arremessar" );
+    c.vazio = _d( "Você não tem nada para arremessar." );
     c.negar = [&u, alvo, distancia]( const item_location & loc ) -> std::string {
         const ret_val<void> r = u.can_wield( *loc );
         if( !r.success() )
@@ -737,16 +738,16 @@ item_location escolha_ui::para_arremessar( const std::optional<tripoint_bub_ms> 
         }
         if( u.is_wielding( *loc ) && loc->has_flag( flag_NO_UNWIELD ) )
         {
-            return "Faz parte do seu corpo.";
+            return _d( "Faz parte do seu corpo." );
         }
         const int alcance = u.throw_range( *loc );
         if( alcance <= 0 )
         {
-            return "Pesado demais para arremessar.";
+            return _d( "Pesado demais para arremessar." );
         }
         if( alvo && alcance < distancia )
         {
-            return string_format( "Não alcança: você joga isto a %d %s.", alcance, alcance == 1 ? "casa" : "casas" );
+            return string_format( _d( "Não alcança: você joga isto a %d %s." ), alcance, alcance == 1 ? "casa" : "casas" );
         }
         return std::string();
     };
@@ -758,12 +759,12 @@ item_location escolha_ui::para_arremessar( const std::optional<tripoint_bub_ms> 
     }
     c.resumo = [&u]( const item_location & loc ) {
         const int alcance = u.throw_range( *loc );
-        return alcance > 0 ? string_format( "alcance %d", alcance ) : std::string( "pesado" );
+        return alcance > 0 ? string_format( _d( "alcance %d" ), alcance ) : std::string( "pesado" );
     };
     // No topo: o que é parecido com o último arremesso e o que é feito para jogar,
     // juntando o que está espalhado em bolsos e bolsas diferentes.
     const std::string ultimo = ultimo_arremesso();
-    c.destaque_nomes = { "Parecidos com o último que você jogou", "Feitos para arremessar" };
+    c.destaque_nomes = { _d( "Parecidos com o último que você jogou" ), _d( "Feitos para arremessar" ) };
     c.destaque = [ultimo, &u]( const item_location & loc ) {
         if( u.is_worn( *loc ) || ( loc->is_container() && !loc->empty_container() ) ) {
             return 0;
@@ -775,9 +776,9 @@ item_location escolha_ui::para_arremessar( const std::optional<tripoint_bub_ms> 
     };
     c.detalhes = [&u]( const item_location & loc ) {
         std::vector<std::pair<std::string, std::string>> r;
-        r.emplace_back( "Alcance", string_format( "%d casas", std::max( 0, u.throw_range( *loc ) ) ) );
+        r.emplace_back( _d( "Alcance" ), string_format( _d( "%d casas" ), std::max( 0, u.throw_range( *loc ) ) ) );
         if( u.is_worn( *loc ) ) {
-            r.emplace_back( "Atenção", "você está vestindo isto: vai tirar antes" );
+            r.emplace_back( _d( "Atenção" ), _d( "você está vestindo isto: vai tirar antes" ) );
         }
         return r;
     };
@@ -788,21 +789,21 @@ item_location escolha_ui::recipiente_para_guardar()
 {
     avatar &u = get_avatar();
     config c;
-    c.titulo = "Guardar dentro de…";
-    c.dica = "Primeiro escolha a bolsa ou recipiente; depois, o que pôr dentro.";
+    c.titulo = _d( "Guardar dentro de…" );
+    c.dica = _d( "Primeiro escolha a bolsa ou recipiente; depois, o que pôr dentro." );
     c.tema = &ui_estilo::violeta;
-    c.verbo = "Escolher";
+    c.verbo = _d( "Escolher" );
     c.perto = true;
-    c.vazio = "Você não tem onde guardar coisas.";
+    c.vazio = _d( "Você não tem onde guardar coisas." );
     c.mostrar = [&u]( const item_location & loc ) {
         return loc->is_container() && !loc->is_corpse() && u.rate_action_insert( loc ) == hint_rating::good;
     };
     c.resumo = []( const item_location & loc ) {
-        return string_format( "livre %s %s", format_volume( loc->get_remaining_capacity() ), volume_units_abbr() );
+        return string_format( _d( "livre %s %s" ), format_volume( loc->get_remaining_capacity() ), volume_units_abbr() );
     };
     c.detalhes = []( const item_location & loc ) {
         std::vector<std::pair<std::string, std::string>> r;
-        r.emplace_back( "Espaço livre", string_format( "%s de %s %s", format_volume( loc->get_remaining_capacity() ),
+        r.emplace_back( _d( "Espaço livre" ), string_format( _d( "%s de %s %s" ), format_volume( loc->get_remaining_capacity() ),
                         format_volume( loc->get_total_capacity() ), volume_units_abbr() ) );
         return r;
     };
@@ -861,7 +862,7 @@ item_location tirar_da_fila( const item &liquido, const item *evitar )
         }
         f.atual = loc;
         f.turno = calendar::turn;
-        add_msg( m_info, "Agora enchendo: %s (%d de %d).", remove_color_tags( loc->tname( 1, false ) ),
+        add_msg( m_info, _d( "Agora enchendo: %s (%d de %d)." ), remove_color_tags( loc->tname( 1, false ) ),
                  f.feitos + 1, f.total );
         return loc;
     }
@@ -906,28 +907,28 @@ item_location escolha_ui::recipiente_para_liquido( const item &liquido, const it
         return string_format( "%s %s", format_volume( por_porcao * porcoes ), volume_units_abbr() );
     };
     config c;
-    c.titulo = "Encher com " + remove_color_tags( liquido.tname( 1, false ) );
+    c.titulo = _d( "Encher com " ) + remove_color_tags( liquido.tname( 1, false ) );
     c.dica = liquido.charges >= item::INFINITE_CHARGES / 2 ?
-             std::string( "Fonte sem fim. Enter enche um; Espaço ou 5 marca vários, \"a\" marca todos." ) :
-             string_format( "Há %s. Enter enche um; Espaço ou 5 marca vários, \"a\" marca todos.",
+             std::string( _d( "Fonte sem fim. Enter enche um; Espaço ou 5 marca vários, \"a\" marca todos." ) ) :
+             string_format( _d( "Há %s. Enter enche um; Espaço ou 5 marca vários, \"a\" marca todos." ),
                             litros( std::max( 1, liquido.charges ) ) );
     c.tema = &ui_estilo::azul;
-    c.verbo = "Encher";
+    c.verbo = _d( "Encher" );
     c.perto = true;
-    c.vazio = "Você não tem nenhum recipiente com espaço para esse líquido.";
+    c.vazio = _d( "Você não tem nenhum recipiente com espaço para esse líquido." );
     c.mostrar = [evitar, cabe]( const item_location & loc ) {
         return loc.get_item() != evitar && cabe( loc ) > 0;
     };
     c.resumo = [cabe, litros]( const item_location & loc ) {
-        return "cabe " + litros( cabe( loc ) );
+        return _d( "cabe " ) + litros( cabe( loc ) );
     };
     c.detalhes = [cabe, litros]( const item_location & loc ) {
         std::vector<std::pair<std::string, std::string>> r;
-        r.emplace_back( "Cabe", litros( cabe( loc ) ) );
+        r.emplace_back( _d( "Cabe" ), litros( cabe( loc ) ) );
         if( !loc->empty_container() ) {
             const std::list<const item *> dentro = loc->all_items_top();
             if( !dentro.empty() ) {
-                r.emplace_back( "Já tem", remove_color_tags( dentro.front()->tname( dentro.front()->count() ) ) );
+                r.emplace_back( _d( "Já tem" ), remove_color_tags( dentro.front()->tname( dentro.front()->count() ) ) );
             }
         }
         return r;
@@ -952,7 +953,7 @@ item_location escolha_ui::recipiente_para_liquido( const item &liquido, const it
     f.resto.erase( f.resto.begin() );
     f.total = static_cast<int>( f.resto.size() ) + 1;
     if( f.total > 1 ) {
-        add_msg( m_info, "Enchendo %d recipientes, um depois do outro.", f.total );
+        add_msg( m_info, _d( "Enchendo %d recipientes, um depois do outro." ), f.total );
     }
     return f.atual;
 }
@@ -964,13 +965,13 @@ drop_locations escolha_ui::o_que_guardar( const item_location &recipiente )
     const std::shared_ptr<inventory_holster_preset> regras =
         std::make_shared<inventory_holster_preset>( recipiente, &u );
     config c;
-    c.titulo = "Guardar em: " + remove_color_tags( recipiente->tname( 1, false ) );
-    c.dica = string_format( "Espaço livre: %s %s. Marque o que guardar (Espaço ou 5) e confirme com Enter.",
+    c.titulo = _d( "Guardar em: " ) + remove_color_tags( recipiente->tname( 1, false ) );
+    c.dica = string_format( _d( "Espaço livre: %s %s. Marque o que guardar (Espaço ou 5) e confirme com Enter." ),
                             format_volume( recipiente->get_remaining_capacity() ), volume_units_abbr() );
     c.tema = &ui_estilo::violeta;
-    c.verbo = "Guardar";
+    c.verbo = _d( "Guardar" );
     c.perto = true;
-    c.vazio = "Nada cabe aí.";
+    c.vazio = _d( "Nada cabe aí." );
     c.mostrar = [regras]( const item_location & loc ) {
         return regras->is_shown( loc );
     };
@@ -1005,12 +1006,12 @@ item_location escolha_ui::para_desmontar()
                                   recipe_time_flag::ignore_proficiencies ) );
     };
     config c;
-    c.titulo = "Desmontar";
-    c.dica = "Desmontar um item devolve as partes dele (pano, botões, parafusos…). Leva tempo e às vezes ferramentas.";
+    c.titulo = _d( "Desmontar" );
+    c.dica = _d( "Desmontar um item devolve as partes dele (pano, botões, parafusos…). Leva tempo e às vezes ferramentas." );
     c.tema = &ui_estilo::areia;
-    c.verbo = "Desmontar";
+    c.verbo = _d( "Desmontar" );
     c.perto = true;
-    c.vazio = "Você não tem nada que dê para desmontar.";
+    c.vazio = _d( "Você não tem nada que dê para desmontar." );
     c.mostrar = []( const item_location & loc ) {
         return !recipe_dictionary::get_uncraft( loc->typeId() ).is_null();
     };
@@ -1021,10 +1022,10 @@ item_location escolha_ui::para_desmontar()
     c.resumo = tempo;
     c.detalhes = [rende, tempo]( const item_location & loc ) {
         std::vector<std::pair<std::string, std::string>> r;
-        r.emplace_back( "Tempo", tempo( loc ) );
+        r.emplace_back( _d( "Tempo" ), tempo( loc ) );
         const std::string o_que = rende( loc );
         if( !o_que.empty() ) {
-            r.emplace_back( "Rende", o_que );
+            r.emplace_back( _d( "Rende" ), o_que );
         }
         return r;
     };

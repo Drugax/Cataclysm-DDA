@@ -1,4 +1,5 @@
 #include "ui_extended_description.h"
+#include "traducao_doug.h"
 
 #include <imgui/imgui.h>
 #include <algorithm>
@@ -176,7 +177,7 @@ void extended_description_window::draw_controls_novo()
         ImGui::BeginGroup();
         ImGui::SetWindowFontScale( 1.35f );
         ImGui::PushStyleColor( ImGuiCol_Text, tema.texto_claro );
-        ImGui::TextUnformatted( "Descrição completa" );
+        ImGui::TextUnformatted( _d( "Descrição completa" ) );
         ImGui::PopStyleColor();
         ImGui::SetWindowFontScale( 1.0f );
         ui_estilo::suave( uppercase_first_letter( here.tername( p ) ).c_str() );
@@ -190,10 +191,10 @@ void extended_description_window::draw_controls_novo()
         const std::vector<std::string> *texto;
     };
     const aba abas[] = {
-        { description_target::creature, "Criatura", &creature_description },
-        { description_target::furniture, "Móvel", &furniture_description },
-        { description_target::terrain, "Terreno", &terrain_description },
-        { description_target::vehicle, "Veículo / aparelho", &veh_app_description },
+        { description_target::creature, _d( "Criatura" ), &creature_description },
+        { description_target::furniture, _d( "Móvel" ), &furniture_description },
+        { description_target::terrain, _d( "Terreno" ), &terrain_description },
+        { description_target::vehicle, _d( "Veículo / aparelho" ), &veh_app_description },
     };
     for( size_t i = 0; i < 4; ++i ) {
         if( i > 0 ) {
@@ -225,19 +226,19 @@ void extended_description_window::draw_controls_novo()
         switch( cur_target ) {
             case description_target::creature:
                 texto = &creature_description;
-                vazio = "Você não vê nenhuma criatura aqui.";
+                vazio = _d( "Você não vê nenhuma criatura aqui." );
                 break;
             case description_target::furniture:
                 texto = &furniture_description;
-                vazio = "Não há móvel aqui (ou você não consegue ver).";
+                vazio = _d( "Não há móvel aqui (ou você não consegue ver)." );
                 break;
             case description_target::vehicle:
                 texto = &veh_app_description;
-                vazio = "Não há veículo nem aparelho aqui (ou você não consegue ver).";
+                vazio = _d( "Não há veículo nem aparelho aqui (ou você não consegue ver)." );
                 break;
             default:
                 texto = &terrain_description;
-                vazio = "Você não consegue ver o chão daqui.";
+                vazio = _d( "Você não consegue ver o chão daqui." );
                 break;
         }
         if( texto->empty() ) {
@@ -265,10 +266,10 @@ void extended_description_window::draw_controls_novo()
     ImGui::Spacing();
     ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
     ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted( "4/6 ou Tab: trocar de aba  ·  Esc ou Enter: fechar" );
+    ImGui::TextUnformatted( _d( "4/6 ou Tab: trocar de aba  ·  Esc ou Enter: fechar" ) );
     ImGui::PopStyleColor();
     ImGui::SameLine( ImGui::GetWindowContentRegionMax().x - 120.0f );
-    if( ui_estilo::botao_principal( "Fechar", tema, ImVec2( 120.0f, 0.0f ) ) ) {
+    if( ui_estilo::botao_principal( _d( "Fechar" ), tema, ImVec2( 120.0f, 0.0f ) ) ) {
         fechar = true;
     }
 }

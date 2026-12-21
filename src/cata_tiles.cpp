@@ -1,5 +1,6 @@
 #if defined(TILES)
 #include "cata_tiles.h"
+#include "traducao_doug.h"
 
 #include <algorithm>
 #include <array>
@@ -963,7 +964,7 @@ void tileset_cache::loader::carregar_desenhos_doug( const std::string &tileset_i
             ts.duplicate_ids.erase( v.first );
         }
     } catch( const std::exception &e ) {
-        dbg( D_ERROR ) << "Desenhos da Doug Edition: " << e.what();
+        dbg( D_ERROR ) << _d( "Desenhos da Doug Edition: " ) << e.what();
     }
 }
 
@@ -2578,7 +2579,7 @@ const std::string &cata_tiles::substituto_de_monstro( const std::string &id ) co
                      arquivo_aberto ? std::ios::app : std::ios::trunc );
     arquivo_aberto = true;
     if( f ) {
-        f << id << " (" << alvo.nname() << ") -> " << ( res.empty() ? std::string( "(sem parecido: letra)" ) : res )
+        f << id << " (" << alvo.nname() << ") -> " << ( res.empty() ? std::string( _d( "(sem parecido: letra)" ) ) : res )
           << "\n";
     }
     return res;
@@ -6103,13 +6104,13 @@ void cata_tiles::auditar_desenhos() const
         ++mon_sem;
         std::string no_lugar;
         if( !m.looks_like.empty() && find_tile_looks_like( m.looks_like, TILE_CATEGORY::MONSTER, "" ) ) {
-            no_lugar = "parecido do jogo: " + m.looks_like;
+            no_lugar = _d( "parecido do jogo: " ) + m.looks_like;
         } else {
             const std::string &sub = substituto_de_monstro( id );
             if( !sub.empty() ) {
-                no_lugar = "parecido escolhido pela Doug Edition: " + sub;
+                no_lugar = _d( "parecido escolhido pela Doug Edition: " ) + sub;
             } else {
-                no_lugar = "LETRA (sem desenho nenhum)";
+                no_lugar = _d( "LETRA (sem desenho nenhum)" );
                 ++mon_letra;
             }
         }
@@ -6128,29 +6129,29 @@ void cata_tiles::auditar_desenhos() const
         ++item_sem;
         std::string no_lugar;
         if( !t->looks_like.is_empty() && find_tile_looks_like( t->looks_like.str(), TILE_CATEGORY::ITEM, "" ) ) {
-            no_lugar = "parecido do jogo: " + t->looks_like.str();
+            no_lugar = _d( "parecido do jogo: " ) + t->looks_like.str();
         } else if( !substituto_de_item( id ).empty() ) {
-            no_lugar = "parecido escolhido pela Doug Edition: " + substituto_de_item( id );
+            no_lugar = _d( "parecido escolhido pela Doug Edition: " ) + substituto_de_item( id );
         } else if( find_tile_looks_like( id, TILE_CATEGORY::ITEM, "" ) ) {
-            no_lugar = "genérico da categoria";
+            no_lugar = _d( "genérico da categoria" );
         } else {
-            no_lugar = "LETRA (sem desenho nenhum)";
+            no_lugar = _d( "LETRA (sem desenho nenhum)" );
             ++item_letra;
         }
         linhas_item.push_back( id + " | " + t->nname( 1 ) + " | " + no_lugar );
     }
     std::sort( linhas_mon.begin(), linhas_mon.end() );
     std::sort( linhas_item.begin(), linhas_item.end() );
-    f << "Desenhos faltando no tileset " << tileset_ptr->get_tileset_id() << "\n";
-    f << "Monstros: " << mon_sem << " de " << mon_total << " sem desenho próprio (" << mon_letra
-      << " aparecem como letra)\n";
-    f << "Itens: " << item_sem << " de " << item_total << " sem desenho próprio (" << item_letra
-      << " aparecem como letra)\n\n";
-    f << "== MONSTROS (id | nome | o que aparece no lugar) ==\n";
+    f << _d( "Desenhos faltando no tileset " ) << tileset_ptr->get_tileset_id() << "\n";
+    f << _d( "Monstros: " ) << mon_sem << _d( " de " ) << mon_total << _d( " sem desenho próprio (" ) << mon_letra
+      << _d( " aparecem como letra)\n" );
+    f << _d( "Itens: " ) << item_sem << _d( " de " ) << item_total << _d( " sem desenho próprio (" ) << item_letra
+      << _d( " aparecem como letra)\n\n" );
+    f << _d( "== MONSTROS (id | nome | o que aparece no lugar) ==\n" );
     for( const std::string &l : linhas_mon ) {
         f << l << "\n";
     }
-    f << "\n== ITENS (id | nome | o que aparece no lugar) ==\n";
+    f << _d( "\n== ITENS (id | nome | o que aparece no lugar) ==\n" );
     for( const std::string &l : linhas_item ) {
         f << l << "\n";
     }

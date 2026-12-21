@@ -1,4 +1,5 @@
 #include "ui_morte.h"
+#include "traducao_doug.h"
 
 #include <imgui/imgui.h>
 #include <algorithm>
@@ -93,7 +94,7 @@ void resumo( avatar &u )
             ImGui::Dummy( ImVec2( 1.0f, 6.0f ) );
             ImGui::SetWindowFontScale( 1.7f );
             ImGui::PushStyleColor( ImGuiCol_Text, tema.texto_claro );
-            ImGui::TextUnformatted( string_format( "%s morreu", u.get_name() ).c_str() );
+            ImGui::TextUnformatted( string_format( _d( "%s morreu" ), u.get_name() ).c_str() );
             ImGui::PopStyleColor();
             ImGui::SetWindowFontScale( 1.0f );
             ui_estilo::suave( string_format( "%s  ·  %s", u.prof->gender_appropriate_name( u.male ),
@@ -111,10 +112,10 @@ void resumo( avatar &u )
             };
             const int minutos = to_minutes<int>( vivido ) % 60;
             numero( dias > 0 ? string_format( "%d d %d h", dias, horas ) : horas > 0 ?
-                    string_format( "%d h %d min", horas, minutos ) : string_format( "%d min", minutos ),
+                    string_format( _d( "%d h %d min" ), horas, minutos ) : string_format( _d( "%d min" ), minutos ),
                     "sobrevivendo" );
-            numero( std::to_string( kt.monster_kill_count() ), "monstros abatidos" );
-            numero( std::to_string( kt.npc_kill_count() ), "pessoas abatidas" );
+            numero( std::to_string( kt.monster_kill_count() ), _d( "monstros abatidos" ) );
+            numero( std::to_string( kt.npc_kill_count() ), _d( "pessoas abatidas" ) );
             numero( std::to_string( conquistas.size() ), "conquistas" );
             ImGui::NewLine();
             ImGui::EndGroup();
@@ -133,13 +134,13 @@ void resumo( avatar &u )
         // ---- Esquerda: últimos momentos + abates ----
         if( ImGui::BeginChild( "esq", ImVec2( col, alt ), ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding ) ) {
             const float lw = ui_dialogos::largura_dobra( ImGui::GetContentRegionAvail().x );
-            titulo( "Últimos momentos" );
+            titulo( _d( "Últimos momentos" ) );
             for( const auto &m : ultimas ) {
                 cataimgui::draw_colored_text( m.second, c_light_gray, lw );
             }
-            titulo( "Abates" );
+            titulo( _d( "Abates" ) );
             if( abates.empty() && kt.npc_kills.empty() ) {
-                ui_estilo::suave( "Nenhum." );
+                ui_estilo::suave( _d( "Nenhum." ) );
             }
             const float lado = 34.0f;
             for( size_t i = 0; i < abates.size() && i < 40; ++i ) {
@@ -153,7 +154,7 @@ void resumo( avatar &u )
                 ImGui::TextUnformatted( string_format( "%d × %s", abates[i].first, abates[i].second->nname( abates[i].first ) ).c_str() );
             }
             if( abates.size() > 40 ) {
-                ui_estilo::suave( string_format( "… e mais %d tipos", static_cast<int>( abates.size() - 40 ) ).c_str() );
+                ui_estilo::suave( string_format( _d( "… e mais %d tipos" ), static_cast<int>( abates.size() - 40 ) ).c_str() );
             }
             for( const std::string &n : kt.npc_kills ) {
                 ImGui::PushStyleColor( ImGuiCol_Text, ImVec4( 0.9f, 0.6f, 0.9f, 1.0f ) );
@@ -166,24 +167,24 @@ void resumo( avatar &u )
         // ---- Direita: conquistas, condutas, pontuação ----
         if( ImGui::BeginChild( "dir", ImVec2( 0.0f, alt ), ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding ) ) {
             const float lw = ui_dialogos::largura_dobra( ImGui::GetContentRegionAvail().x );
-            titulo( "Conquistas desta jornada" );
+            titulo( _d( "Conquistas desta jornada" ) );
             if( !conq.is_enabled() ) {
-                ui_estilo::suave( "Desligadas (personagem de depuração)." );
+                ui_estilo::suave( _d( "Desligadas (personagem de depuração)." ) );
             } else if( conquistas.empty() ) {
-                ui_estilo::suave( "Nenhuma desta vez." );
+                ui_estilo::suave( _d( "Nenhuma desta vez." ) );
             }
             for( const std::string &c : conquistas ) {
                 ui_estilo::pilula( c.c_str(), tema.fundo_suave, tema.texto_claro );
             }
             if( !condutas.empty() ) {
-                titulo( "Condutas" );
+                titulo( _d( "Condutas" ) );
                 for( const std::string &c : condutas ) {
                     cataimgui::draw_colored_text( c, c_light_gray, lw );
                     ImGui::Spacing();
                 }
             }
             if( !pontos.empty() ) {
-                titulo( "Pontuação" );
+                titulo( _d( "Pontuação" ) );
                 for( const std::string &pt : pontos ) {
                     cataimgui::draw_colored_text( pt, c_light_gray, lw );
                 }
@@ -193,15 +194,15 @@ void resumo( avatar &u )
         ImGui::PopStyleVar();
         ImGui::PopStyleColor();
         ImGui::Spacing();
-        if( ui_estilo::botao_secundario( "Todas as mensagens", ImVec2( 0.0f, 0.0f ) ) ) {
+        if( ui_estilo::botao_secundario( _d( "Todas as mensagens" ), ImVec2( 0.0f, 0.0f ) ) ) {
             j.acao = "MENSAGENS";
         }
         ImGui::SameLine( 0.0f, 6.0f );
-        if( ui_estilo::botao_secundario( "Conquistas e pontuação completas", ImVec2( 0.0f, 0.0f ) ) ) {
+        if( ui_estilo::botao_secundario( _d( "Conquistas e pontuação completas" ), ImVec2( 0.0f, 0.0f ) ) ) {
             j.acao = "PONTOS";
         }
         ImGui::SameLine( ImGui::GetWindowContentRegionMax().x - 160.0f );
-        if( ui_estilo::botao_principal( "Continuar", tema, ImVec2( 160.0f, 0.0f ) ) ) {
+        if( ui_estilo::botao_principal( _d( "Continuar" ), tema, ImVec2( 160.0f, 0.0f ) ) ) {
             fechar = true;
         }
     };

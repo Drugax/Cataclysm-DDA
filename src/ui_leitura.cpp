@@ -1,4 +1,5 @@
 #include "ui_leitura.h"
+#include "traducao_doug.h"
 
 #include <imgui/imgui.h>
 #include <imgui/imgui_internal.h>
@@ -42,15 +43,15 @@ const char *nome_grupo( grupo g )
 {
     switch( g ) {
         case grupo::ensina:
-            return "Ensina algo para você";
+            return _d( "Ensina algo para você" );
         case grupo::diversao:
-            return "Só diversão";
+            return _d( "Só diversão" );
         case grupo::sabe_tudo:
-            return "Você já aprendeu tudo destes";
+            return _d( "Você já aprendeu tudo destes" );
         case grupo::desconhecido:
-            return "Nunca abertos (o que ensinam é um mistério)";
+            return _d( "Nunca abertos (o que ensinam é um mistério)" );
         case grupo::nao_da:
-            return "Não dá para ler agora";
+            return _d( "Não dá para ler agora" );
     }
     return "";
 }
@@ -111,7 +112,7 @@ livro montar( avatar &u, const item_location &loc, const std::string &onde )
         if( l.g != grupo::nao_da ) {
             l.g = grupo::ensina;
         }
-        l.habilidade = "ensina uma magia";
+        l.habilidade = _d( "ensina uma magia" );
         return l;
     }
     const islot_book &b = *it.type->book;
@@ -122,9 +123,9 @@ livro montar( avatar &u, const item_location &loc, const std::string &onde )
             const int atual = nivel.knowledgeLevel();
             if( nivel.can_train() && atual < b.level ) {
                 ensina = true;
-                l.habilidade = string_format( "%s até %d (você tem %d)", b.skill->name(), b.level, atual );
+                l.habilidade = string_format( _d( "%s até %d (você tem %d)" ), b.skill->name(), b.level, atual );
             } else {
-                l.habilidade = string_format( "%s até %d (você já tem %d)", b.skill->name(), b.level, atual );
+                l.habilidade = string_format( _d( "%s até %d (você já tem %d)" ), b.skill->name(), b.level, atual );
             }
         }
         for( const islot_book::recipe_with_description_t &r : b.recipes ) {
@@ -156,7 +157,7 @@ std::vector<livro> juntar( avatar &u )
     for( item_location &loc : u.all_items_loc() ) {
         if( loc && !loc->is_null() && e_livro( *loc ) ) {
             const std::string onde = loc.has_parent() ? remove_color_tags( loc.parent_item()->tname( 1,
-                                     false ) ) : std::string( "com você" );
+                                     false ) ) : std::string( _d( "com você" ) );
             r.push_back( montar( u, loc, onde ) );
         }
     }
@@ -166,7 +167,7 @@ std::vector<livro> juntar( avatar &u )
         if( !here.inbounds( p ) || !u.sees( here, p ) ) {
             continue;
         }
-        const std::string onde = "chão · " + direcao( ( p - eu ).xy() );
+        const std::string onde = _d( "chão · " ) + direcao( ( p - eu ).xy() );
         for( item &it : here.i_at( p ) ) {
             item_location loc( map_cursor( p ), &it );
             if( e_livro( it ) ) {
@@ -195,7 +196,7 @@ class leitura_janela : public cataimgui::window
 {
     public:
         leitura_janela( avatar &personagem, std::vector<livro> lista ) :
-            cataimgui::window( "Ler", ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoNavInputs |
+            cataimgui::window( _d( "Ler" ), ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoNavInputs |
                                ImGuiWindowFlags_NoNavFocus ),
             u( personagem ), livros( std::move( lista ) ) {
             ctxt = input_context( "default", keyboard_mode::keychar );
@@ -261,10 +262,10 @@ class leitura_janela : public cataimgui::window
 
         void draw_controls() override {
             ImGui::PushStyleColor( ImGuiCol_Text, tema_ler.texto_claro );
-            ImGui::TextUnformatted( "O que você quer ler?" );
+            ImGui::TextUnformatted( _d( "O que você quer ler?" ) );
             ImGui::PopStyleColor();
             ImGui::SameLine();
-            ui_estilo::suave( "ler ensina habilidades e receitas, e alguns livros só divertem" );
+            ui_estilo::suave( _d( "ler ensina habilidades e receitas, e alguns livros só divertem" ) );
             draw_filter( ctxt, filtrando );
             ImGui::Spacing();
             const std::vector<size_t> vis = visiveis();
@@ -275,8 +276,8 @@ class leitura_janela : public cataimgui::window
             ImGui::PushStyleVar( ImGuiStyleVar_CellPadding, ImVec2( 10.0f, 0.0f ) );
             ImGui::PushStyleColor( ImGuiCol_ChildBg, ui_estilo::cor_cartao );
             if( ImGui::BeginTable( "colunas", 2, ImGuiTableFlags_Resizable ) ) {
-                ImGui::TableSetupColumn( "Lista", ImGuiTableColumnFlags_WidthStretch, 0.6f );
-                ImGui::TableSetupColumn( "Detalhes", ImGuiTableColumnFlags_WidthStretch, 0.4f );
+                ImGui::TableSetupColumn( _d( "Lista" ), ImGuiTableColumnFlags_WidthStretch, 0.6f );
+                ImGui::TableSetupColumn( _d( "Detalhes" ), ImGuiTableColumnFlags_WidthStretch, 0.4f );
                 ImGui::TableNextRow();
                 ImGui::TableSetColumnIndex( 0 );
                 ImGui::PushStyleVar( ImGuiStyleVar_WindowPadding, ImVec2( 10.0f, 8.0f ) );
@@ -301,8 +302,8 @@ class leitura_janela : public cataimgui::window
             ImGui::PopStyleColor();
             ImGui::PopStyleVar();
             ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
-            ImGui::TextWrapped( "Setas ou 8/2: escolher  ·  Enter, Espaço ou 5: ler  ·  clique duplo: ler  ·  "
-                                "%s: buscar  ·  Esc: fechar", ctxt.get_desc( "FILTER" ).c_str() );
+            ImGui::TextWrapped( _d( "Setas ou 8/2: escolher  ·  Enter, Espaço ou 5: ler  ·  clique duplo: ler  ·  "
+                                "%s: buscar  ·  Esc: fechar" ), ctxt.get_desc( "FILTER" ).c_str() );
             ImGui::PopStyleColor();
         }
 
@@ -331,7 +332,7 @@ class leitura_janela : public cataimgui::window
 
         void desenhar_lista( const std::vector<size_t> &vis ) {
             if( vis.empty() ) {
-                ui_estilo::suave( "Nenhum livro com você nem no chão em volta." );
+                ui_estilo::suave( _d( "Nenhum livro com você nem no chão em volta." ) );
                 return;
             }
             const float alt_linha = std::max( ImGui::GetTextLineHeight() * 2.0f + 12.0f, lado_icone + 14.0f );
@@ -394,15 +395,15 @@ class leitura_janela : public cataimgui::window
                     sub = l.motivo;
                     cor_sub = ui_estilo::cor_falta;
                 } else if( !l.conhecido ) {
-                    sub = "?  leia para descobrir o que ensina";
+                    sub = _d( "?  leia para descobrir o que ensina" );
                 } else {
                     sub = l.habilidade;
                     if( l.receitas_novas > 0 ) {
-                        sub += ( sub.empty() ? "" : "  ·  " ) + string_format( "%d %s nova%s", l.receitas_novas,
+                        sub += ( sub.empty() ? "" : "  ·  " ) + string_format( _d( "%d %s nova%s" ), l.receitas_novas,
                                 l.receitas_novas == 1 ? "receita" : "receitas", l.receitas_novas == 1 ? "" : "s" );
                     }
                     if( l.alegria != 0 ) {
-                        sub += ( sub.empty() ? "" : "  ·  " ) + string_format( "alegria %+d", l.alegria );
+                        sub += ( sub.empty() ? "" : "  ·  " ) + string_format( _d( "alegria %+d" ), l.alegria );
                     }
                     if( l.g == grupo::ensina ) {
                         cor_sub = tema_ler.destaque_claro;
@@ -436,7 +437,7 @@ class leitura_janela : public cataimgui::window
             ImGui::Spacing();
             if( l.g == grupo::nao_da ) {
                 ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_falta );
-                ImGui::TextWrapped( "Não dá para ler agora: %s", l.motivo.c_str() );
+                ImGui::TextWrapped( _d( "Não dá para ler agora: %s" ), l.motivo.c_str() );
                 ImGui::PopStyleColor();
                 ImGui::Spacing();
             }
@@ -446,17 +447,17 @@ class leitura_janela : public cataimgui::window
                 ImGui::TextWrapped( "%s", v.c_str() );
             };
             if( !l.conhecido ) {
-                ImGui::TextWrapped( "Você nunca abriu este livro. Lendo um pouco você descobre o que ele ensina." );
+                ImGui::TextWrapped( "%s", _d( "Você nunca abriu este livro. Lendo um pouco você descobre o que ele ensina." ) );
             } else {
                 if( !l.habilidade.empty() ) {
-                    linha( "Ensina", l.habilidade );
+                    linha( _d( "Ensina" ), l.habilidade );
                 }
                 if( l.receitas_novas > 0 ) {
-                    linha( "Receitas", string_format( "%d que você ainda não sabe", l.receitas_novas ) );
+                    linha( _d( "Receitas" ), string_format( _d( "%d que você ainda não sabe" ), l.receitas_novas ) );
                 }
-                linha( "Alegria", l.alegria == 0 ? std::string( "nenhuma" ) : string_format( "%+d", l.alegria ) );
+                linha( _d( "Alegria" ), l.alegria == 0 ? std::string( "nenhuma" ) : string_format( "%+d", l.alegria ) );
                 if( !l.capitulo.empty() ) {
-                    linha( "Um capítulo", l.capitulo + ( l.capitulo_lento ? "  (difícil para você: demora mais)" : "" ) );
+                    linha( _d( "Um capítulo" ), l.capitulo + ( l.capitulo_lento ? _d( "  (difícil para você: demora mais)" ) : "" ) );
                 }
             }
             if( !l.descricao.empty() ) {
@@ -467,7 +468,7 @@ class leitura_janela : public cataimgui::window
             }
             ImGui::Spacing();
             ImGui::BeginDisabled( l.g == grupo::nao_da );
-            if( ui_estilo::botao_principal( "Ler", tema_ler, ImVec2( 220.0f, 0.0f ) ) ) {
+            if( ui_estilo::botao_principal( _d( "Ler" ), tema_ler, ImVec2( 220.0f, 0.0f ) ) ) {
                 confirmar( i );
             }
             ImGui::EndDisabled();
@@ -481,7 +482,7 @@ item_location leitura_ui::escolher()
     avatar &u = get_avatar();
     std::vector<livro> lista = juntar( u );
     if( lista.empty() ) {
-        popup( "Você não tem nada para ler, e não há livros por perto." );
+        popup( _d( "Você não tem nada para ler, e não há livros por perto." ) );
         return item_location();
     }
     leitura_janela janela( u, std::move( lista ) );

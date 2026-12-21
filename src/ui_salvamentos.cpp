@@ -1,4 +1,5 @@
 #include "ui_salvamentos.h"
+#include "traducao_doug.h"
 
 #include <imgui/imgui.h>
 #include <algorithm>
@@ -138,7 +139,7 @@ std::string data_real( int64_t t )
 std::string data_no_jogo()
 {
     const time_point agora = calendar::turn;
-    return string_format( "%s, dia %d  ·  %s", calendar::name_season( season_of_year( agora ) ),
+    return string_format( _d( "%s, dia %d  ·  %s" ), calendar::name_season( season_of_year( agora ) ),
                           day_of_season<int>( agora ) + 1, to_string_time_of_day( agora ) );
 }
 
@@ -341,14 +342,14 @@ bool restaurar( const espaco &e )
             // Outro disco ou arquivo preso: copia e apaga.
             ec.clear();
             if( !copiar_pasta( mundo, antes ) ) {
-                popup( "Não consegui guardar o mundo atual antes de carregar. Nada foi mudado." );
+                popup( _d( "Não consegui guardar o mundo atual antes de carregar. Nada foi mudado." ) );
                 return false;
             }
             fs::remove_all( mundo, ec );
         }
     }
     if( !copiar_pasta( e.pasta / "mundo", mundo ) ) {
-        popup( "Não consegui copiar o jogo salvo de volta.  O mundo de antes está em\n%s",
+        popup( _d( "Não consegui copiar o jogo salvo de volta.  O mundo de antes está em\n%s" ),
                antes.u8string() );
         return false;
     }
@@ -413,13 +414,13 @@ std::string rotulo_tipo( const espaco &e )
 {
     switch( e.t ) {
         case salvamentos_ui::tipo::automatico:
-            return "Salvamento automático";
+            return _d( "Salvamento automático" );
         case salvamentos_ui::tipo::rapido:
-            return "Salvamento rápido";
+            return _d( "Salvamento rápido" );
         case salvamentos_ui::tipo::manual:
             break;
     }
-    return e.nome.empty() ? std::string( "Salvo por você" ) : e.nome;
+    return e.nome.empty() ? std::string( _d( "Salvo por você" ) ) : e.nome;
 }
 
 enum class pedido_tela { nada, carregar, apagar, salvar_novo, salvar_sair };
@@ -443,17 +444,17 @@ std::pair<pedido_tela, int> tela( std::vector<espaco> &espacos, bool no_jogo )
     j.corpo = [&]() {
         ImGui::SetWindowFontScale( 1.4f );
         ImGui::PushStyleColor( ImGuiCol_Text, tema.texto_claro );
-        ImGui::TextUnformatted( "Jogos salvos" );
+        ImGui::TextUnformatted( _d( "Jogos salvos" ) );
         ImGui::PopStyleColor();
         ImGui::SetWindowFontScale( 1.0f );
-        ui_estilo::suave( "Automático, os 4 rápidos e os que você salvou, do mais novo para o mais velho." );
+        ui_estilo::suave( _d( "Automático, os 4 rápidos e os que você salvou, do mais novo para o mais velho." ) );
         if( no_jogo ) {
             ImGui::Spacing();
-            if( ui_estilo::botao_principal( "Salvar num espaço novo", tema, ImVec2( 230.0f, 0.0f ) ) ) {
+            if( ui_estilo::botao_principal( _d( "Salvar num espaço novo" ), tema, ImVec2( 230.0f, 0.0f ) ) ) {
                 pedido = pedido_tela::salvar_novo;
             }
             ImGui::SameLine( 0.0f, 10.0f );
-            if( ui_estilo::botao_secundario( "Salvar e sair do jogo", ImVec2( 200.0f, 0.0f ) ) ) {
+            if( ui_estilo::botao_secundario( _d( "Salvar e sair do jogo" ), ImVec2( 200.0f, 0.0f ) ) ) {
                 pedido = pedido_tela::salvar_sair;
             }
         }
@@ -462,8 +463,8 @@ std::pair<pedido_tela, int> tela( std::vector<espaco> &espacos, bool no_jogo )
         if( ImGui::BeginChild( "lista", ImVec2( 0.0f, ImGui::GetContentRegionAvail().y - rodape ), ImGuiChildFlags_None,
                                ImGuiWindowFlags_NoNavInputs ) ) {
             if( espacos.empty() ) {
-                ui_estilo::suave( no_jogo ? "Nenhum jogo salvo ainda. Use \"Salvar num espaço novo\"." :
-                                  "Nenhum jogo salvo ainda. Eles aparecem aqui depois do primeiro salvamento." );
+                ui_estilo::suave( no_jogo ? _d( "Nenhum jogo salvo ainda. Use \"Salvar num espaço novo\"." ) :
+                                  _d( "Nenhum jogo salvo ainda. Eles aparecem aqui depois do primeiro salvamento." ) );
             }
             salvamentos_ui::tipo grupo_anterior = salvamentos_ui::tipo::manual;
             for( int i = 0; i < static_cast<int>( espacos.size() ); ++i ) {
@@ -471,8 +472,8 @@ std::pair<pedido_tela, int> tela( std::vector<espaco> &espacos, bool no_jogo )
                 if( i == 0 || e.t != grupo_anterior ) {
                     grupo_anterior = e.t;
                     ImGui::Spacing();
-                    ui_estilo::suave( e.t == salvamentos_ui::tipo::automatico ? "AUTOMÁTICO" :
-                                      e.t == salvamentos_ui::tipo::rapido ? "RÁPIDOS" : "SALVOS POR VOCÊ" );
+                    ui_estilo::suave( e.t == salvamentos_ui::tipo::automatico ? _d( "AUTOMÁTICO" ) :
+                                      e.t == salvamentos_ui::tipo::rapido ? _d( "RÁPIDOS" ) : _d( "SALVOS POR VOCÊ" ) );
                 }
                 const bool eh = i == sel;
                 ImGui::PushID( i );
@@ -490,21 +491,21 @@ std::pair<pedido_tela, int> tela( std::vector<espaco> &espacos, bool no_jogo )
                     ImGui::SetWindowFontScale( 1.0f );
                     ImGui::Text( "%s", e.personagem.c_str() );
                     ImGui::SameLine( 0.0f, 6.0f );
-                    ui_estilo::suave( ( "·  mundo " + e.mundo ).c_str() );
-                    ImGui::Text( "No jogo: %s", e.data_jogo.c_str() );
-                    ui_estilo::suave( string_format( "Salvo em %s  ·  %.0f MB", data_real( e.quando ),
+                    ui_estilo::suave( ( _d( "·  mundo " ) + e.mundo ).c_str() );
+                    ImGui::Text( _d( "No jogo: %s" ), e.data_jogo.c_str() );
+                    ui_estilo::suave( string_format( _d( "Salvo em %s  ·  %.0f MB" ), data_real( e.quando ),
                                                      static_cast<double>( e.bytes ) / ( 1024.0 * 1024.0 ) ).c_str() );
                     if( no_jogo && ( e.personagem != personagem_atual || e.mundo != mundo_atual ) ) {
-                        ui_estilo::suave( "(outro personagem ou mundo)" );
+                        ui_estilo::suave( _d( "(outro personagem ou mundo)" ) );
                     }
                     ImGui::Spacing();
-                    if( ui_estilo::botao_principal( "Carregar", tema, ImVec2( 120.0f, 0.0f ) ) ) {
+                    if( ui_estilo::botao_principal( _d( "Carregar" ), tema, ImVec2( 120.0f, 0.0f ) ) ) {
                         sel = i;
                         pedido = pedido_tela::carregar;
                     }
                     ImGui::SameLine( 0.0f, 8.0f );
                     ImGui::PushStyleColor( ImGuiCol_ButtonHovered, ImVec4( 0.55f, 0.16f, 0.14f, 1.0f ) );
-                    if( ui_estilo::botao_secundario( "Apagar", ImVec2( 90.0f, 0.0f ) ) ) {
+                    if( ui_estilo::botao_secundario( _d( "Apagar" ), ImVec2( 90.0f, 0.0f ) ) ) {
                         sel = i;
                         pedido = pedido_tela::apagar;
                     }
@@ -525,7 +526,7 @@ std::pair<pedido_tela, int> tela( std::vector<espaco> &espacos, bool no_jogo )
             rolar = false;
         }
         ImGui::EndChild();
-        ui_estilo::suave( "8/2: escolher  ·  5 ou Enter: carregar  ·  x: apagar  ·  Esc: fechar" );
+        ui_estilo::suave( _d( "8/2: escolher  ·  5 ou Enter: carregar  ·  x: apagar  ·  Esc: fechar" ) );
     };
     while( pedido == pedido_tela::nada ) {
         const int ch = j.proxima_tecla();
@@ -598,10 +599,10 @@ std::optional<std::string> escolher_mundo( const std::vector<espaco> &todos )
     j.corpo = [&]() {
         ImGui::SetWindowFontScale( 1.4f );
         ImGui::PushStyleColor( ImGuiCol_Text, tema.texto_claro );
-        ImGui::TextUnformatted( "Jogos salvos" );
+        ImGui::TextUnformatted( _d( "Jogos salvos" ) );
         ImGui::PopStyleColor();
         ImGui::SetWindowFontScale( 1.0f );
-        ui_estilo::suave( "Escolha o mundo." );
+        ui_estilo::suave( _d( "Escolha o mundo." ) );
         ImGui::Spacing();
         for( int i = 0; i < static_cast<int>( mundos.size() ); ++i ) {
             const mundo_info &m = mundos[i];
@@ -616,9 +617,9 @@ std::optional<std::string> escolher_mundo( const std::vector<espaco> &todos )
                 for( const std::string &p : m.personagens ) {
                     nomes += ( nomes.empty() ? "" : ", " ) + p;
                 }
-                ImGui::Text( "%d jogo(s) salvo(s)  ·  %s", m.quantos, nomes.c_str() );
-                ui_estilo::suave( ( "Último: " + data_real( m.ultimo ) ).c_str() );
-                if( ui_estilo::botao_principal( "Ver", tema, ImVec2( 100.0f, 0.0f ) ) ) {
+                ImGui::Text( _d( "%d jogo(s) salvo(s)  ·  %s" ), m.quantos, nomes.c_str() );
+                ui_estilo::suave( ( _d( "Último: " ) + data_real( m.ultimo ) ).c_str() );
+                if( ui_estilo::botao_principal( _d( "Ver" ), tema, ImVec2( 100.0f, 0.0f ) ) ) {
                     sel = i;
                     escolheu = true;
                 }
@@ -630,7 +631,7 @@ std::optional<std::string> escolher_mundo( const std::vector<espaco> &todos )
             }
         }
         ImGui::Spacing();
-        ui_estilo::suave( "8/2: escolher  ·  5 ou Enter: ver  ·  Esc: voltar" );
+        ui_estilo::suave( _d( "8/2: escolher  ·  5 ou Enter: ver  ·  Esc: voltar" ) );
     };
     while( !escolheu ) {
         const int ch = j.proxima_tecla();
@@ -664,7 +665,7 @@ std::vector<espaco> so_do_mundo( std::vector<espaco> todos, const std::string &m
 
 bool confirmar_apagar( const espaco &e )
 {
-    return query_yn( string_format( "Apagar o jogo salvo \"%s\" (%s, %s)?  Não dá para desfazer.",
+    return query_yn( string_format( _d( "Apagar o jogo salvo \"%s\" (%s, %s)?  Não dá para desfazer." ),
                                     rotulo_tipo( e ), e.personagem, data_real( e.quando ) ) );
 }
 
@@ -725,7 +726,7 @@ bool salvamentos_ui::salvar_espaco( tipo t, const std::string &nome )
     ec.clear();
     if( !copiar_pasta( fs::path( w->folder_path() ), temporaria / "mundo" ) ) {
         fs::remove_all( temporaria, ec );
-        add_msg( m_bad, "Não consegui copiar o jogo para o espaço de salvamento." );
+        add_msg( m_bad, _d( "Não consegui copiar o jogo para o espaço de salvamento." ) );
         return false;
     }
     e.bytes = tamanho( temporaria / "mundo" );
@@ -734,13 +735,13 @@ bool salvamentos_ui::salvar_espaco( tipo t, const std::string &nome )
     ec.clear();
     fs::rename( temporaria, destino, ec );
     if( ec ) {
-        add_msg( m_bad, "Não consegui terminar o salvamento no espaço." );
+        add_msg( m_bad, _d( "Não consegui terminar o salvamento no espaço." ) );
         return false;
     }
     if( t == tipo::manual ) {
-        add_msg( m_good, "Jogo salvo no espaço \"%s\".", nome.empty() ? std::string( "sem nome" ) : nome );
+        add_msg( m_good, _d( "Jogo salvo no espaço \"%s\"." ), nome.empty() ? std::string( _d( "sem nome" ) ) : nome );
     } else if( t == tipo::rapido ) {
-        add_msg( m_good, "Salvamento rápido feito." );
+        add_msg( m_good, _d( "Salvamento rápido feito." ) );
     }
     return true;
 }
@@ -761,14 +762,14 @@ void salvamentos_ui::abrir_no_jogo()
             return;
         }
         if( r.first == pedido_tela::salvar_novo ) {
-            const std::optional<std::string> nome = ui_dialogos::digitar( "Salvar num espaço novo",
-                                                    "Um nome para lembrar (opcional):", get_avatar().get_name() + " — " + data_no_jogo(), 60, false,
+            const std::optional<std::string> nome = ui_dialogos::digitar( _d( "Salvar num espaço novo" ),
+                                                    _d( "Um nome para lembrar (opcional):" ), get_avatar().get_name() + " — " + data_no_jogo(), 60, false,
                                                     std::string() );
             if( !nome ) {
                 continue;
             }
             static_popup aviso;
-            aviso.message( "%s", "Salvando o jogo…" );
+            aviso.message( "%s", _d( "Salvando o jogo…" ) );
             ui_manager::redraw();
             refresh_display();
             if( g->save() ) {
@@ -795,7 +796,7 @@ void salvamentos_ui::abrir_no_jogo()
             continue;
         }
         if( r.first == pedido_tela::carregar ) {
-            if( !query_yn( string_format( "Carregar \"%s\" (%s, %s)?\nO que aconteceu desde o último salvamento será perdido.",
+            if( !query_yn( string_format( _d( "Carregar \"%s\" (%s, %s)?\nO que aconteceu desde o último salvamento será perdido." ),
                                           rotulo_tipo( e ), e.personagem, e.data_jogo ) ) ) {
                 continue;
             }
@@ -818,7 +819,7 @@ bool salvamentos_ui::aplicar_pendente()
     const std::optional<espaco> e = ler_info( fs::u8path( pendente ) );
     pendente.clear();
     if( !e ) {
-        popup( "O jogo salvo escolhido não foi encontrado." );
+        popup( _d( "O jogo salvo escolhido não foi encontrado." ) );
         return false;
     }
     return restaurar( *e );
@@ -857,7 +858,7 @@ bool salvamentos_ui::escolher_no_menu( std::string &mundo, std::string &save_id 
                 continue;
             }
             if( r.first == pedido_tela::carregar ) {
-                if( !query_yn( string_format( "Carregar \"%s\" (%s, %s)?\nO mundo \"%s\" volta a ficar como estava nesse momento.",
+                if( !query_yn( string_format( _d( "Carregar \"%s\" (%s, %s)?\nO mundo \"%s\" volta a ficar como estava nesse momento." ),
                                               rotulo_tipo( e ), e.personagem, e.data_jogo, e.mundo ) ) ) {
                     continue;
                 }

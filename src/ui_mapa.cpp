@@ -1,4 +1,5 @@
 #include "ui_mapa.h"
+#include "traducao_doug.h"
 
 #include <imgui/imgui.h>
 #include <imgui/imgui_internal.h>
@@ -46,23 +47,23 @@ std::string direcao( int dx, int dy )
 std::string nome_nivel( int z )
 {
     if( z == 0 ) {
-        return "nível do chão";
+        return _d( "nível do chão" );
     }
     if( z > 0 ) {
-        return z == 1 ? "1 nível acima do chão" : string_format( "%d níveis acima do chão", z );
+        return z == 1 ? _d( "1 nível acima do chão" ) : string_format( _d( "%d níveis acima do chão" ), z );
     }
-    return z == -1 ? "1 nível abaixo do chão" : string_format( "%d níveis abaixo do chão", -z );
+    return z == -1 ? _d( "1 nível abaixo do chão" ) : string_format( _d( "%d níveis abaixo do chão" ), -z );
 }
 
 std::string texto_visao( om_vision_level v )
 {
     switch( v ) {
         case om_vision_level::vague:
-            return "Você só distingue detalhes vagos daqui.";
+            return _d( "Você só distingue detalhes vagos daqui." );
         case om_vision_level::outlines:
-            return "Você só distingue os contornos daqui.";
+            return _d( "Você só distingue os contornos daqui." );
         case om_vision_level::details:
-            return "Você distingue alguns detalhes daqui.";
+            return _d( "Você distingue alguns detalhes daqui." );
         default:
             return std::string();
     }
@@ -126,7 +127,7 @@ class janela_mapa : public cataimgui::window
             // Título e, se for para escolher um ponto, o pedido.
             ImGui::PushStyleColor( ImGuiCol_Text, tema_mapa.texto_claro );
             ImGui::SetWindowFontScale( 1.2f );
-            ImGui::TextUnformatted( "Mapa-múndi" );
+            ImGui::TextUnformatted( _d( "Mapa-múndi" ) );
             ImGui::SetWindowFontScale( 1.0f );
             ImGui::PopStyleColor();
             ImGui::SameLine();
@@ -135,7 +136,7 @@ class janela_mapa : public cataimgui::window
                 ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_falta );
                 ImGui::TextWrapped( "%s", remove_color_tags( dados.message ).c_str() );
                 ImGui::PopStyleColor();
-                if( ui_estilo::botao_principal( "Escolher este lugar", tema_mapa ) ) {
+                if( ui_estilo::botao_principal( _d( "Escolher este lugar" ), tema_mapa ) ) {
                     acao = "CONFIRM";
                 }
             }
@@ -155,8 +156,8 @@ class janela_mapa : public cataimgui::window
             ImGui::Separator();
             ui_estilo::suave( remove_color_tags( display::overmap_position_text( curs ) ).c_str() );
             ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
-            ImGui::TextWrapped( "Setas ou numpad: mover  ·  clique: marcar  ·  botão direito: ações  ·  roda: zoom  ·  "
-                                "Esc: fechar" );
+            ImGui::TextWrapped( "%s", _d( "Setas ou numpad: mover  ·  clique: marcar  ·  botão direito: ações  ·  roda: zoom  ·  "
+                                "Esc: fechar" ) );
             ImGui::PopStyleColor();
 
             desenhar_menu( curs );
@@ -191,7 +192,7 @@ class janela_mapa : public cataimgui::window
                     ImGui::GetWindowDrawList()->AddText( ImVec2( b.x - tt.x - 8.0f, ( a.y + b.y - tt.y ) * 0.5f ),
                                                          ImGui::GetColorU32( ui_estilo::cor_suave ), t.c_str() );
                 } else if( ImGui::IsItemHovered() ) {
-                    ImGui::SetTooltip( "Tecla: %s", t.c_str() );
+                    ImGui::SetTooltip( _d( "Tecla: %s" ), t.c_str() );
                 }
             }
             if( r ) {
@@ -211,7 +212,7 @@ class janela_mapa : public cataimgui::window
             const om_vision_level visao = overmap_buffer.seen( curs );
             std::string nome;
             if( visao == om_vision_level::unseen ) {
-                nome = "Lugar não explorado";
+                nome = _d( "Lugar não explorado" );
             } else {
                 const oter_t &ter = overmap_buffer.ter( curs ).obj();
                 if( ter.blends_adjacent( visao ) ) {
@@ -243,13 +244,13 @@ class janela_mapa : public cataimgui::window
             ImGui::PopStyleColor();
             const int dist = rl_dist( curs.xy(), orig.xy() );
             if( dist == 0 && curs.z() == orig.z() ) {
-                ui_estilo::suave( "Você está aqui." );
+                ui_estilo::suave( _d( "Você está aqui." ) );
             } else {
-                const std::string longe = dist == 0 ? std::string( "bem aqui" ) :
+                const std::string longe = dist == 0 ? std::string( _d( "bem aqui" ) ) :
                                           string_format( "%d %s · %s · %s", dist, dist == 1 ? "quadrado" : "quadrados",
                                                   length_to_string_approx( dist * 24_meter ),
                                                   direcao( curs.x() - orig.x(), curs.y() - orig.y() ) );
-                ui_estilo::suave( ( "De você: " + longe ).c_str() );
+                ui_estilo::suave( ( _d( "De você: " ) + longe ).c_str() );
             }
             ImGui::EndGroup();
             const std::string vis = texto_visao( visao );
@@ -270,30 +271,30 @@ class janela_mapa : public cataimgui::window
                 ImGui::Spacing();
                 const bool perigo = overmap_buffer.is_marked_dangerous( curs );
                 ImGui::PushStyleColor( ImGuiCol_Text, perigo ? ui_estilo::cor_falta : tema_mapa.texto_claro );
-                ImGui::TextWrapped( "%s %s", perigo ? "Perigo:" : "Nota:",
+                ImGui::TextWrapped( "%s %s", perigo ? _d( "Perigo:" ) : _d( "Nota:" ),
                                     remove_color_tags( overmap_buffer.note( curs ) ).c_str() );
                 ImGui::PopStyleColor();
                 if( perigo ) {
-                    ui_estilo::suave( string_format( "raio de perigo: %d", overmap_buffer.note_danger_radius( curs ) ).c_str() );
+                    ui_estilo::suave( string_format( _d( "raio de perigo: %d" ), overmap_buffer.note_danger_radius( curs ) ).c_str() );
                 }
             }
             // Missões com alvo aqui, e distância até o objetivo.
             for( mission *m : u.get_active_missions() ) {
                 if( m != nullptr && m->get_target() == curs ) {
                     ImGui::PushStyleColor( ImGuiCol_Text, tema_mapa.texto_claro );
-                    ImGui::TextWrapped( "Missão: %s", remove_color_tags( m->name() ).c_str() );
+                    ImGui::TextWrapped( _d( "Missão: %s" ), remove_color_tags( m->name() ).c_str() );
                     ImGui::PopStyleColor();
                 }
             }
             const tripoint_abs_omt alvo = u.get_active_mission_target();
             if( !alvo.is_invalid() && alvo != curs ) {
                 const int d = rl_dist( curs, alvo );
-                std::string t = string_format( "Até o objetivo da missão: %d quadrados (%s)", d,
+                std::string t = string_format( _d( "Até o objetivo da missão: %d quadrados (%s)" ), d,
                                                length_to_string_approx( d * 24_meter ) );
                 if( alvo.z() > orig.z() ) {
-                    t += ", acima";
+                    t += _d( ", acima" );
                 } else if( alvo.z() < orig.z() ) {
-                    t += ", abaixo";
+                    t += _d( ", abaixo" );
                 }
                 ui_estilo::suave( t.c_str() );
             }
@@ -302,31 +303,31 @@ class janela_mapa : public cataimgui::window
 
         void cartao_rota( avatar &u, const tripoint_abs_omt &curs ) {
             ui_estilo::comecar_cartao( "rota", !u.omt_path.empty(), tema_mapa );
-            titulo_cartao( "Rota" );
+            titulo_cartao( _d( "Rota" ) );
             if( u.omt_path.empty() ) {
                 ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
-                ImGui::TextWrapped( "Nenhuma rota. Marque um lugar no mapa e toque em \"Traçar rota até aqui\"." );
+                ImGui::TextWrapped( "%s", _d( "Nenhuma rota. Marque um lugar no mapa e toque em \"Traçar rota até aqui\"." ) );
                 ImGui::PopStyleColor();
-                if( ui_estilo::botao_principal( "Traçar rota até aqui", tema_mapa ) ) {
+                if( ui_estilo::botao_principal( _d( "Traçar rota até aqui" ), tema_mapa ) ) {
                     acao = "CHOOSE_DESTINATION";
                 }
             } else {
                 const tripoint_abs_omt destino = u.omt_path.front();
                 const int passos = static_cast<int>( u.omt_path.size() );
-                ImGui::Text( "Destino a %d %s pelo caminho (%s)", passos, passos == 1 ? "quadrado" : "quadrados",
+                ImGui::Text( _d( "Destino a %d %s pelo caminho (%s)" ), passos, passos == 1 ? "quadrado" : "quadrados",
                              length_to_string_approx( passos * 24_meter ).c_str() );
                 if( destino == curs ) {
-                    if( ui_estilo::botao_principal( "Viajar até aqui", tema_mapa ) ) {
+                    if( ui_estilo::botao_principal( _d( "Viajar até aqui" ), tema_mapa ) ) {
                         acao = "CHOOSE_DESTINATION";   // de novo no mesmo lugar = confirmar
                     }
                 } else {
-                    if( ui_estilo::botao_principal( "Ir para o destino", tema_mapa ) ) {
+                    if( ui_estilo::botao_principal( _d( "Ir para o destino" ), tema_mapa ) ) {
                         acao = "GO_TO_DESTINATION";
                     }
                     const float meia = ( ImGui::GetContentRegionAvail().x - 6.0f ) * 0.5f;
-                    botao( "Ver o destino", "CENTER_ON_DESTINATION", meia );
+                    botao( _d( "Ver o destino" ), "CENTER_ON_DESTINATION", meia );
                     ImGui::SameLine( 0.0f, 6.0f );
-                    botao( "Nova rota até aqui", "CHOOSE_DESTINATION", meia );
+                    botao( _d( "Nova rota até aqui" ), "CHOOSE_DESTINATION", meia );
                 }
             }
             ui_estilo::terminar_cartao();
@@ -334,33 +335,33 @@ class janela_mapa : public cataimgui::window
 
         void cartao_acoes( const tripoint_abs_omt &curs ) {
             ui_estilo::comecar_cartao( "acoes", false, tema_mapa );
-            titulo_cartao( "Ações" );
+            titulo_cartao( _d( "Ações" ) );
             const float meia = ( ImGui::GetContentRegionAvail().x - 6.0f ) * 0.5f;
             const bool tem_nota = overmap_buffer.has_note( curs );
-            botao( "Voltar para você", "CENTER", meia );
+            botao( _d( "Voltar para você" ), "CENTER", meia );
             ImGui::SameLine( 0.0f, 6.0f );
-            botao( "Olhar de perto", "look", meia );
-            botao( tem_nota ? "Editar nota" : "Nova nota", "CREATE_NOTE", meia );
+            botao( _d( "Olhar de perto" ), "look", meia );
+            botao( tem_nota ? _d( "Editar nota" ) : _d( "Nova nota" ), "CREATE_NOTE", meia );
             ImGui::SameLine( 0.0f, 6.0f );
             ImGui::BeginDisabled( !tem_nota );
-            botao( "Apagar nota", "DELETE_NOTE", meia );
+            botao( _d( "Apagar nota" ), "DELETE_NOTE", meia );
             ImGui::EndDisabled();
-            botao( "Marcar perigo", "MARK_DANGER", meia );
+            botao( _d( "Marcar perigo" ), "MARK_DANGER", meia );
             ImGui::SameLine( 0.0f, 6.0f );
-            botao( "Lista de notas", "LIST_NOTES", meia );
-            botao( "Buscar lugar", "SEARCH", meia );
+            botao( _d( "Lista de notas" ), "LIST_NOTES", meia );
+            botao( _d( "Buscar lugar" ), "SEARCH", meia );
             ImGui::SameLine( 0.0f, 6.0f );
-            botao( "Missões", "MISSIONS", meia );
+            botao( _d( "Missões" ), "MISSIONS", meia );
             // Nível e zoom.
             ImGui::Spacing();
             const float terco = ( ImGui::GetContentRegionAvail().x - 18.0f ) * 0.25f;
-            botao( "Subir", "LEVEL_UP", terco );
+            botao( _d( "Subir" ), "LEVEL_UP", terco );
             ImGui::SameLine( 0.0f, 6.0f );
-            botao( "Descer", "LEVEL_DOWN", terco );
+            botao( _d( "Descer" ), "LEVEL_DOWN", terco );
             ImGui::SameLine( 0.0f, 6.0f );
-            botao( "Zoom +", "zoom_in", terco );
+            botao( _d( "Zoom +" ), "zoom_in", terco );
             ImGui::SameLine( 0.0f, 6.0f );
-            botao( "Zoom -", "zoom_out", terco );
+            botao( _d( "Zoom -" ), "zoom_out", terco );
             ui_estilo::terminar_cartao();
         }
 
@@ -387,29 +388,29 @@ class janela_mapa : public cataimgui::window
 
         void cartao_camadas( avatar &u ) {
             ui_estilo::comecar_cartao( "camadas", false, tema_mapa );
-            titulo_cartao( "O que mostrar" );
+            titulo_cartao( _d( "O que mostrar" ) );
             const bool ao_ar_livre = get_map().is_outside( u.pos_bub() );
-            linha_camada( "Notas", nullptr, uistate.overmap_show_map_notes, "TOGGLE_MAP_NOTES" );
-            linha_camada( "Nomes das cidades", nullptr, uistate.overmap_show_city_labels, "TOGGLE_CITY_LABELS" );
-            linha_camada( "Hordas de zumbis", "Só as que você já viu.", uistate.overmap_show_hordes,
+            linha_camada( _d( "Notas" ), nullptr, uistate.overmap_show_map_notes, "TOGGLE_MAP_NOTES" );
+            linha_camada( _d( "Nomes das cidades" ), nullptr, uistate.overmap_show_city_labels, "TOGGLE_CITY_LABELS" );
+            linha_camada( _d( "Hordas de zumbis" ), _d( "Só as que você já viu." ), uistate.overmap_show_hordes,
                           "TOGGLE_HORDES" );
-            linha_camada( "Sinais no mapa", "Rota, missões, você e outros marcadores.",
+            linha_camada( _d( "Sinais no mapa" ), _d( "Rota, missões, você e outros marcadores." ),
                           uistate.overmap_show_overlays || uistate.overmap_blinking, "TOGGLE_OVERLAYS" );
-            linha_camada( "Piscar os sinais", nullptr, uistate.overmap_blinking, "TOGGLE_BLINKING" );
-            linha_camada( "Trilhas na floresta", nullptr, uistate.overmap_show_forest_trails,
+            linha_camada( _d( "Piscar os sinais" ), nullptr, uistate.overmap_blinking, "TOGGLE_BLINKING" );
+            linha_camada( _d( "Trilhas na floresta" ), nullptr, uistate.overmap_show_forest_trails,
                           "TOGGLE_FOREST_TRAILS" );
-            linha_camada( "Clima", "Só ao ar livre.", uistate.overmap_visible_weather, "TOGGLE_OVERMAP_WEATHER",
+            linha_camada( _d( "Clima" ), _d( "Só ao ar livre." ), uistate.overmap_visible_weather, "TOGGLE_OVERMAP_WEATHER",
                           ao_ar_livre );
-            linha_camada( "Lugares revelados por mapas", nullptr, uistate.overmap_show_revealed_omts,
+            linha_camada( _d( "Lugares revelados por mapas" ), nullptr, uistate.overmap_show_revealed_omts,
                           "TOGGLE_MAP_REVEALS" );
-            linha_camada( "Códigos de uso do terreno", nullptr, uistate.overmap_show_land_use_codes,
+            linha_camada( _d( "Códigos de uso do terreno" ), nullptr, uistate.overmap_show_land_use_codes,
                           "TOGGLE_LAND_USE_CODES" );
-            linha_camada( "Marcar este lugar como explorado", nullptr,
+            linha_camada( _d( "Marcar este lugar como explorado" ), nullptr,
                           overmap_buffer.is_explored( dados.cursor_pos ), "TOGGLE_EXPLORED" );
             ImGui::Spacing();
-            linha_camada( "Rolagem rápida", "Mover o cursor vários quadrados por vez.", uistate.overmap_fast_scroll,
+            linha_camada( _d( "Rolagem rápida" ), _d( "Mover o cursor vários quadrados por vez." ), uistate.overmap_fast_scroll,
                           "TOGGLE_FAST_SCROLL" );
-            linha_camada( "Viagem rápida", "Continua no mapa enquanto viaja.", uistate.overmap_fast_travel,
+            linha_camada( _d( "Viagem rápida" ), _d( "Continua no mapa enquanto viaja." ), uistate.overmap_fast_travel,
                           "TOGGLE_FAST_TRAVEL" );
             ui_estilo::terminar_cartao();
         }
@@ -438,13 +439,13 @@ class janela_mapa : public cataimgui::window
                     }
                 };
                 if( !dados.message.empty() ) {
-                    item( "Escolher este lugar", "CONFIRM" );
+                    item( _d( "Escolher este lugar" ), "CONFIRM" );
                 }
-                item( rota_aqui ? "Viajar até aqui" : "Traçar rota até aqui", "CHOOSE_DESTINATION" );
-                item( overmap_buffer.has_note( curs ) ? "Editar nota" : "Nova nota", "CREATE_NOTE" );
-                item( "Marcar perigo", "MARK_DANGER" );
-                item( "Olhar de perto", "look" );
-                item( "Voltar para você", "CENTER" );
+                item( rota_aqui ? _d( "Viajar até aqui" ) : _d( "Traçar rota até aqui" ), "CHOOSE_DESTINATION" );
+                item( overmap_buffer.has_note( curs ) ? _d( "Editar nota" ) : _d( "Nova nota" ), "CREATE_NOTE" );
+                item( _d( "Marcar perigo" ), "MARK_DANGER" );
+                item( _d( "Olhar de perto" ), "look" );
+                item( _d( "Voltar para você" ), "CENTER" );
                 ImGui::EndPopup();
             }
         }

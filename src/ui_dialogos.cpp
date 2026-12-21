@@ -1,4 +1,5 @@
 #include "ui_dialogos.h"
+#include "traducao_doug.h"
 
 #include "cursesport.h" // IWYU pragma: keep
 #if defined(TILES)
@@ -169,11 +170,11 @@ class janela_digitar : public cataimgui::window
             ImGui::Spacing();
             ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
             ImGui::AlignTextToFramePadding();
-            ImGui::TextUnformatted( "Enter: confirmar  ·  Esc: cancelar" );
+            ImGui::TextUnformatted( _d( "Enter: confirmar  ·  Esc: cancelar" ) );
             ImGui::PopStyleColor();
             const float lb = 110.0f;
             ImGui::SameLine( std::max( 0.0f, largura - lb * 2.0f - 8.0f ) + ImGui::GetStyle().WindowPadding.x );
-            if( ui_estilo::botao_secundario( "Cancelar", ImVec2( lb, 0.0f ) ) ) {
+            if( ui_estilo::botao_secundario( _d( "Cancelar" ), ImVec2( lb, 0.0f ) ) ) {
                 resposta = 2;
             }
             ImGui::SameLine( 0.0f, 8.0f );
@@ -248,10 +249,10 @@ class janela_mundos : public cataimgui::window
             const ui_estilo::tema &tema = ui_estilo::laranja;
             ImGui::SetWindowFontScale( 1.35f );
             ImGui::PushStyleColor( ImGuiCol_Text, tema.texto_claro );
-            ImGui::TextUnformatted( "Escolha o mundo" );
+            ImGui::TextUnformatted( _d( "Escolha o mundo" ) );
             ImGui::PopStyleColor();
             ImGui::SetWindowFontScale( 1.0f );
-            ui_estilo::suave( "O mundo guarda o mapa, os mods e as regras. Cada mundo pode ter vários personagens." );
+            ui_estilo::suave( _d( "O mundo guarda o mapa, os mods e as regras. Cada mundo pode ter vários personagens." ) );
             ImGui::Spacing();
             const float alt = ImGui::GetContentRegionAvail().y - ImGui::GetFrameHeightWithSpacing() - 6.0f;
             if( ImGui::BeginChild( "lista", ImVec2( 0.0f, alt ), ImGuiChildFlags_None,
@@ -291,9 +292,9 @@ class janela_mundos : public cataimgui::window
                     const float fs = ImGui::GetFontSize();
                     dl->AddText( ImGui::GetFont(), fs * 1.15f, ImVec2( a.x + 52.0f, a.y + 9.0f ),
                                  ImGui::GetColorU32( eh ? tema.texto_claro : ui_estilo::cor_texto ), m.nome.c_str() );
-                    std::string l2 = m.personagens == 0 ? std::string( "sem personagens" ) :
-                                     string_format( m.personagens == 1 ? "%d personagem" : "%d personagens", m.personagens );
-                    l2 += m.mods == 0 ? "  ·  sem mods" : string_format( m.mods == 1 ? "  ·  %d mod" : "  ·  %d mods", m.mods );
+                    std::string l2 = m.personagens == 0 ? std::string( _d( "sem personagens" ) ) :
+                                     string_format( m.personagens == 1 ? _d( "%d personagem" ) : _d( "%d personagens" ), m.personagens );
+                    l2 += m.mods == 0 ? _d( "  ·  sem mods" ) : string_format( m.mods == 1 ? _d( "  ·  %d mod" ) : _d( "  ·  %d mods" ), m.mods );
                     dl->AddText( ImVec2( a.x + 52.0f, a.y + 13.0f + fs * 1.15f ), ImGui::GetColorU32( ui_estilo::cor_suave ),
                                  l2.c_str() );
                     if( eh && rolar ) {
@@ -306,15 +307,15 @@ class janela_mundos : public cataimgui::window
             ImGui::EndChild();
             ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
             ImGui::AlignTextToFramePadding();
-            ImGui::TextUnformatted( "8/2: escolher  ·  Enter, Espaço ou 5: entrar  ·  Esc: voltar" );
+            ImGui::TextUnformatted( _d( "8/2: escolher  ·  Enter, Espaço ou 5: entrar  ·  Esc: voltar" ) );
             ImGui::PopStyleColor();
             const float lb = 110.0f;
             ImGui::SameLine( ImGui::GetWindowContentRegionMax().x - lb * 2.0f - 8.0f );
-            if( ui_estilo::botao_secundario( "Voltar", ImVec2( lb, 0.0f ) ) ) {
+            if( ui_estilo::botao_secundario( _d( "Voltar" ), ImVec2( lb, 0.0f ) ) ) {
                 escolhida = -1;
             }
             ImGui::SameLine( 0.0f, 8.0f );
-            if( ui_estilo::botao_principal( "Entrar", tema, ImVec2( lb, 0.0f ) ) ) {
+            if( ui_estilo::botao_principal( _d( "Entrar" ), tema, ImVec2( lb, 0.0f ) ) ) {
                 escolhida = marcada;
             }
         }
@@ -559,7 +560,7 @@ void anotar_desenho_estranho( const std::string &tipo, const std::string &id )
             out << antes << linha << "\n";
         }, nullptr );
     }
-    add_msg( m_info, "Anotado: esse desenho vai ser refeito." );
+    add_msg( m_info, _d( "Anotado: esse desenho vai ser refeito." ) );
 }
 
 void texto_longo( const std::string &titulo, const std::string &texto )
@@ -599,10 +600,10 @@ void texto_longo( const std::string &titulo, const std::string &texto )
         ImGui::Spacing();
         ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
         ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted( "8/2 ou PgUp/PgDn: rolar  ·  Esc ou Enter: continuar" );
+        ImGui::TextUnformatted( _d( "8/2 ou PgUp/PgDn: rolar  ·  Esc ou Enter: continuar" ) );
         ImGui::PopStyleColor();
         ImGui::SameLine( ImGui::GetWindowContentRegionMax().x - 140.0f );
-        if( ui_estilo::botao_principal( "Continuar", tema, ImVec2( 140.0f, 0.0f ) ) ) {
+        if( ui_estilo::botao_principal( _d( "Continuar" ), tema, ImVec2( 140.0f, 0.0f ) ) ) {
             fechar = true;
         }
     };
@@ -778,7 +779,7 @@ void ui_dialogos::reabrir_depois( const std::function<void()> &abrir )
     }
     uistate.open_menu = [abrir]() {
         if( g->is_hostile_nearby() != nullptr ) {
-            add_msg( m_info, "Tem perigo por perto: a tela não reabriu." );
+            add_msg( m_info, _d( "Tem perigo por perto: a tela não reabriu." ) );
             return;
         }
         abrir();

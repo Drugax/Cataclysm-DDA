@@ -1,4 +1,5 @@
 #include "ui_menu_mapa.h"
+#include "traducao_doug.h"
 #include "veh_type.h"
 #include "vehicle.h"
 #include "vpart_position.h"
@@ -220,7 +221,7 @@ class menu_janela : public cataimgui::window
             }
             ImGui::Separator();
             ImGui::PushStyleColor( ImGuiCol_Text, cor_texto_suave );
-            if( ImGui::Selectable( "Setas/8 2: marcar  ·  Espaço/5: escolher  ·  Esc: cancelar" ) ) {
+            if( ImGui::Selectable( _d( "Setas/8 2: marcar  ·  Espaço/5: escolher  ·  Esc: cancelar" ) ) ) {
                 cancelado = true;
             }
             retangulos.emplace_back( ImGui::GetItemRectMin(), ImGui::GetItemRectMax() );
@@ -304,7 +305,7 @@ static item *fabricacao_em( const tripoint_bub_ms &p )
 
 static std::string rotulo_continuar( const item &it )
 {
-    return string_format( "Continuar fabricando %s (%d%%)", remove_color_tags( it.get_making().result_name() ),
+    return string_format( _d( "Continuar fabricando %s (%d%%)" ), remove_color_tags( it.get_making().result_name() ),
                           static_cast<int>( it.item_counter / 100000 ) );
 }
 
@@ -358,49 +359,49 @@ static std::vector<opcao> montar_opcoes( const tripoint_bub_ms &alvo, std::strin
     }
 
     if( eh_aqui ) {
-        titulo = "Você";
+        titulo = _d( "Você" );
         if( !u.in_vehicle ) {
             if( here.has_flag( ter_furn_flag::TFLAG_GOES_DOWN, alvo ) ) {
-                opcoes.push_back( { escolha::descer, "Descer" } );
+                opcoes.push_back( { escolha::descer, _d( "Descer" ) } );
             }
             if( here.has_flag( ter_furn_flag::TFLAG_GOES_UP, alvo ) ) {
-                opcoes.push_back( { escolha::subir, "Subir" } );
+                opcoes.push_back( { escolha::subir, _d( "Subir" ) } );
             }
         }
         if( tem_zumbi_caido( here, alvo ) ) {
-            opcoes.push_back( { escolha::esmagar, "Esmagar a cabeça do zumbi caído" } );
+            opcoes.push_back( { escolha::esmagar, _d( "Esmagar a cabeça do zumbi caído" ) } );
         }
         if( u.get_thirst() > 0 && fonte_de_bebida( alvo ) ) {
-            opcoes.push_back( { escolha::beber_ate, "Beber até matar a sede" } );
+            opcoes.push_back( { escolha::beber_ate, _d( "Beber até matar a sede" ) } );
         }
         if( const item *em_progresso = fabricacao_em( alvo ) ) {
             opcoes.push_back( { escolha::continuar_fabricacao, rotulo_continuar( *em_progresso ) } );
         }
-        opcoes.push_back( { escolha::inventario, "Abrir o inventário" } );
+        opcoes.push_back( { escolha::inventario, _d( "Abrir o inventário" ) } );
         if( !here.i_at( alvo ).empty() ) {
-            opcoes.push_back( { escolha::pegar, "Pegar itens do chão" } );
+            opcoes.push_back( { escolha::pegar, _d( "Pegar itens do chão" ) } );
         }
-        opcoes.push_back( { escolha::examinar, "Examinar este lugar" } );
+        opcoes.push_back( { escolha::examinar, _d( "Examinar este lugar" ) } );
     } else if( pessoa != nullptr ) {
         titulo = pessoa->get_name();
         if( ao_lado ) {
-            opcoes.push_back( { escolha::interagir, "Conversar, trocar, pedir…" } );
+            opcoes.push_back( { escolha::interagir, _d( "Conversar, trocar, pedir…" ) } );
         } else {
-            opcoes.push_back( { escolha::andar, "Andar até " + pessoa->get_name() } );
+            opcoes.push_back( { escolha::andar, _d( "Andar até " ) + pessoa->get_name() } );
         }
     } else if( bicho != nullptr ) {
         titulo = remove_color_tags( bicho->name() );
         if( ao_lado ) {
-            opcoes.push_back( { escolha::atacar, "Atacar corpo a corpo" } );
+            opcoes.push_back( { escolha::atacar, _d( "Atacar corpo a corpo" ) } );
         }
         const item_location arma = u.get_wielded_item();
         if( arma && arma->is_gun() ) {
-            opcoes.push_back( { escolha::atirar, "Atirar" } );
+            opcoes.push_back( { escolha::atirar, _d( "Atirar" ) } );
         }
         if( u.sees( here, *bicho ) ) {
-            opcoes.push_back( { escolha::arremessar, "Arremessar algo nele…" } );
+            opcoes.push_back( { escolha::arremessar, _d( "Arremessar algo nele…" ) } );
         }
-        opcoes.push_back( { escolha::desenho_estranho, "Este desenho ficou estranho" } );
+        opcoes.push_back( { escolha::desenho_estranho, _d( "Este desenho ficou estranho" ) } );
     } else {
         titulo = remove_color_tags( here.name( alvo ) );
         // Peça de veículo (porta do carro…): o nome da peça, não o do chão embaixo dela.
@@ -413,14 +414,14 @@ static std::vector<opcao> montar_opcoes( const tripoint_bub_ms &alvo, std::strin
         }
         if( ao_lado ) {
             if( tem_zumbi_caido( here, alvo ) ) {
-                titulo = "Zumbi caído";
-                opcoes.push_back( { escolha::esmagar, "Esmagar a cabeça (para não levantar)" } );
+                titulo = _d( "Zumbi caído" );
+                opcoes.push_back( { escolha::esmagar, _d( "Esmagar a cabeça (para não levantar)" ) } );
             }
             if( here.open_door( u, alvo, dentro, true ) ) {
-                opcoes.push_back( { escolha::abrir_porta, "Abrir" } );
+                opcoes.push_back( { escolha::abrir_porta, _d( "Abrir" ) } );
             }
             if( here.close_door( alvo, dentro, true ) ) {
-                opcoes.push_back( { escolha::fechar_porta, "Fechar" } );
+                opcoes.push_back( { escolha::fechar_porta, _d( "Fechar" ) } );
             }
             // Bancada ou local de artesanato: "Fabricar" direto, sem passar por "Examinar".
             const furn_id id_movel = here.furn( alvo );
@@ -428,25 +429,25 @@ static std::vector<opcao> montar_opcoes( const tripoint_bub_ms &alvo, std::strin
             const bool eh_bancada = here.has_furn( alvo ) &&
                                     ( movel.workbench || movel.has_examine( iexamine::workbench ) );
             if( eh_bancada ) {
-                opcoes.push_back( { escolha::fabricar, "Fabricar aqui…" } );
+                opcoes.push_back( { escolha::fabricar, _d( "Fabricar aqui…" ) } );
             }
             // Se o móvel tem ações próprias, diz que elas estão dentro de "Examinar".
             if( here.has_furn( alvo ) && movel.can_examine( alvo ) ) {
                 opcoes.push_back( { escolha::examinar, eh_bancada ?
-                                    "Mais opções da bancada (recriar, trabalhar numa peça…)" :
-                                    "Examinar e usar " + movel.name() + "…"
+                                    _d( "Mais opções da bancada (recriar, trabalhar numa peça…)" ) :
+                                    _d( "Examinar e usar " ) + movel.name() + "…"
                                   } );
             } else {
-                opcoes.push_back( { escolha::examinar, "Examinar" } );
+                opcoes.push_back( { escolha::examinar, _d( "Examinar" ) } );
             }
             if( u.get_thirst() > 0 && fonte_de_bebida( alvo ) ) {
-                opcoes.push_back( { escolha::beber_ate, "Beber até matar a sede" } );
+                opcoes.push_back( { escolha::beber_ate, _d( "Beber até matar a sede" ) } );
             }
             if( const item *em_progresso = fabricacao_em( alvo ) ) {
                 opcoes.push_back( { escolha::continuar_fabricacao, rotulo_continuar( *em_progresso ) } );
             }
             if( !here.i_at( alvo ).empty() ) {
-                opcoes.push_back( { escolha::pegar, string_format( "Pegar itens (%d)",
+                opcoes.push_back( { escolha::pegar, string_format( _d( "Pegar itens (%d)" ),
                                     static_cast<int>( here.i_at( alvo ).size() ) ) } );
             }
             if( const std::optional<std::string> cavar = construcao_ui::cavar_possivel( alvo,
@@ -454,13 +455,13 @@ static std::vector<opcao> montar_opcoes( const tripoint_bub_ms &alvo, std::strin
                 opcoes.push_back( { escolha::cavar, *cavar } );
             }
             if( !u.in_vehicle && !u.is_mounted() ) {
-                opcoes.push_back( { escolha::construir, "Construir aqui…" } );
+                opcoes.push_back( { escolha::construir, _d( "Construir aqui…" ) } );
             }
         } else {
-            opcoes.push_back( { escolha::andar, "Andar até aqui" } );
+            opcoes.push_back( { escolha::andar, _d( "Andar até aqui" ) } );
         }
     }
-    opcoes.push_back( { escolha::olhar, "Olhar com detalhes" } );
+    opcoes.push_back( { escolha::olhar, _d( "Olhar com detalhes" ) } );
     return opcoes;
 }
 
@@ -497,7 +498,7 @@ void menu_mapa_ui::beber_ate_matar_sede( const tripoint_bub_ms &fonte )
 {
     avatar &u = get_avatar();
     if( u.get_thirst() <= 0 ) {
-        add_msg( m_good, "Você matou a sede." );
+        add_msg( m_good, _d( "Você matou a sede." ) );
         return;
     }
     if( square_dist( u.pos_bub().xy(), fonte.xy() ) > 1 || u.pos_bub().z() != fonte.z() ) {
@@ -505,12 +506,12 @@ void menu_mapa_ui::beber_ate_matar_sede( const tripoint_bub_ms &fonte )
     }
     std::optional<std::pair<item, item *>> f = fonte_de_bebida( fonte );
     if( !f ) {
-        add_msg( m_info, "Acabou o que beber aí." );
+        add_msg( m_info, _d( "Acabou o que beber aí." ) );
         return;
     }
     const ret_val<edible_rating> pode = u.will_eat( f->first, false );
     if( !pode.success() ) {
-        add_msg( m_info, "Você parou de beber: %s", pode.str() );
+        add_msg( m_info, _d( "Você parou de beber: %s" ), pode.str() );
         return;
     }
     u.assign_activity( consume_activity_actor( f->first ) );
@@ -524,7 +525,7 @@ void menu_mapa_ui::beber_ate_matar_sede( const tripoint_bub_ms &fonte )
     // Quando terminar o gole, bebe outro (se não aparecer perigo).
     uistate.open_menu = [fonte]() {
         if( g->is_hostile_nearby() != nullptr ) {
-            add_msg( m_warning, "Você parou de beber: tem perigo por perto." );
+            add_msg( m_warning, _d( "Você parou de beber: tem perigo por perto." ) );
             return;
         }
         menu_mapa_ui::beber_ate_matar_sede( fonte );
@@ -536,7 +537,7 @@ void menu_mapa_ui::continuar_fabricacao( const tripoint_bub_ms &onde )
     avatar &u = get_avatar();
     item *it = fabricacao_em( onde );
     if( it == nullptr ) {
-        add_msg( m_info, "Não tem nada em progresso aí." );
+        add_msg( m_info, _d( "Não tem nada em progresso aí." ) );
         return;
     }
     if( u.cant_do_mounted() || !u.can_continue_craft( *it ) ) {
@@ -544,10 +545,10 @@ void menu_mapa_ui::continuar_fabricacao( const tripoint_bub_ms &onde )
     }
     const recipe &rec = it->get_making();
     if( !u.has_recipe( &rec ) ) {
-        add_msg( m_info, "Você não conhece a receita de %s, então não consegue continuar.", rec.result_name() );
+        add_msg( m_info, _d( "Você não conhece a receita de %s, então não consegue continuar." ), rec.result_name() );
         return;
     }
-    add_msg( m_info, "Você volta a trabalhar em %s.", rec.result_name() );
+    add_msg( m_info, _d( "Você volta a trabalhar em %s." ), rec.result_name() );
     item_location loc( map_cursor( onde ), it );
     u.assign_activity( craft_activity_actor( loc, false ) );
 }

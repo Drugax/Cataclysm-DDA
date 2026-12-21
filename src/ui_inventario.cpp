@@ -1,4 +1,5 @@
 #include "ui_inventario.h"
+#include "traducao_doug.h"
 #include "advanced_inv.h"
 
 #include <imgui/imgui.h>
@@ -121,7 +122,7 @@ class inventario_janela : public cataimgui::window
 {
     public:
         explicit inventario_janela( avatar &personagem ) :
-            cataimgui::window( "Inventário", ImGuiWindowFlags_NoCollapse ), u( personagem ) {
+            cataimgui::window( _d( "Inventário" ), ImGuiWindowFlags_NoCollapse ), u( personagem ) {
             ctxt = input_context( "default", keyboard_mode::keychar );
             ctxt.register_action( "QUIT" );
             ctxt.register_action( "FILTER" );
@@ -165,21 +166,21 @@ class inventario_janela : public cataimgui::window
             ImGui::Spacing();
             ImGui::PushStyleVar( ImGuiStyleVar_CellPadding, ImVec2( 10.0f, 0.0f ) );
             if( ImGui::BeginTable( "colunas", 3, ImGuiTableFlags_Resizable ) ) {
-                ImGui::TableSetupColumn( "Com você", ImGuiTableColumnFlags_WidthStretch, 0.42f );
-                ImGui::TableSetupColumn( "Ao redor", ImGuiTableColumnFlags_WidthStretch, 0.33f );
-                ImGui::TableSetupColumn( "Selecionado", ImGuiTableColumnFlags_WidthStretch, 0.25f );
+                ImGui::TableSetupColumn( _d( "Com você" ), ImGuiTableColumnFlags_WidthStretch, 0.42f );
+                ImGui::TableSetupColumn( _d( "Ao redor" ), ImGuiTableColumnFlags_WidthStretch, 0.33f );
+                ImGui::TableSetupColumn( _d( "Selecionado" ), ImGuiTableColumnFlags_WidthStretch, 0.25f );
                 ImGui::TableNextRow();
                 const float altura = ImGui::GetContentRegionAvail().y - ImGui::GetTextLineHeightWithSpacing() * 3.2f - 76.0f;   // 76 px: barra de atalhos
 
                 ImGui::TableSetColumnIndex( 0 );
-                titulo_coluna( "Com você", "arraste itens para dentro das bolsas" );
+                titulo_coluna( _d( "Com você" ), _d( "arraste itens para dentro das bolsas" ) );
                 if( ImGui::BeginChild( "com_voce", ImVec2( 0, altura ) ) ) {
                     desenhar_com_voce();
                 }
                 ImGui::EndChild();
 
                 ImGui::TableSetColumnIndex( 1 );
-                titulo_coluna( "Ao redor", "solte aqui um item seu para largar no chão" );
+                titulo_coluna( _d( "Ao redor" ), _d( "solte aqui um item seu para largar no chão" ) );
                 if( ImGui::BeginChild( "ao_redor", ImVec2( 0, altura ) ) ) {
                     desenhar_ao_redor();
                 }
@@ -204,8 +205,8 @@ class inventario_janela : public cataimgui::window
             atalhos_ui::desenhar_no_inventario( arrastando, payload_item );
             desenhar_menus_suspensos();
             ImGui::PushStyleColor( ImGuiCol_Text, cor_texto_suave );
-            ImGui::TextWrapped( "Arraste para uma bolsa para guardar, ou para \"Ao redor\" para largar  ·  clique duplo: pegar ou ver ações  ·  "
-                                "botão direito: menu do item  ·  %s filtra  ·  Esc fecha",
+            ImGui::TextWrapped( _d( "Arraste para uma bolsa para guardar, ou para \"Ao redor\" para largar  ·  clique duplo: pegar ou ver ações  ·  "
+                                "botão direito: menu do item  ·  %s filtra  ·  Esc fecha" ),
                                 ctxt.get_desc( "FILTER" ).c_str() );
             ImGui::PopStyleColor();
         }
@@ -349,7 +350,7 @@ class inventario_janela : public cataimgui::window
                 menu_aberto = true;
                 menu_n = 0;
                 if( guardar_alvo ) {
-                    ImGui::TextUnformatted( "Guardar em:" );
+                    ImGui::TextUnformatted( _d( "Guardar em:" ) );
                     ImGui::Separator();
                     lista_guardar_em( guardar_alvo );
                 }
@@ -389,32 +390,32 @@ class inventario_janela : public cataimgui::window
             const float peso = convert_weight( u.weight_carried() );
             const float peso_max = convert_weight( u.weight_capacity() );
             const float frac_peso = peso_max > 0 ? peso / peso_max : 0.0f;
-            const std::string txt_peso = string_format( "%.1f de %.1f %s", peso, peso_max,
+            const std::string txt_peso = string_format( _d( "%.1f de %.1f %s" ), peso, peso_max,
                                          weight_units() );
-            medidor( "Peso", txt_peso, frac_peso );
+            medidor( _d( "Peso" ), txt_peso, frac_peso );
             ImGui::SameLine( 0.0f, 32.0f );
             const units::volume vol = u.volume_carried();
             const units::volume vol_max = u.volume_capacity();
             const float frac_vol = vol_max > 0_ml ? static_cast<float>( units::to_milliliter( vol ) ) /
                                    static_cast<float>( units::to_milliliter( vol_max ) ) : 0.0f;
-            const std::string txt_vol = string_format( "%s de %s %s", format_volume( vol ),
+            const std::string txt_vol = string_format( _d( "%s de %s %s" ), format_volume( vol ),
                                         format_volume( vol_max ), volume_units_abbr() );
-            medidor( "Volume", txt_vol, frac_vol );
+            medidor( _d( "Volume" ), txt_vol, frac_vol );
             ImGui::SameLine( 0.0f, 32.0f );
             ImGui::BeginGroup();
             draw_filter( ctxt, filtrando );
             ImGui::PushStyleColor( ImGuiCol_Button, ImVec4( 0, 0, 0, 0 ) );
             ImGui::PushStyleColor( ImGuiCol_Border, ui_estilo::cor_borda );
             ImGui::PushStyleVar( ImGuiStyleVar_FrameBorderSize, 1.0f );
-            if( ImGui::Button( "Inventário clássico" ) ) {
+            if( ImGui::Button( _d( "Inventário clássico" ) ) ) {
                 pedido = pedido_acao{ tipo_acao::inventario_classico, item_location(), item_location() };
             }
             ImGui::SameLine();
-            if( ImGui::Button( "Inventário avançado (antigo)" ) ) {
+            if( ImGui::Button( _d( "Inventário avançado (antigo)" ) ) ) {
                 pedido = pedido_acao{ tipo_acao::inventario_avancado, item_location(), item_location() };
             }
             if( ImGui::IsItemHovered() ) {
-                ImGui::SetTooltip( "A tela antiga de mover itens entre casas, veículos e zonas." );
+                ImGui::SetTooltip( "%s", _d( "A tela antiga de mover itens entre casas, veículos e zonas." ) );
             }
             ImGui::PopStyleVar();
             ImGui::PopStyleColor( 2 );
@@ -540,7 +541,7 @@ class inventario_janela : public cataimgui::window
             desenhar_item( loc, true, onde );
             if( aceita ) {
                 const units::volume livre = loc->get_remaining_capacity();
-                const std::string aviso = string_format( "Solte aqui: cabe (sobram %s %s)",
+                const std::string aviso = string_format( _d( "Solte aqui: cabe (sobram %s %s)" ),
                                           format_volume( livre ), volume_units_abbr() );
                 ImGui::PushStyleColor( ImGuiCol_ChildBg, tema_inv.fundo_suave );
                 ImGui::PushStyleVar( ImGuiStyleVar_WindowPadding, ImVec2( 10.0f, 6.0f ) );
@@ -562,7 +563,7 @@ class inventario_janela : public cataimgui::window
             item_location arma = u.get_wielded_item();
             if( arma && corresponde_ao_filtro( *arma ) ) {
                 ui_estilo::comecar_cartao( "na_mao", false, tema_inv );
-                ui_estilo::suave( "Na mão" );
+                ui_estilo::suave( _d( "Na mão" ) );
                 desenhar_item( arma, true );
                 ui_estilo::terminar_cartao();
             }
@@ -577,13 +578,13 @@ class inventario_janela : public cataimgui::window
             }
             if( !soltos.empty() ) {
                 ui_estilo::comecar_cartao( "vestindo", false, tema_inv );
-                ui_estilo::suave( "Vestindo" );
+                ui_estilo::suave( _d( "Vestindo" ) );
                 grade( soltos, true );
                 ui_estilo::terminar_cartao();
             }
             if( !get_filter().empty() && mostrados == 0 ) {
                 ImGui::PushStyleColor( ImGuiCol_Text, cor_texto_suave );
-                ImGui::TextWrapped( "Nenhum item seu corresponde a \"%s\".", get_filter().c_str() );
+                ImGui::TextWrapped( _d( "Nenhum item seu corresponde a \"%s\"." ), get_filter().c_str() );
                 ImGui::PopStyleColor();
             }
         }
@@ -623,7 +624,7 @@ class inventario_janela : public cataimgui::window
                 return;
             }
             ui_estilo::comecar_cartao( "pegos", false, tema_inv );
-            ui_estilo::suave( "Pegos por último" );
+            ui_estilo::suave( _d( "Pegos por último" ) );
             ImGui::SameLine();
             if( ImGui::SmallButton( "limpar##pegos" ) ) {
                 lista.clear();
@@ -686,7 +687,7 @@ class inventario_janela : public cataimgui::window
                 if( !achados.empty() ) {
                     algo = true;
                     ui_estilo::comecar_cartao( "colocados", false, tema_inv );
-                    ui_estilo::suave( "Colocados por último" );
+                    ui_estilo::suave( _d( "Colocados por último" ) );
                     grade( achados, false, 1 );
                     ui_estilo::terminar_cartao();
                 }
@@ -698,7 +699,7 @@ class inventario_janela : public cataimgui::window
                         continue;
                     }
                     algo = true;
-                    const std::string titulo = here.has_furn( p ) ? here.furnname( p ) : std::string( "Chão" );
+                    const std::string titulo = here.has_furn( p ) ? here.furnname( p ) : std::string( _d( "Chão" ) );
                     const std::string direcao = nome_direcao( point_rel_ms( dx, dy ) );
                     ImGui::PushID( dy * 3 + dx );
                     const ImVec2 topo_cartao = ImGui::GetCursorScreenPos();
@@ -727,7 +728,7 @@ class inventario_janela : public cataimgui::window
             }
             if( !algo ) {
                 ImGui::PushStyleColor( ImGuiCol_Text, cor_texto_suave );
-                ImGui::TextWrapped( "Nada no chão nem nos móveis ao seu redor." );
+                ImGui::TextWrapped( "%s", _d( "Nada no chão nem nos móveis ao seu redor." ) );
                 ImGui::PopStyleColor();
             }
         }
@@ -754,13 +755,13 @@ class inventario_janela : public cataimgui::window
         void desenhar_detalhes() {
             if( !selecionado ) {
                 ImGui::PushStyleColor( ImGuiCol_Text, cor_texto_suave );
-                ImGui::TextWrapped( "Clique num item para ver detalhes e o que dá para fazer com ele." );
+                ImGui::TextWrapped( "%s", _d( "Clique num item para ver detalhes e o que dá para fazer com ele." ) );
                 ImGui::PopStyleColor();
                 return;
             }
             const item &it = *selecionado;
             const auto [nome, extra] = nome_e_extra( it );
-            ui_estilo::suave( "Item selecionado" );
+            ui_estilo::suave( _d( "Item selecionado" ) );
             ImGui::Spacing();
             const ImVec2 c = ImGui::GetCursorScreenPos();
             icone( it, ImVec2( c.x + 16.0f, c.y + 14.0f ), 32.0f );
@@ -794,33 +795,33 @@ class inventario_janela : public cataimgui::window
             // carrier() funciona também para itens dentro de bolsas (where() diria "container").
             const bool carregado = selecionado.carrier() != nullptr;
             if( carregado ) {
-                if( ui_estilo::botao_principal( "Ações do item…", tema_inv ) ) {
+                if( ui_estilo::botao_principal( _d( "Ações do item…" ), tema_inv ) ) {
                     pedido = pedido_acao{ tipo_acao::menu_do_item, selecionado, item_location() };
                 }
             } else {
                 const item_location melhor = melhor_bolsa( selecionado );
                 if( melhor ) {
-                    const std::string rotulo = "Guardar em " + remove_color_tags( melhor->tname( 1, false ) );
+                    const std::string rotulo = _d( "Guardar em " ) + remove_color_tags( melhor->tname( 1, false ) );
                     if( ui_estilo::botao_principal( rotulo.c_str(), tema_inv ) ) {
                         pedido = pedido_acao{ tipo_acao::guardar, selecionado, melhor };
                     }
-                } else if( ui_estilo::botao_principal( "Pegar", tema_inv ) ) {
+                } else if( ui_estilo::botao_principal( _d( "Pegar" ), tema_inv ) ) {
                     pedido = pedido_acao{ tipo_acao::pegar, selecionado, item_location() };
                 }
             }
-            if( ui_estilo::botao_secundario( "Guardar em…" ) ) {
+            if( ui_estilo::botao_secundario( _d( "Guardar em…" ) ) ) {
                 guardar_alvo = selecionado;
                 guardar_quadro = ImGui::GetFrameCount();
             }
             // Só o nome do tipo ("garrafa de plástico"), sem conteúdo nem estado.
-            const std::string receitas = "Ver receitas que usam " + item::nname( it.typeId() );
+            const std::string receitas = _d( "Ver receitas que usam " ) + item::nname( it.typeId() );
             if( ui_estilo::botao_secundario( receitas.c_str() ) ) {
                 pedido = pedido_acao{ tipo_acao::receitas, selecionado, item_location() };
             }
-            if( !carregado && ui_estilo::botao_secundario( "Examinar e outras ações…" ) ) {
+            if( !carregado && ui_estilo::botao_secundario( _d( "Examinar e outras ações…" ) ) ) {
                 pedido = pedido_acao{ tipo_acao::menu_do_item, selecionado, item_location() };
             }
-            if( carregado && ui_estilo::botao_secundario( "Largar no chão" ) ) {
+            if( carregado && ui_estilo::botao_secundario( _d( "Largar no chão" ) ) ) {
                 pedido = pedido_acao{ tipo_acao::largar, selecionado, item_location() };
             }
         }
@@ -831,7 +832,7 @@ class inventario_janela : public cataimgui::window
         static void pilulas_de_estado( const item &it ) {
             if( it.goes_bad() ) {
                 ImGui::SameLine( 0.0f, 6.0f );
-                ui_estilo::pilula( it.rotten() ? "estragado" : "perecível", ui_estilo::cor_falta_fundo,
+                ui_estilo::pilula( it.rotten() ? "estragado" : _d( "perecível" ), ui_estilo::cor_falta_fundo,
                                    ui_estilo::cor_falta );
             }
             if( it.damage_level() > 0 ) {
@@ -888,7 +889,7 @@ class inventario_janela : public cataimgui::window
                 direita -= w + 8.0f;
             }
             if( it.goes_bad() ) {
-                direita = pilula_a_direita( direita, y_texto, it.rotten() ? "estragado" : "perecível",
+                direita = pilula_a_direita( direita, y_texto, it.rotten() ? "estragado" : _d( "perecível" ),
                                             ui_estilo::cor_falta_fundo, ui_estilo::cor_falta ) - 6.0f;
             }
             if( it.damage_level() > 0 ) {
@@ -945,12 +946,12 @@ class inventario_janela : public cataimgui::window
                 icone( primeiro, ImVec2( c.x + lado_icone * 0.5f, c.y + lado_icone * 0.5f ) );
                 ImGui::Dummy( ImVec2( lado_icone, lado_icone ) );
                 ImGui::SameLine( 0.0f, 6.0f );
-                ImGui::Text( "%s ×%d (todos os montes)", remove_color_tags( item::nname( primeiro.typeId(), total ) ).c_str(),
+                ImGui::Text( _d( "%s ×%d (todos os montes)" ), remove_color_tags( item::nname( primeiro.typeId(), total ) ).c_str(),
                              total );
                 ImGui::EndDragDropSource();
             } else if( ImGui::IsItemHovered() ) {
-                ImGui::SetTooltip( "%s", aberto ? "Clique para fechar o grupo." :
-                                   "Vários montes do mesmo item. Clique para ver cada um; arraste para levar todos." );
+                ImGui::SetTooltip( "%s", aberto ? _d( "Clique para fechar o grupo." ) :
+                                   _d( "Vários montes do mesmo item. Clique para ver cada um; arraste para levar todos." ) );
             }
             const ImVec2 a = ImGui::GetItemRectMin();
             const ImVec2 b = ImGui::GetItemRectMax();
@@ -960,7 +961,7 @@ class inventario_janela : public cataimgui::window
                                 aberto ? ImGuiDir_Down : ImGuiDir_Right, 0.7f );
             const float x_icone = a.x + ImGui::GetFontSize() * 0.8f;
             icone( primeiro, ImVec2( x_icone + lado_icone * 0.5f, ( a.y + b.y ) * 0.5f ) );
-            const std::string qtd = string_format( "×%d  ·  %d montes", total, static_cast<int>( grupo.size() ) );
+            const std::string qtd = string_format( _d( "×%d  ·  %d montes" ), total, static_cast<int>( grupo.size() ) );
             const float wq = ImGui::CalcTextSize( qtd.c_str() ).x;
             dl->AddText( ImVec2( b.x - 4.0f - wq, y_texto ), ImGui::GetColorU32( ui_estilo::cor_suave ), qtd.c_str() );
             const std::string nome = remove_color_tags( item::nname( primeiro.typeId(), total ) );
@@ -1049,7 +1050,7 @@ class inventario_janela : public cataimgui::window
                 txt += remove_color_tags( dentro[i]->display_name( dentro[i]->count() ) );
             }
             if( dentro.size() > mostrar ) {
-                txt += string_format( "  ·  mais %d", static_cast<int>( dentro.size() - mostrar ) );
+                txt += string_format( _d( "  ·  mais %d" ), static_cast<int>( dentro.size() - mostrar ) );
             }
             ImGui::Indent( ImGui::GetTreeNodeToLabelSpacing() );
             ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
@@ -1197,45 +1198,45 @@ class inventario_janela : public cataimgui::window
             const item &comestivel = dentro != nullptr ? *dentro : it;
             if( comestivel.is_comestible() ) {
                 const bool bebida = comestivel.made_of( phase_id::LIQUID );
-                const char *rot = comestivel.is_medication() ? "Tomar" : bebida ? "Beber" : "Comer";
+                const char *rot = comestivel.is_medication() ? _d( "Tomar" ) : bebida ? _d( "Beber" ) : _d( "Comer" );
                 if( opcao( rot ) ) {
                     pedido = pedido_acao{ tipo_acao::comer, loc, item_location() };
                 }
             }
-            if( it.is_book() && opcao( "Ler" ) ) {
+            if( it.is_book() && opcao( _d( "Ler" ) ) ) {
                 pedido = pedido_acao{ tipo_acao::ler, loc, item_location() };
             }
-            if( it.type->has_use() && !it.is_comestible() && opcao( "Usar" ) ) {
+            if( it.type->has_use() && !it.is_comestible() && opcao( _d( "Usar" ) ) ) {
                 pedido = pedido_acao{ tipo_acao::usar, loc, item_location() };
             }
             if( u.is_worn( it ) ) {
-                if( opcao( "Tirar" ) ) {
+                if( opcao( _d( "Tirar" ) ) ) {
                     pedido = pedido_acao{ tipo_acao::tirar, loc, item_location() };
                 }
-            } else if( it.is_armor() && opcao( "Vestir" ) ) {
+            } else if( it.is_armor() && opcao( _d( "Vestir" ) ) ) {
                 pedido = pedido_acao{ tipo_acao::vestir, loc, item_location() };
             }
             const item_location mao = u.get_wielded_item();
-            if( !( mao && mao.get_item() == loc.get_item() ) && !u.is_worn( it ) && opcao( "Empunhar" ) ) {
+            if( !( mao && mao.get_item() == loc.get_item() ) && !u.is_worn( it ) && opcao( _d( "Empunhar" ) ) ) {
                 pedido = pedido_acao{ tipo_acao::empunhar, loc, item_location() };
             }
             ImGui::Separator();
-            if( !carregado && opcao( "Pegar" ) ) {
+            if( !carregado && opcao( _d( "Pegar" ) ) ) {
                 pedido = pedido_acao{ tipo_acao::pegar, loc, item_location() };
             }
-            if( opcao( "Ações do item…" ) ) {
+            if( opcao( _d( "Ações do item…" ) ) ) {
                 pedido = pedido_acao{ tipo_acao::menu_do_item, loc, item_location() };
             }
-            if( opcao( "Guardar em…" ) ) {
+            if( opcao( _d( "Guardar em…" ) ) ) {
                 guardar_alvo = loc;
                 guardar_quadro = ImGui::GetFrameCount();
                 menu_sel = 0;
             }
-            if( carregado && opcao( "Largar no chão" ) ) {
+            if( carregado && opcao( _d( "Largar no chão" ) ) ) {
                 pedido = pedido_acao{ tipo_acao::largar, loc, item_location() };
             }
             ImGui::Separator();
-            if( opcao( "Este desenho ficou estranho" ) ) {
+            if( opcao( _d( "Este desenho ficou estranho" ) ) ) {
                 ui_dialogos::anotar_desenho_estranho( "item", it.typeId().str() );
             }
         }
@@ -1254,7 +1255,7 @@ class inventario_janela : public cataimgui::window
             }
             if( !algum ) {
                 ImGui::BeginDisabled();
-                ImGui::MenuItem( "Não cabe em nenhuma bolsa" );
+                ImGui::MenuItem( _d( "Não cabe em nenhuma bolsa" ) );
                 ImGui::EndDisabled();
                 // O motivo, bolsa por bolsa (geralmente o comprimento).
                 for( item_location &bolsa : bolsas_carregadas() ) {
@@ -1310,31 +1311,31 @@ class inventario_janela : public cataimgui::window
         // Por que `oque` não entra em `onde` (comprido demais, grande demais…).
         static std::string motivo_nao_cabe( const item_location &oque, const item_location &onde ) {
             if( oque->is_bucket_nonempty() ) {
-                return "É aberto e tem líquido dentro: derramaria. Beba, despeje ou passe para uma garrafa antes.";
+                return _d( "É aberto e tem líquido dentro: derramaria. Beba, despeje ou passe para uma garrafa antes." );
             }
             if( oque->has_item( *onde ) ) {
-                return "Não dá para guardar uma bolsa dentro do que está dentro dela.";
+                return _d( "Não dá para guardar uma bolsa dentro do que está dentro dela." );
             }
             if( oque.has_parent() && oque.parent_item().get_item() == onde.get_item() ) {
-                return "Já está aí dentro.";
+                return _d( "Já está aí dentro." );
             }
             const units::length comp = oque->length();
             const units::length max_comp = onde->max_containable_length();
             if( comp > max_comp ) {
-                return string_format( "Não cabe: é comprido demais (%d cm; aqui cabe até %d cm).",
+                return string_format( _d( "Não cabe: é comprido demais (%d cm; aqui cabe até %d cm)." ),
                                       static_cast<int>( units::to_centimeter( comp ) ),
                                       static_cast<int>( units::to_centimeter( max_comp ) ) );
             }
             if( oque->volume() > onde->max_containable_volume() ) {
-                return string_format( "Não cabe: é grande demais (%s L; aqui cabe item de até %s L).",
+                return string_format( _d( "Não cabe: é grande demais (%s L; aqui cabe item de até %s L)." ),
                                       format_volume( oque->volume() ), format_volume( onde->max_containable_volume() ) );
             }
             if( oque->volume() > onde->get_remaining_capacity() ) {
-                return string_format( "Não cabe: falta espaço (precisa de %s L; sobram %s L).",
+                return string_format( _d( "Não cabe: falta espaço (precisa de %s L; sobram %s L)." ),
                                       format_volume( oque->volume() ), format_volume( onde->get_remaining_capacity() ) );
             }
             const ret_val<void> r = onde->can_contain( *oque );
-            return r.success() ? std::string( "Não dá para guardar aqui." ) : "Não cabe: " + remove_color_tags( r.str() );
+            return r.success() ? std::string( _d( "Não dá para guardar aqui." ) ) : _d( "Não cabe: " ) + remove_color_tags( r.str() );
         }
 
         bool corresponde_ao_filtro( const item &it ) {
@@ -1352,12 +1353,12 @@ class inventario_janela : public cataimgui::window
 
         std::string onde_esta( const item_location &loc ) const {
             if( loc.has_parent() ) {
-                return "Dentro de: " + remove_color_tags( loc.parent_item()->display_name() );
+                return _d( "Dentro de: " ) + remove_color_tags( loc.parent_item()->display_name() );
             }
             if( loc.carrier() != nullptr ) {
-                return "Com você";
+                return _d( "Com você" );
             }
-            return "Ao seu alcance";
+            return _d( "Ao seu alcance" );
         }
 };
 

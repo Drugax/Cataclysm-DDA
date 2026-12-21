@@ -1,4 +1,5 @@
 #include "safemode_ui.h"
+#include "traducao_doug.h"
 #include "ui_dialogos.h"
 #include "ui_estilo.h"
 #include "cata_imgui.h"
@@ -86,38 +87,38 @@ void safemode::show( const std::string &custom_name_in, bool is_safemode_in )
                 case Creature::Attitude::NEUTRAL:
                     return "neutros";
                 case Creature::Attitude::FRIENDLY:
-                    return "amigáveis";
+                    return _d( "amigáveis" );
                 default:
-                    return "qualquer um";
+                    return _d( "qualquer um" );
             }
         };
         const auto tem_distancia = []( const rules_class & r ) {
             return r.category == Categories::SOUND || !r.whitelist;
         };
         const std::vector<std::pair<std::string, std::string>> exemplos_monstro = {
-            { "", "Monstros (o * vale por \"qualquer coisa\"):" },
-            { "human", "todos os NPCs (escreva assim, em inglês)" },
-            { "zumbi", "só o monstro com esse nome exato" },
-            { "zumbi a*", "monstros que começam com \"zumbi a\"" },
-            { "*zumbi", "monstros que terminam com \"zumbi\"" },
-            { "*zu*bi*", "pode usar vários *" },
-            { "ZuMBi", "maiúsculas e minúsculas tanto faz" }
+            { "", _d( "Monstros (o * vale por \"qualquer coisa\"):" ) },
+            { "human", _d( "todos os NPCs (escreva assim, em inglês)" ) },
+            { "zumbi", _d( "só o monstro com esse nome exato" ) },
+            { _d( "zumbi a*" ), _d( "monstros que começam com \"zumbi a\"" ) },
+            { "*zumbi", _d( "monstros que terminam com \"zumbi\"" ) },
+            { "*zu*bi*", _d( "pode usar vários *" ) },
+            { _d( "ZuMBi" ), _d( "maiúsculas e minúsculas tanto faz" ) }
         };
         const std::vector<std::pair<std::string, std::string>> exemplos_som = {
-            { "", "Sons (o * vale por \"qualquer coisa\"):" },
-            { "passos", "só o som com esse nome exato" },
-            { "um estr*", "sons que começam com \"um estr\"" },
-            { "*explosão!", "sons que terminam com \"explosão!\"" },
-            { "*", "qualquer som" }
+            { "", _d( "Sons (o * vale por \"qualquer coisa\"):" ) },
+            { "passos", _d( "só o som com esse nome exato" ) },
+            { _d( "um estr*" ), _d( "sons que começam com \"um estr\"" ) },
+            { _d( "*explosão!" ), _d( "sons que terminam com \"explosão!\"" ) },
+            { "*", _d( "qualquer som" ) }
         };
-        const std::string ajuda_monstro = "Nome do monstro. Exemplos: zumbi  ·  zumbi*  ·  *zumbi  ·  human (todos os NPCs)  ·  * (qualquer um)";
-        const std::string ajuda_som = "Nome do som. Exemplos: passos  ·  um estr*  ·  *explosão!  ·  * (qualquer som)";
+        const std::string ajuda_monstro = _d( "Nome do monstro. Exemplos: zumbi  ·  zumbi*  ·  *zumbi  ·  human (todos os NPCs)  ·  * (qualquer um)" );
+        const std::string ajuda_som = _d( "Nome do som. Exemplos: passos  ·  um estr*  ·  *explosão!  ·  * (qualquer som)" );
 
         // Muda o campo `c` da regra (mesma lógica da tela antiga).
         const auto mudar_campo = [&]( rules_class & r, int c ) {
             mudou = true;
             if( c == 0 ) {
-                const std::optional<std::string> t = ui_dialogos::digitar( "Regra (nome do monstro ou do som, pode usar *)",
+                const std::optional<std::string> t = ui_dialogos::digitar( _d( "Regra (nome do monstro ou do som, pode usar *)" ),
                                                      r.category == Categories::SOUND ? ajuda_som : ajuda_monstro, r.rule, 0, false );
                 if( t ) {
                     r.rule = wildcard_trim_rule( *t );
@@ -143,7 +144,7 @@ void safemode::show( const std::string &custom_name_in, bool is_safemode_in )
                 }
             } else if( c == 4 && tem_distancia( r ) ) {
                 const std::optional<std::string> t = ui_dialogos::digitar( _( "Proximity Distance (0=max view distance)" ),
-                                                     string_format( "Padrão das opções: %d", get_option<int>( "SAFEMODEPROXIMITY" ) ),
+                                                     string_format( _d( "Padrão das opções: %d" ), get_option<int>( "SAFEMODEPROXIMITY" ) ),
                                                      std::to_string( r.proximity ), 3, true );
                 if( t ) {
                     if( t->empty() ) {
@@ -165,31 +166,31 @@ void safemode::show( const std::string &custom_name_in, bool is_safemode_in )
             const bool aba_bloqueada = aba == CHARACTER_TAB && pc.name.empty();
             ImGui::SetWindowFontScale( 1.4f );
             ImGui::PushStyleColor( ImGuiCol_Text, tema.texto_claro );
-            ImGui::TextUnformatted( is_safemode_in ? "Modo seguro" : remove_color_tags( custom_name_in ).c_str() );
+            ImGui::TextUnformatted( is_safemode_in ? _d( "Modo seguro" ) : remove_color_tags( custom_name_in ).c_str() );
             ImGui::PopStyleColor();
             ImGui::SetWindowFontScale( 1.0f );
-            ui_estilo::suave( "O modo seguro para o que você está fazendo quando aparece algo perigoso. "
-                              "As regras dizem o que deve (ou não) disparar o aviso." );
+            ui_estilo::suave( _d( "O modo seguro para o que você está fazendo quando aparece algo perigoso. "
+                              "As regras dizem o que deve (ou não) disparar o aviso." ) );
             ImGui::Spacing();
             if( is_safemode_in ) {
                 const bool ligado = get_option<bool>( "SAFEMODE" );
                 ImGui::AlignTextToFramePadding();
-                ImGui::TextUnformatted( "Modo seguro:" );
+                ImGui::TextUnformatted( _d( "Modo seguro:" ) );
                 ImGui::SameLine();
                 ImGui::PushStyleColor( ImGuiCol_Button, ligado ? ImVec4( 0.18f, 0.45f, 0.25f, 1.0f ) : ui_estilo::cor_cartao_claro );
                 ImGui::PushStyleVar( ImGuiStyleVar_FrameRounding, 12.0f );
-                if( ImGui::Button( ligado ? "Ligado" : "Desligado", ImVec2( 110.0f, 0.0f ) ) ) {
+                if( ImGui::Button( ligado ? _d( "Ligado" ) : _d( "Desligado" ), ImVec2( 110.0f, 0.0f ) ) ) {
                     j.acao = "LIGAR";
                 }
                 ImGui::PopStyleVar();
                 ImGui::PopStyleColor();
                 ImGui::SameLine( 0.0f, 30.0f );
             }
-            if( ui_dialogos::pilula( "Regras gerais", aba == GLOBAL_TAB, tema ) && aba != GLOBAL_TAB ) {
+            if( ui_dialogos::pilula( _d( "Regras gerais" ), aba == GLOBAL_TAB, tema ) && aba != GLOBAL_TAB ) {
                 j.acao = "ABA";
             }
             ImGui::SameLine( 0.0f, 4.0f );
-            if( ui_dialogos::pilula( "Só deste personagem", aba == CHARACTER_TAB, tema ) && aba != CHARACTER_TAB ) {
+            if( ui_dialogos::pilula( _d( "Só deste personagem" ), aba == CHARACTER_TAB, tema ) && aba != CHARACTER_TAB ) {
                 j.acao = "ABA";
             }
             ImGui::Spacing();
@@ -201,9 +202,9 @@ void safemode::show( const std::string &custom_name_in, bool is_safemode_in )
             if( ImGui::BeginChild( "lista", ImVec2( esq, alt ), ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding,
                                    ImGuiWindowFlags_NoNavInputs ) ) {
                 if( aba_bloqueada ) {
-                    ui_estilo::suave( "Comece ou carregue um jogo para ter regras só deste personagem." );
+                    ui_estilo::suave( _d( "Comece ou carregue um jogo para ter regras só deste personagem." ) );
                 } else if( regras.empty() ) {
-                    ui_estilo::suave( "Nenhuma regra ainda. Use \"Nova regra\" (A) ou \"Regras padrão\"." );
+                    ui_estilo::suave( _d( "Nenhuma regra ainda. Use \"Nova regra\" (A) ou \"Regras padrão\"." ) );
                 }
                 for( int i = 0; !aba_bloqueada && i < static_cast<int>( regras.size() ); ++i ) {
                     rules_class &r = regras[i];
@@ -221,7 +222,7 @@ void safemode::show( const std::string &custom_name_in, bool is_safemode_in )
                         ImGui::SameLine();
                         ImGui::PushStyleColor( ImGuiCol_Text, r.active ? ui_estilo::cor_texto : ui_estilo::cor_apagado );
                         ImGui::PushStyleColor( ImGuiCol_Button, ImVec4( 0, 0, 0, 0 ) );
-                        if( ImGui::Button( r.rule.empty() ? "(regra vazia: clique para escrever)" : r.rule.c_str() ) ) {
+                        if( ImGui::Button( r.rule.empty() ? _d( "(regra vazia: clique para escrever)" ) : r.rule.c_str() ) ) {
                             sel = i;
                             j.acao = "CAMPO:0";
                         }
@@ -253,14 +254,14 @@ void safemode::show( const std::string &custom_name_in, bool is_safemode_in )
                         // fichas logo abaixo do texto da regra (sem linha em branco no meio)
                         ImGui::SetCursorPosX( ImGui::GetCursorPosX() + 24.0f );
                         ImGui::Dummy( ImVec2( 0.0f, 0.0f ) );
-                        ficha( 1, r.category == Categories::SOUND ? "Som" : "Monstro", true );
-                        ficha( 2, r.whitelist ? "Não avisar" : "Avisar", true );
-                        ficha( 3, r.category == Categories::HOSTILE_SPOTTED ? "Quem: " + nome_atitude( r.attitude ) : "Quem: ---",
+                        ficha( 1, r.category == Categories::SOUND ? _d( "Som" ) : _d( "Monstro" ), true );
+                        ficha( 2, r.whitelist ? _d( "Não avisar" ) : _d( "Avisar" ), true );
+                        ficha( 3, r.category == Categories::HOSTILE_SPOTTED ? _d( "Quem: " ) + nome_atitude( r.attitude ) : _d( "Quem: ---" ),
                                r.category == Categories::HOSTILE_SPOTTED );
-                        ficha( 4, tem_distancia( r ) ? ( r.proximity == 0 ? std::string( "Distância: até onde vê" ) :
-                                                         string_format( "Distância: %d", r.proximity ) ) : "Distância: ---", tem_distancia( r ) );
-                        ficha( 5, r.movement_mode == MovementModes::WALKING ? "A pé" :
-                               r.movement_mode == MovementModes::DRIVING ? "Dirigindo" : "A pé e dirigindo", true );
+                        ficha( 4, tem_distancia( r ) ? ( r.proximity == 0 ? std::string( _d( "Distância: até onde vê" ) ) :
+                                                         string_format( _d( "Distância: %d" ), r.proximity ) ) : _d( "Distância: ---" ), tem_distancia( r ) );
+                        ficha( 5, r.movement_mode == MovementModes::WALKING ? _d( "A pé" ) :
+                               r.movement_mode == MovementModes::DRIVING ? _d( "Dirigindo" ) : _d( "A pé e dirigindo" ), true );
                     } );
                     ImGui::PopID();
                     if( h && ImGui::IsMouseClicked( ImGuiMouseButton_Left ) ) {
@@ -282,18 +283,18 @@ void safemode::show( const std::string &custom_name_in, bool is_safemode_in )
             if( ImGui::BeginChild( "ajuda", ImVec2( 0.0f, alt ), ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding ) ) {
                 const float lw = ui_dialogos::largura_dobra( ImGui::GetContentRegionAvail().x );
                 ImGui::PushStyleColor( ImGuiCol_Text, tema.texto_claro );
-                ImGui::TextUnformatted( "O que cada ficha quer dizer" );
+                ImGui::TextUnformatted( _d( "O que cada ficha quer dizer" ) );
                 ImGui::PopStyleColor();
                 ImGui::Spacing();
-                cataimgui::draw_colored_text( "<color_white>Monstro / Som</color>: a regra olha para monstros que aparecem "
-                                              "ou para sons que você ouve.", c_light_gray, lw );
-                cataimgui::draw_colored_text( "<color_white>Avisar / Não avisar</color>: \"Não avisar\" faz o que combina "
-                                              "com a regra nunca interromper você.", c_light_gray, lw );
-                cataimgui::draw_colored_text( "<color_white>Quem</color>: só para monstros: hostis, neutros, amigáveis "
-                                              "ou qualquer um.", c_light_gray, lw );
-                cataimgui::draw_colored_text( "<color_white>Distância</color>: a partir de quantas casas o aviso dispara "
-                                              "(0 = até onde você enxerga).", c_light_gray, lw );
-                cataimgui::draw_colored_text( "<color_white>A pé / Dirigindo</color>: em que situação a regra vale.",
+                cataimgui::draw_colored_text( _d( "<color_white>Monstro / Som</color>: a regra olha para monstros que aparecem "
+                                              "ou para sons que você ouve." ), c_light_gray, lw );
+                cataimgui::draw_colored_text( _d( "<color_white>Avisar / Não avisar</color>: \"Não avisar\" faz o que combina "
+                                              "com a regra nunca interromper você." ), c_light_gray, lw );
+                cataimgui::draw_colored_text( _d( "<color_white>Quem</color>: só para monstros: hostis, neutros, amigáveis "
+                                              "ou qualquer um." ), c_light_gray, lw );
+                cataimgui::draw_colored_text( _d( "<color_white>Distância</color>: a partir de quantas casas o aviso dispara "
+                                              "(0 = até onde você enxerga)." ), c_light_gray, lw );
+                cataimgui::draw_colored_text( _d( "<color_white>A pé / Dirigindo</color>: em que situação a regra vale." ),
                                               c_light_gray, lw );
                 ImGui::Spacing();
                 ImGui::Separator();
@@ -309,51 +310,51 @@ void safemode::show( const std::string &custom_name_in, bool is_safemode_in )
             ImGui::Spacing();
             const bool tem = !aba_bloqueada && !regras.empty();
             ImGui::BeginDisabled( aba_bloqueada );
-            if( ui_estilo::botao_principal( "Nova regra", tema, ImVec2( 0.0f, 0.0f ) ) ) {
+            if( ui_estilo::botao_principal( _d( "Nova regra" ), tema, ImVec2( 0.0f, 0.0f ) ) ) {
                 j.acao = "NOVA";
             }
             ImGui::SameLine( 0.0f, 6.0f );
-            if( ui_estilo::botao_secundario( "Regras padrão", ImVec2( 0.0f, 0.0f ) ) ) {
+            if( ui_estilo::botao_secundario( _d( "Regras padrão" ), ImVec2( 0.0f, 0.0f ) ) ) {
                 j.acao = "PADRAO";
             }
             ImGui::EndDisabled();
             ImGui::SameLine( 0.0f, 6.0f );
             ImGui::BeginDisabled( !tem );
-            if( ui_estilo::botao_secundario( "Copiar", ImVec2( 0.0f, 0.0f ) ) ) {
+            if( ui_estilo::botao_secundario( _d( "Copiar" ), ImVec2( 0.0f, 0.0f ) ) ) {
                 j.acao = "COPIAR";
             }
             ImGui::SameLine( 0.0f, 6.0f );
-            if( ui_estilo::botao_secundario( "Subir", ImVec2( 0.0f, 0.0f ) ) ) {
+            if( ui_estilo::botao_secundario( _d( "Subir" ), ImVec2( 0.0f, 0.0f ) ) ) {
                 j.acao = "SUBIR";
             }
             ImGui::SameLine( 0.0f, 6.0f );
-            if( ui_estilo::botao_secundario( "Descer", ImVec2( 0.0f, 0.0f ) ) ) {
+            if( ui_estilo::botao_secundario( _d( "Descer" ), ImVec2( 0.0f, 0.0f ) ) ) {
                 j.acao = "DESCER";
             }
             if( is_safemode_in && ( aba == CHARACTER_TAB || !pc.name.empty() ) ) {
                 ImGui::SameLine( 0.0f, 6.0f );
-                if( ui_estilo::botao_secundario( aba == GLOBAL_TAB ? "Mover para o personagem" : "Mover para as gerais", ImVec2( 0.0f, 0.0f ) ) ) {
+                if( ui_estilo::botao_secundario( aba == GLOBAL_TAB ? _d( "Mover para o personagem" ) : _d( "Mover para as gerais" ), ImVec2( 0.0f, 0.0f ) ) ) {
                     j.acao = "MOVER";
                 }
             }
             ImGui::SameLine( 0.0f, 6.0f );
-            if( ui_estilo::botao_secundario( "Testar", ImVec2( 0.0f, 0.0f ) ) ) {
+            if( ui_estilo::botao_secundario( _d( "Testar" ), ImVec2( 0.0f, 0.0f ) ) ) {
                 j.acao = "TESTAR";
             }
             ImGui::SameLine( 0.0f, 6.0f );
             ImGui::PushStyleColor( ImGuiCol_ButtonHovered, ImVec4( 0.55f, 0.16f, 0.14f, 1.0f ) );
-            if( ui_estilo::botao_secundario( "Apagar", ImVec2( 0.0f, 0.0f ) ) ) {
+            if( ui_estilo::botao_secundario( _d( "Apagar" ), ImVec2( 0.0f, 0.0f ) ) ) {
                 j.acao = "APAGAR";
             }
             ImGui::PopStyleColor();
             ImGui::EndDisabled();
             ImGui::SameLine( ImGui::GetWindowContentRegionMax().x - 120.0f );
-            if( ui_estilo::botao_principal( "Fechar", tema, ImVec2( 120.0f, 0.0f ) ) ) {
+            if( ui_estilo::botao_principal( _d( "Fechar" ), tema, ImVec2( 120.0f, 0.0f ) ) ) {
                 j.acao = "FECHAR";
             }
             ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
-            ImGui::TextUnformatted( "8/2: regra  ·  4/6: ficha  ·  Enter ou 5: mudar a ficha  ·  A: nova  ·  Espaço: liga/desliga  ·  "
-                                    "-/+: subir/descer  ·  C: copiar  ·  Del: apagar  ·  Q/E ou 7/9: aba  ·  Esc: fechar" );
+            ImGui::TextUnformatted( _d( "8/2: regra  ·  4/6: ficha  ·  Enter ou 5: mudar a ficha  ·  A: nova  ·  Espaço: liga/desliga  ·  "
+                                    "-/+: subir/descer  ·  C: copiar  ·  Del: apagar  ·  Q/E ou 7/9: aba  ·  Esc: fechar" ) );
             ImGui::PopStyleColor();
         };
 
@@ -474,7 +475,7 @@ void safemode::show( const std::string &custom_name_in, bool is_safemode_in )
             } else if( acao == "TESTAR" ) {
                 test_pattern( aba, sel );
             } else if( acao == "APAGAR" ) {
-                if( query_yn( string_format( "Apagar a regra \"%s\"?", regras[sel].rule ) ) ) {
+                if( query_yn( string_format( _d( "Apagar a regra \"%s\"?" ), regras[sel].rule ) ) ) {
                     regras.erase( regras.begin() + sel );
                     sel = std::max( 0, std::min( sel, static_cast<int>( regras.size() ) - 1 ) );
                     mudou = true;

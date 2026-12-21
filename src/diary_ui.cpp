@@ -1,4 +1,5 @@
 #include "game.h" // IWYU pragma: associated
+#include "traducao_doug.h"
 
 #include <algorithm>
 #include <map>
@@ -192,10 +193,10 @@ static void mostrar_diario_novo( diary *d, int &pagina, std::string &texto_edica
 {
     ImGui::SetWindowFontScale( 1.4f );
     ImGui::PushStyleColor( ImGuiCol_Text, tema.texto_claro );
-    ImGui::TextUnformatted( string_format( "Diário de %s", dono ).c_str() );
+    ImGui::TextUnformatted( string_format( _d( "Diário de %s" ), dono ).c_str() );
     ImGui::PopStyleColor();
     ImGui::SetWindowFontScale( 1.0f );
-    ui_estilo::suave( "Cada página guarda o que mudou desde a anterior (habilidades, abates, missões…) e o que você escreveu." );
+    ui_estilo::suave( _d( "Cada página guarda o que mudou desde a anterior (habilidades, abates, missões…) e o que você escreveu." ) );
     ImGui::Spacing();
     const float rodape = ImGui::GetFrameHeightWithSpacing() * 2.0f + 10.0f;
     const float alt = ImGui::GetContentRegionAvail().y - rodape;
@@ -207,9 +208,9 @@ static void mostrar_diario_novo( diary *d, int &pagina, std::string &texto_edica
     // ---- Páginas ----
     if( ImGui::BeginChild( "paginas", ImVec2( l_pag, alt ), ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding,
                            ImGuiWindowFlags_NoNavInputs ) ) {
-        ui_estilo::suave( string_format( "Páginas (%d)", static_cast<int>( paginas.size() ) ).c_str() );
+        ui_estilo::suave( string_format( _d( "Páginas (%d)" ), static_cast<int>( paginas.size() ) ).c_str() );
         if( paginas.empty() ) {
-            ui_estilo::suave( "Nenhuma ainda. Use \"Nova página\"." );
+            ui_estilo::suave( _d( "Nenhuma ainda. Use \"Nova página\"." ) );
         }
         for( int i = 0; i < static_cast<int>( paginas.size() ); ++i ) {
             ImGui::PushID( i );
@@ -236,10 +237,10 @@ static void mostrar_diario_novo( diary *d, int &pagina, std::string &texto_edica
         cataimgui::draw_colored_text( cabecalho, c_white, ui_dialogos::largura_dobra( ImGui::GetContentRegionAvail().x ) );
         ImGui::Spacing();
         ImGui::PushStyleColor( ImGuiCol_Text, tema.destaque_claro );
-        ImGui::TextUnformatted( "O que mudou desde a página anterior" );
+        ImGui::TextUnformatted( _d( "O que mudou desde a página anterior" ) );
         ImGui::PopStyleColor();
         if( mudancas.empty() ) {
-            ui_estilo::suave( "Nada." );
+            ui_estilo::suave( _d( "Nada." ) );
         }
         const float lw = ui_dialogos::largura_dobra( ImGui::GetContentRegionAvail().x );
         for( int i = 0; i < static_cast<int>( mudancas.size() ); ++i ) {
@@ -275,27 +276,27 @@ static void mostrar_diario_novo( diary *d, int &pagina, std::string &texto_edica
     // ---- Texto da página ----
     if( ImGui::BeginChild( "texto", ImVec2( 0.0f, alt ), ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding ) ) {
         ImGui::PushStyleColor( ImGuiCol_Text, tema.destaque_claro );
-        ImGui::TextUnformatted( editando ? "Escrevendo nesta página" : "O que você escreveu" );
+        ImGui::TextUnformatted( editando ? _d( "Escrevendo nesta página" ) : _d( "O que você escreveu" ) );
         ImGui::PopStyleColor();
         ImGui::Spacing();
         if( paginas.empty() ) {
-            ui_estilo::suave( "Crie uma página para escrever." );
+            ui_estilo::suave( _d( "Crie uma página para escrever." ) );
         } else if( editando ) {
             ImGui::InputTextMultiline( "##texto", &texto_edicao, ImVec2( -FLT_MIN, ImGui::GetContentRegionAvail().y -
                                        ImGui::GetFrameHeightWithSpacing() - 4.0f ) );
             if( ImGui::IsWindowAppearing() || !ImGui::IsAnyItemActive() ) {
                 ImGui::SetKeyboardFocusHere( -1 );
             }
-            if( ui_estilo::botao_principal( "Salvar", tema, ImVec2( 110.0f, 0.0f ) ) ) {
+            if( ui_estilo::botao_principal( _d( "Salvar" ), tema, ImVec2( 110.0f, 0.0f ) ) ) {
                 acao( "SALVAR" );
             }
             ImGui::SameLine( 0.0f, 6.0f );
-            if( ui_estilo::botao_secundario( "Cancelar", ImVec2( 110.0f, 0.0f ) ) ) {
+            if( ui_estilo::botao_secundario( _d( "Cancelar" ), ImVec2( 110.0f, 0.0f ) ) ) {
                 acao( "CANCELAR" );
             }
         } else {
             if( texto_pagina.empty() ) {
-                ui_estilo::suave( "(página em branco)" );
+                ui_estilo::suave( _d( "(página em branco)" ) );
             } else {
                 const float lw = ui_dialogos::largura_dobra( ImGui::GetContentRegionAvail().x );
                 for( const std::string &par : string_split( texto_pagina, '\n' ) ) {
@@ -307,7 +308,7 @@ static void mostrar_diario_novo( diary *d, int &pagina, std::string &texto_edica
                 }
             }
             ImGui::Spacing();
-            if( ui_estilo::botao_secundario( "Escrever nesta página", ImVec2( 0.0f, 0.0f ) ) ) {
+            if( ui_estilo::botao_secundario( _d( "Escrever nesta página" ), ImVec2( 0.0f, 0.0f ) ) ) {
                 acao( "EDITAR" );
             }
         }
@@ -317,13 +318,13 @@ static void mostrar_diario_novo( diary *d, int &pagina, std::string &texto_edica
     ImGui::PopStyleColor();
     ImGui::Spacing();
     ImGui::BeginDisabled( editando );
-    if( ui_estilo::botao_principal( "Nova página", tema, ImVec2( 0.0f, 0.0f ) ) ) {
+    if( ui_estilo::botao_principal( _d( "Nova página" ), tema, ImVec2( 0.0f, 0.0f ) ) ) {
         acao( "NOVA" );
     }
     ImGui::SameLine( 0.0f, 6.0f );
     ImGui::BeginDisabled( paginas.empty() );
     ImGui::PushStyleColor( ImGuiCol_ButtonHovered, ImVec4( 0.55f, 0.16f, 0.14f, 1.0f ) );
-    if( ui_estilo::botao_secundario( "Apagar página", ImVec2( 0.0f, 0.0f ) ) ) {
+    if( ui_estilo::botao_secundario( _d( "Apagar página" ), ImVec2( 0.0f, 0.0f ) ) ) {
         acao( "APAGAR" );
     }
     ImGui::PopStyleColor();
@@ -333,17 +334,17 @@ static void mostrar_diario_novo( diary *d, int &pagina, std::string &texto_edica
         acao( "EXPORTAR" );
     }
     ImGui::SameLine( 0.0f, 6.0f );
-    if( ui_estilo::botao_secundario( "Conquistas e pontuação", ImVec2( 0.0f, 0.0f ) ) ) {
+    if( ui_estilo::botao_secundario( _d( "Conquistas e pontuação" ), ImVec2( 0.0f, 0.0f ) ) ) {
         acao( "PONTOS" );
     }
     ImGui::EndDisabled();
     ImGui::SameLine( ImGui::GetWindowContentRegionMax().x - 120.0f );
-    if( ui_estilo::botao_principal( "Fechar", tema, ImVec2( 120.0f, 0.0f ) ) ) {
+    if( ui_estilo::botao_principal( _d( "Fechar" ), tema, ImVec2( 120.0f, 0.0f ) ) ) {
         acao( "FECHAR" );
     }
     ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
-    ImGui::TextUnformatted( editando ? "Escrevendo: use os botões Salvar ou Cancelar (Esc também cancela)" :
-                            "8/2: página  ·  Enter ou 5: escrever  ·  N: nova  ·  Del: apagar  ·  Esc: fechar" );
+    ImGui::TextUnformatted( editando ? _d( "Escrevendo: use os botões Salvar ou Cancelar (Esc também cancela)" ) :
+                            _d( "8/2: página  ·  Enter ou 5: escrever  ·  N: nova  ·  Del: apagar  ·  Esc: fechar" ) );
     ImGui::PopStyleColor();
     ( void )d;
 }

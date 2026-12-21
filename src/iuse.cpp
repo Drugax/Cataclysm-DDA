@@ -1,4 +1,5 @@
 #include "iuse.h"
+#include "traducao_doug.h"
 #include "ui_estilo.h"
 #include "ui_escolha.h"
 #include "ui_dialogos.h"
@@ -8428,20 +8429,20 @@ static bool heat_items( Character *p, item *it, bool liquid_items, bool solid_it
         if( ui_dialogos::ativo() && p->is_avatar() ) {
             // Doug Edition: a tela nova de escolher (vários) itens.
             escolha_ui::config c;
-            c.titulo = "Esquentar em " + remove_color_tags( it->tname() );
-            c.dica = string_format( "Cabe até %s %s.  Marque o que esquentar (líquidos precisam estar num "
-                                    "recipiente).  O fogo ou fogareiro precisa estar do lado.",
+            c.titulo = _d( "Esquentar em " ) + remove_color_tags( it->tname() );
+            c.dica = string_format( _d( "Cabe até %s %s.  Marque o que esquentar (líquidos precisam estar num "
+                                    "recipiente).  O fogo ou fogareiro precisa estar do lado." ),
                                     format_volume( available_volume ), volume_units_abbr() );
             c.tema = &ui_estilo::coral;
-            c.verbo = "Esquentar";
+            c.verbo = _d( "Esquentar" );
             c.perto = true;
-            c.vazio = "Você não tem nada que dê para esquentar.";
+            c.vazio = _d( "Você não tem nada que dê para esquentar." );
             c.mostrar = [&preset]( const item_location & loc ) {
                 return preset.is_shown( loc );
             };
             c.resumo = []( const item_location & loc ) {
                 return string_format( "%s %s", format_volume( loc->volume() ), volume_units_abbr() ) +
-                       ( loc->has_own_flag( flag_FROZEN ) ? std::string( " · congelado" ) : std::string() );
+                       ( loc->has_own_flag( flag_FROZEN ) ? std::string( _d( " · congelado" ) ) : std::string() );
             };
             to_heat = escolha_ui::escolher_varios( c );
             if( to_heat.empty() ) {

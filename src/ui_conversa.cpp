@@ -1,4 +1,5 @@
 #include "ui_conversa.h"
+#include "traducao_doug.h"
 
 #include <imgui/imgui.h>
 #include <imgui/imgui_internal.h>
@@ -59,13 +60,13 @@ std::vector<resposta_vista> preparar( const std::vector<talk_data> &respostas, c
             }
         }
         if( mesma_cor( t.color, c_red ) ) {
-            v.aviso = "pode haver briga";
+            v.aviso = _d( "pode haver briga" );
             v.cor_aviso = cor_perigo;
         } else if( mesma_cor( t.color, c_light_red ) ) {
             v.aviso = "arriscado";
             v.cor_aviso = cor_cuidado;
         } else if( mesma_cor( t.color, c_green ) ) {
-            v.aviso = "ação";
+            v.aviso = _d( "ação" );
             v.cor_aviso = cor_acao;
         }
         v.tecla = trim( t.hotkey_desc );
@@ -91,7 +92,7 @@ class conversa_janela : public cataimgui::window
     public:
         conversa_janela( const dialogue_window &d, std::string quem, nc_color cor, std::vector<resposta_vista> r,
                          bool mostrar_especiais ) :
-            cataimgui::window( "Conversa", ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoNavInputs |
+            cataimgui::window( _d( "Conversa" ), ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoNavInputs |
                                ImGuiWindowFlags_NoNavFocus ),
             dw( d ), nome( std::move( quem ) ), respostas( std::move( r ) ), especiais( mostrar_especiais ) {
             cor_nome = cataimgui::imvec4_from_color( cor );
@@ -183,8 +184,8 @@ class conversa_janela : public cataimgui::window
             ImGui::EndChild();
             ImGui::PopStyleVar();
             ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
-            ImGui::TextWrapped( "Setas ou 8/2: escolher  ·  Enter, Espaço ou 5: responder  ·  1 a 9: responder direto  ·  "
-                                "Esc: encerrar a conversa" );
+            ImGui::TextWrapped( "%s", _d( "Setas ou 8/2: escolher  ·  Enter, Espaço ou 5: responder  ·  1 a 9: responder direto  ·  "
+                                "Esc: encerrar a conversa" ) );
             ImGui::PopStyleColor();
         }
 
@@ -225,7 +226,7 @@ class conversa_janela : public cataimgui::window
             ImGui::BeginGroup();
             ImGui::SetWindowFontScale( 1.25f );
             ImGui::PushStyleColor( ImGuiCol_Text, tema_conv.texto_claro );
-            ImGui::TextUnformatted( nome.empty() ? "Conversa" : nome.c_str() );
+            ImGui::TextUnformatted( nome.empty() ? _d( "Conversa" ) : nome.c_str() );
             ImGui::PopStyleColor();
             ImGui::SetWindowFontScale( 1.0f );
             if( especiais ) {
@@ -239,16 +240,16 @@ class conversa_janela : public cataimgui::window
                     }
                     ImGui::SameLine();
                 };
-                botao( "Olhar", "LOOK_AT", "Como a pessoa está: roupas, ferimentos, armas." );
-                botao( "Avaliar", "SIZE_UP_STATS", "Estimar força, destreza, inteligência e percepção." );
-                botao( "Personalidade", "ASSESS_PERSONALITY", "Como a pessoa costuma agir." );
-                botao( "Opinião", "CHECK_OPINION", "O que a pessoa acha de você." );
-                botao( "Gritar", "YELL", "Gritar algo (pode chamar atenção)." );
+                botao( _d( "Olhar" ), "LOOK_AT", _d( "Como a pessoa está: roupas, ferimentos, armas." ) );
+                botao( _d( "Avaliar" ), "SIZE_UP_STATS", _d( "Estimar força, destreza, inteligência e percepção." ) );
+                botao( _d( "Personalidade" ), "ASSESS_PERSONALITY", _d( "Como a pessoa costuma agir." ) );
+                botao( _d( "Opinião" ), "CHECK_OPINION", _d( "O que a pessoa acha de você." ) );
+                botao( _d( "Gritar" ), "YELL", _d( "Gritar algo (pode chamar atenção)." ) );
                 ImGui::NewLine();
             }
             ImGui::EndGroup();
             ImGui::SameLine( ImGui::GetContentRegionMax().x - 110.0f );
-            if( ui_estilo::botao_secundario( "Encerrar", ImVec2( 110.0f, 0.0f ) ) ) {
+            if( ui_estilo::botao_secundario( _d( "Encerrar" ), ImVec2( 110.0f, 0.0f ) ) ) {
                 res.sair = true;
                 pronto = true;
             }
@@ -307,7 +308,7 @@ class conversa_janela : public cataimgui::window
                 const float w = t.x + pad * 2.0f;
                 const float bx = eu ? x0 + largura - w : x0;
                 // Nome em cima do balão.
-                const std::string quem = eu ? std::string( "Você" ) : remove_color_tags( f.nome );
+                const std::string quem = eu ? std::string( _d( "Você" ) ) : remove_color_tags( f.nome );
                 if( !quem.empty() ) {
                     const ImVec2 tn = ImGui::CalcTextSize( quem.c_str() );
                     const ImVec2 pn( eu ? x0 + largura - tn.x - 4.0f : x0 + 4.0f, ImGui::GetCursorScreenPos().y );
@@ -395,7 +396,7 @@ class conversa_janela : public cataimgui::window
                         x += etiqueta( dl, ImVec2( x, y ), r.aviso, r.cor_aviso ) + 6.0f;
                     }
                     if( r.bloqueada ) {
-                        etiqueta( dl, ImVec2( x, y ), "indisponível agora", ui_estilo::cor_suave );
+                        etiqueta( dl, ImVec2( x, y ), _d( "indisponível agora" ), ui_estilo::cor_suave );
                     }
                     y += ImGui::GetTextLineHeight() + 6.0f;
                 }

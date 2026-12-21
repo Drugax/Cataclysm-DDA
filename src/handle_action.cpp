@@ -1,4 +1,5 @@
 #include "game.h" // IWYU pragma: associated
+#include "traducao_doug.h"
 
 #include <chrono>
 #include <cmath>
@@ -2454,9 +2455,9 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
                     if( zumbi_caido ) {
                         // Mesmo quadro do botão direito: numpad 8/2 marca, Espaço/5 escolhe, Esc cancela.
                         using menu_mapa_ui::escolha;
-                        const escolha r = menu_mapa_ui::perguntar( "Zumbi caído", {
-                            { escolha::esmagar, "Esmagar a cabeça (para não levantar)" },
-                            { escolha::andar, "Passar por cima" }
+                        const escolha r = menu_mapa_ui::perguntar( _d( "Zumbi caído" ), {
+                            { escolha::esmagar, _d( "Esmagar a cabeça (para não levantar)" ) },
+                            { escolha::andar, _d( "Passar por cima" ) }
                         } );
                         if( r == escolha::esmagar ) {
                             player_character.assign_activity( pulp_activity_actor( here.get_abs( destino ) ) );
@@ -3420,7 +3421,7 @@ bool game::handle_action()
 
     std::optional<tripoint_bub_ms> alvo_teclado;
     if( act == ACTION_NULL && action == "acoes_por_perto" ) {
-        alvo_teclado = choose_adjacent( "Agir em qual direção?  (5 ou . = onde você está)" );
+        alvo_teclado = choose_adjacent( _d( "Agir em qual direção?  (5 ou . = onde você está)" ) );
         if( !alvo_teclado ) {
             return false;
         }

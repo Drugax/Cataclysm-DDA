@@ -114,5 +114,5 @@ void set_language( const std::string &lang )
     SNIPPET.reload_names( PATH_INFO::names() );
 
     // Doug Edition: o nome da versão aparece no título da janela.
-    set_title( string_format( "Cataclysm: Dark Days Ahead — Doug Edition (%s)", getVersionString() ) );
+    set_title( string_format( _d( "Cataclysm: Dark Days Ahead — Doug Edition (%s)" ), getVersionString() ) );
 }

@@ -1,4 +1,5 @@
 #include "ui_largar.h"
+#include "traducao_doug.h"
 
 #include <imgui/imgui.h>
 #include <imgui/imgui_internal.h>
@@ -133,11 +134,11 @@ std::vector<grupo> juntar_itens( const std::optional<tripoint_bub_ms> & )
         }
         std::string nome;
         if( na_mao && loc.get_item() == na_mao.get_item() ) {
-            nome = "Na mão";
+            nome = _d( "Na mão" );
         } else if( loc.has_parent() ) {
-            nome = "Dentro de: " + remove_color_tags( loc.parent_item()->tname( 1, false ) );
+            nome = _d( "Dentro de: " ) + remove_color_tags( loc.parent_item()->tname( 1, false ) );
         } else {
-            nome = "Vestindo";
+            nome = _d( "Vestindo" );
         }
         lugar( nome ).push_back( loc );
     }
@@ -151,7 +152,7 @@ class largar_janela : public cataimgui::window
 {
     public:
         largar_janela( avatar &personagem, std::vector<grupo> lista, const std::string &onde ) :
-            cataimgui::window( "Largar itens", ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoNavInputs |
+            cataimgui::window( _d( "Largar itens" ), ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoNavInputs |
                                ImGuiWindowFlags_NoNavFocus ),
             u( personagem ), grupos( std::move( lista ) ), onde_txt( onde ) {
             ctxt = input_context( "default", keyboard_mode::keychar );
@@ -272,7 +273,7 @@ class largar_janela : public cataimgui::window
 
         void draw_controls() override {
             ImGui::PushStyleColor( ImGuiCol_Text, tema_col.texto_claro );
-            ImGui::TextUnformatted( "O que você quer largar?" );
+            ImGui::TextUnformatted( _d( "O que você quer largar?" ) );
             ImGui::PopStyleColor();
             ImGui::SameLine();
             ui_estilo::suave( onde_txt.c_str() );
@@ -295,25 +296,25 @@ class largar_janela : public cataimgui::window
 
             ImGui::Spacing();
             const int n = quantos_marcados();
-            const std::string rot = n > 0 ? string_format( "Largar %d %s", n, n == 1 ? "item" : "itens" ) :
-                                    std::string( "Marque o que quer largar" );
+            const std::string rot = n > 0 ? string_format( _d( "Largar %d %s" ), n, n == 1 ? "item" : "itens" ) :
+                                    std::string( _d( "Marque o que quer largar" ) );
             ImGui::BeginDisabled( n == 0 );
             if( ui_estilo::botao_principal( rot.c_str(), tema_col, ImVec2( 260.0f, 0.0f ) ) ) {
                 confirmar();
             }
             ImGui::EndDisabled();
             ImGui::SameLine();
-            if( ui_estilo::botao_secundario( todos_marcados() ? "Desmarcar tudo" : "Marcar tudo",
+            if( ui_estilo::botao_secundario( todos_marcados() ? _d( "Desmarcar tudo" ) : _d( "Marcar tudo" ),
                                              ImVec2( 160.0f, 0.0f ) ) ) {
                 marcar_todos( !todos_marcados() );
             }
             ImGui::SameLine();
-            if( ui_estilo::botao_secundario( "Cancelar", ImVec2( 120.0f, 0.0f ) ) ) {
+            if( ui_estilo::botao_secundario( _d( "Cancelar" ), ImVec2( 120.0f, 0.0f ) ) ) {
                 cancelado = true;
             }
             ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
-            ImGui::TextWrapped( "Setas ou 8/2: andar  ·  Espaço ou 5: marcar  ·  4/6 ou -/+: quantidade  ·  "
-                                "T: marcar tudo  ·  Enter: largar  ·  %s: buscar  ·  Esc: cancelar",
+            ImGui::TextWrapped( _d( "Setas ou 8/2: andar  ·  Espaço ou 5: marcar  ·  4/6 ou -/+: quantidade  ·  "
+                                "T: marcar tudo  ·  Enter: largar  ·  %s: buscar  ·  Esc: cancelar" ),
                                 ctxt.get_desc( "FILTER" ).c_str() );
             ImGui::PopStyleColor();
         }
@@ -424,20 +425,20 @@ class largar_janela : public cataimgui::window
             };
             const units::mass p0 = u.weight_carried();
             const units::mass pm = u.weight_capacity();
-            barra( "Peso", units::to_gram( p0 ), units::to_gram( peso_sel ), units::to_gram( pm ),
-                   string_format( "%.1f - %.1f = %.1f de %.1f kg", units::to_kilogram( p0 ), units::to_kilogram( peso_sel ),
+            barra( _d( "Peso" ), units::to_gram( p0 ), units::to_gram( peso_sel ), units::to_gram( pm ),
+                   string_format( _d( "%.1f - %.1f = %.1f de %.1f kg" ), units::to_kilogram( p0 ), units::to_kilogram( peso_sel ),
                                   units::to_kilogram( p0 - peso_sel ), units::to_kilogram( pm ) ) );
             const units::volume v0 = u.volume_carried();
             const units::volume vm = u.volume_capacity();
-            barra( "Volume", units::to_milliliter( v0 ), units::to_milliliter( vol_sel ), units::to_milliliter( vm ),
-                   string_format( "%.1f - %.1f = %.1f de %.1f L", units::to_liter( v0 ), units::to_liter( vol_sel ),
+            barra( _d( "Volume" ), units::to_milliliter( v0 ), units::to_milliliter( vol_sel ), units::to_milliliter( vm ),
+                   string_format( _d( "%.1f - %.1f = %.1f de %.1f L" ), units::to_liter( v0 ), units::to_liter( vol_sel ),
                                   units::to_liter( v0 - vol_sel ), units::to_liter( vm ) ) );
         }
 
         void desenhar_lista() {
             const std::vector<size_t> vis = visiveis();
             if( vis.empty() ) {
-                ui_estilo::suave( "Nenhum item encontrado." );
+                ui_estilo::suave( _d( "Nenhum item encontrado." ) );
                 return;
             }
             marcada = std::clamp( marcada, 0, static_cast<int>( vis.size() ) - 1 );
@@ -495,7 +496,7 @@ class largar_janela : public cataimgui::window
                 }
                 // À direita: quantidade (− N/M +) e peso.
                 const float y_txt = a.y + ( alt_linha - ImGui::GetTextLineHeight() ) * 0.5f;
-                const std::string peso = string_format( "%.2f kg", units::to_kilogram( g.peso_un * std::max( 1,
+                const std::string peso = string_format( _d( "%.2f kg" ), units::to_kilogram( g.peso_un * std::max( 1,
                                                         g.quantidade ) ) );
                 const float x_peso = b.x - 8.0f - ImGui::CalcTextSize( peso.c_str() ).x;
                 dl->AddText( ImVec2( x_peso, y_txt ), ImGui::GetColorU32( ui_estilo::cor_suave ), peso.c_str() );
@@ -569,11 +570,11 @@ drop_locations largar_ui::escolher( const tripoint_bub_ms &onde )
     avatar &u = get_avatar();
     std::vector<grupo> grupos = juntar_itens( onde );
     if( grupos.empty() ) {
-        add_msg( "Você não está carregando nada." );
+        add_msg( _d( "Você não está carregando nada." ) );
         return drop_locations();
     }
-    const std::string onde_txt = onde == u.pos_bub() ? std::string( "no chão, onde você está" ) :
-                                 "no chão, ao " + direcao( ( onde - u.pos_bub() ).xy() );
+    const std::string onde_txt = onde == u.pos_bub() ? std::string( _d( "no chão, onde você está" ) ) :
+                                 _d( "no chão, ao " ) + direcao( ( onde - u.pos_bub() ).xy() );
     largar_janela janela( u, std::move( grupos ), onde_txt );
     while( true ) {
         ui_manager::redraw();

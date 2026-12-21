@@ -1,4 +1,5 @@
 #include "ui_poderes.h"
+#include "traducao_doug.h"
 
 #include <imgui/imgui.h>
 #include <string>
@@ -48,7 +49,7 @@ std::vector<poder> juntar( avatar &u, bool bionicos )
             p.ligado = u.has_active_mutation( t );
             p.mutacao = t;
             if( p.ativavel && t->cost > 0 ) {
-                p.custo = string_format( "custo %d", t->cost );
+                p.custo = string_format( _d( "custo %d" ), t->cost );
             }
             r.push_back( p );
         }
@@ -64,7 +65,7 @@ std::vector<poder> juntar( avatar &u, bool bionicos )
             if( p.ativavel ) {
                 const int ativar = units::to_kilojoule( b.info().power_activate );
                 const int manter = units::to_kilojoule( b.info().power_over_time );
-                p.custo = string_format( "%d kJ para ligar%s", ativar, manter > 0 ? string_format( ", %d kJ enquanto ligado",
+                p.custo = string_format( _d( "%d kJ para ligar%s" ), ativar, manter > 0 ? string_format( _d( ", %d kJ enquanto ligado" ),
                                          manter ) : std::string() );
             }
             r.push_back( p );
@@ -81,7 +82,7 @@ class poderes_janela : public cataimgui::window
 {
     public:
         poderes_janela( avatar &personagem, bool bio ) :
-            cataimgui::window( bio ? "Biônicos" : "Mutações", ImGuiWindowFlags_NoCollapse |
+            cataimgui::window( bio ? _d( "Biônicos" ) : _d( "Mutações" ), ImGuiWindowFlags_NoCollapse |
                                ImGuiWindowFlags_NoNavInputs | ImGuiWindowFlags_NoNavFocus ), u( personagem ), bionicos( bio ) {
             ctxt = input_context( "default", keyboard_mode::keychar );
             ctxt.register_action( "SELECT" );
@@ -130,15 +131,15 @@ class poderes_janela : public cataimgui::window
         void draw_controls() override {
             const ui_estilo::tema &t = bionicos ? ui_estilo::azul : ui_estilo::verde;
             ImGui::PushStyleColor( ImGuiCol_Text, t.texto_claro );
-            ImGui::TextUnformatted( bionicos ? "Seus biônicos" : "Suas mutações e características" );
+            ImGui::TextUnformatted( bionicos ? _d( "Seus biônicos" ) : _d( "Suas mutações e características" ) );
             ImGui::PopStyleColor();
             if( bionicos && u.get_max_power_level() > 0_kJ ) {
                 ImGui::SameLine( 0.0f, 20.0f );
-                ui_estilo::suave( string_format( "energia: %d de %d kJ", units::to_kilojoule( u.get_power_level() ),
+                ui_estilo::suave( string_format( _d( "energia: %d de %d kJ" ), units::to_kilojoule( u.get_power_level() ),
                                                  units::to_kilojoule( u.get_max_power_level() ) ).c_str() );
             }
             ImGui::SameLine( ImGui::GetWindowWidth() - 200.0f );
-            if( ui_estilo::botao_secundario( "Tela clássica", ImVec2( 180.0f, 0.0f ) ) ) {
+            if( ui_estilo::botao_secundario( _d( "Tela clássica" ), ImVec2( 180.0f, 0.0f ) ) ) {
                 classico = true;
             }
             ImGui::Spacing();
@@ -148,7 +149,7 @@ class poderes_janela : public cataimgui::window
             if( ImGui::BeginChild( "lista", ImVec2( 0, altura ), ImGuiChildFlags_Borders |
                                    ImGuiChildFlags_AlwaysUseWindowPadding, ImGuiWindowFlags_NoNavInputs ) ) {
                 if( lista.empty() ) {
-                    ui_estilo::suave( bionicos ? "Você não tem biônicos instalados." : "Nenhuma mutação." );
+                    ui_estilo::suave( bionicos ? _d( "Você não tem biônicos instalados." ) : _d( "Nenhuma mutação." ) );
                 }
                 ImDrawList *dl = ImGui::GetWindowDrawList();
                 for( size_t k = 0; k < lista.size(); ++k ) {
@@ -196,7 +197,7 @@ class poderes_janela : public cataimgui::window
             ImGui::PopStyleVar();
             ImGui::PopStyleColor();
             ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
-            ImGui::TextWrapped( "Setas ou 8/2: escolher  ·  Enter, Espaço, 5 ou clique: ligar/desligar  ·  Esc: fechar" );
+            ImGui::TextWrapped( "%s", _d( "Setas ou 8/2: escolher  ·  Enter, Espaço, 5 ou clique: ligar/desligar  ·  Esc: fechar" ) );
             ImGui::PopStyleColor();
         }
 

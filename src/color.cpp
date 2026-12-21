@@ -1,4 +1,5 @@
 #include "color.h"
+#include "traducao_doug.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -876,10 +877,10 @@ static std::string nome_cor_amigavel( const std::string &id )
         resto = resto.substr( 2 );
     } else if( resto.rfind( "h_", 0 ) == 0 ) {
         resto = resto.substr( 2 );
-        sufixo = " (destaque)";
+        sufixo = _d( " (destaque)" );
     } else if( resto.rfind( "i_", 0 ) == 0 ) {
         resto = resto.substr( 2 );
-        sufixo = " (invertido)";
+        sufixo = _d( " (invertido)" );
     }
     // Junta as partes conhecidas: "red_white" -> "vermelho sobre branco".
     std::vector<std::string> partes;
@@ -887,7 +888,7 @@ static std::string nome_cor_amigavel( const std::string &id )
         bool achou = false;
         for( const auto &b : base ) {
             if( resto.rfind( b.first, 0 ) == 0 ) {
-                partes.push_back( b.second );
+                partes.push_back( _d( b.second.c_str() ) );
                 resto = resto.substr( b.first.size() );
                 if( !resto.empty() && resto[0] == '_' ) {
                     resto = resto.substr( 1 );
@@ -905,7 +906,7 @@ static std::string nome_cor_amigavel( const std::string &id )
     }
     std::string r = partes[0];
     for( size_t i = 1; i < partes.size(); ++i ) {
-        r += " sobre " + partes[i];
+        r += _d( " sobre " ) + partes[i];
     }
     return r + sufixo;
 }
@@ -925,7 +926,7 @@ static void desenhar_amostra( const nc_color &c, float largura )
     ImDrawList *dl = ImGui::GetWindowDrawList();
     dl->AddRectFilled( a, b, ImGui::GetColorU32( fundo ), 5.0f );
     dl->AddRect( a, b, ImGui::GetColorU32( ImVec4( 1, 1, 1, 0.18f ) ), 5.0f );
-    const char *txt = "Exemplo";
+    const char *txt = _d( "Exemplo" );
     const ImVec2 t = ImGui::CalcTextSize( txt );
     dl->AddText( ImVec2( a.x + ( largura - t.x ) * 0.5f, a.y + ( h - t.y ) * 0.5f ), ImGui::GetColorU32( frente ), txt );
     ImGui::Dummy( ImVec2( largura, h ) );
@@ -976,14 +977,14 @@ void color_manager::show_gui_novo()
     j.corpo = [&]() {
         ImGui::SetWindowFontScale( 1.4f );
         ImGui::PushStyleColor( ImGuiCol_Text, tema.texto_claro );
-        ImGui::TextUnformatted( "Cores" );
+        ImGui::TextUnformatted( _d( "Cores" ) );
         ImGui::PopStyleColor();
         ImGui::SetWindowFontScale( 1.0f );
         const float rodape = ImGui::GetFrameHeightWithSpacing() * 2.0f + 10.0f;
         if( escolhendo >= 0 && !nomes.empty() ) {
             // ---- Escolher a cor nova ----
             const std::string &alvo = nomes[sel];
-            ui_estilo::suave( string_format( "Escolha a cor que vai aparecer no lugar de \"%s\" (%s).",
+            ui_estilo::suave( string_format( _d( "Escolha a cor que vai aparecer no lugar de \"%s\" (%s)." ),
                                              nome_cor_amigavel( alvo ), coluna == 0 ? "normal" : "invertida" ).c_str() );
             ImGui::Spacing();
             ImGui::PushStyleColor( ImGuiCol_ChildBg, ui_estilo::cor_cartao );
@@ -1025,20 +1026,20 @@ void color_manager::show_gui_novo()
             ImGui::EndChild();
             ImGui::PopStyleColor();
             ImGui::Spacing();
-            if( ui_estilo::botao_secundario( "Cancelar", ImVec2( 140.0f, 0.0f ) ) ) {
+            if( ui_estilo::botao_secundario( _d( "Cancelar" ), ImVec2( 140.0f, 0.0f ) ) ) {
                 j.acao = "CANCELAR_ESCOLHA";
             }
             ImGui::SameLine( 0.0f, 8.0f );
-            if( ui_estilo::botao_principal( "Usar esta cor", tema, ImVec2( 160.0f, 0.0f ) ) ) {
+            if( ui_estilo::botao_principal( _d( "Usar esta cor" ), tema, ImVec2( 160.0f, 0.0f ) ) ) {
                 j.acao = "ESCOLHER";
             }
             ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
-            ImGui::TextUnformatted( "Setas ou 8/2/4/6: escolher  ·  Enter ou 5: usar  ·  Esc: cancelar" );
+            ImGui::TextUnformatted( _d( "Setas ou 8/2/4/6: escolher  ·  Enter ou 5: usar  ·  Esc: cancelar" ) );
             ImGui::PopStyleColor();
             return;
         }
-        ui_estilo::suave( "Troque uma cor do jogo por outra (ex.: tudo o que é \"vermelho\" aparecer como \"rosa\"). "
-                          "\"Invertida\" é a versão com fundo colorido, usada em destaques." );
+        ui_estilo::suave( _d( "Troque uma cor do jogo por outra (ex.: tudo o que é \"vermelho\" aparecer como \"rosa\"). "
+                          "\"Invertida\" é a versão com fundo colorido, usada em destaques." ) );
         j.desenhar_filtro();
         const float alt = ImGui::GetContentRegionAvail().y - rodape;
         ImGui::PushStyleColor( ImGuiCol_ChildBg, ui_estilo::cor_cartao );
@@ -1050,13 +1051,13 @@ void color_manager::show_gui_novo()
             const float c1 = w * 0.36f;
             const float c2 = w * 0.68f;
             ImGui::SetCursorPosX( ImGui::GetCursorPosX() + 12.0f );
-            ui_estilo::suave( "Cor do jogo" );
+            ui_estilo::suave( _d( "Cor do jogo" ) );
             ImGui::SameLine( c1 + 12.0f );
-            ui_estilo::suave( "Normal" );
+            ui_estilo::suave( _d( "Normal" ) );
             ImGui::SameLine( c2 + 12.0f );
-            ui_estilo::suave( "Invertida" );
+            ui_estilo::suave( _d( "Invertida" ) );
             if( nomes.empty() ) {
-                ui_estilo::suave( "Nenhuma cor encontrada com essa busca." );
+                ui_estilo::suave( _d( "Nenhuma cor encontrada com essa busca." ) );
             }
             for( int i = 0; i < static_cast<int>( nomes.size() ); ++i ) {
                 color_struct &e = name_color_map[nomes[i]];
@@ -1085,7 +1086,7 @@ void color_manager::show_gui_novo()
                         ImGui::SameLine( 0.0f, 8.0f );
                         ImGui::PushID( k );
                         if( custom.empty() ) {
-                            ui_estilo::suave( "padrão" );
+                            ui_estilo::suave( _d( "padrão" ) );
                         } else {
                             ImGui::AlignTextToFramePadding();
                             ImGui::TextUnformatted( nome_cor_amigavel( custom ).c_str() );
@@ -1096,7 +1097,7 @@ void color_manager::show_gui_novo()
                                 j.acao = "PADRAO";
                             }
                             if( ImGui::IsItemHovered() ) {
-                                ImGui::SetTooltip( "Voltar à cor padrão" );
+                                ImGui::SetTooltip( "%s", _d( "Voltar à cor padrão" ) );
                             }
                         }
                         ImGui::PopID();
@@ -1120,20 +1121,20 @@ void color_manager::show_gui_novo()
         ImGui::PopStyleVar();
         ImGui::PopStyleColor();
         ImGui::Spacing();
-        if( ui_estilo::botao_secundario( "Carregar modelo de cores", ImVec2( 0.0f, 0.0f ) ) ) {
+        if( ui_estilo::botao_secundario( _d( "Carregar modelo de cores" ), ImVec2( 0.0f, 0.0f ) ) ) {
             j.acao = "MODELO";
         }
         ImGui::SameLine( 0.0f, 6.0f );
-        if( ui_estilo::botao_secundario( "Carregar cores básicas", ImVec2( 0.0f, 0.0f ) ) ) {
+        if( ui_estilo::botao_secundario( _d( "Carregar cores básicas" ), ImVec2( 0.0f, 0.0f ) ) ) {
             j.acao = "BASE";
         }
         ImGui::SameLine( ImGui::GetWindowContentRegionMax().x - 120.0f );
-        if( ui_estilo::botao_principal( "Fechar", tema, ImVec2( 120.0f, 0.0f ) ) ) {
+        if( ui_estilo::botao_principal( _d( "Fechar" ), tema, ImVec2( 120.0f, 0.0f ) ) ) {
             j.acao = "FECHAR";
         }
         ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
-        ImGui::TextUnformatted( "8/2: cor  ·  4/6: normal/invertida  ·  Enter ou 5 (ou clique na amostra): trocar  ·  "
-                                "Del: voltar ao padrão  ·  / ou F: buscar  ·  Esc: fechar" );
+        ImGui::TextUnformatted( _d( "8/2: cor  ·  4/6: normal/invertida  ·  Enter ou 5 (ou clique na amostra): trocar  ·  "
+                                "Del: voltar ao padrão  ·  / ou F: buscar  ·  Esc: fechar" ) );
         ImGui::PopStyleColor();
     };
 
@@ -1238,7 +1239,7 @@ void color_manager::show_gui_novo()
         if( acao == "MODELO" ) {
             auto vFiles = get_files_from_path( ".json", PATH_INFO::color_templates(), false, true );
             if( vFiles.empty() ) {
-                popup( "Nenhum modelo de cores encontrado." );
+                popup( _d( "Nenhum modelo de cores encontrado." ) );
                 continue;
             }
             uilist ui_templates;
@@ -1262,7 +1263,7 @@ void color_manager::show_gui_novo()
         } else if( acao == "BASE" ) {
             auto vFiles = get_files_from_path( ".json", PATH_INFO::color_themes(), false, true );
             if( vFiles.empty() ) {
-                popup( "Nenhum tema de cores encontrado." );
+                popup( _d( "Nenhum tema de cores encontrado." ) );
                 continue;
             }
             uilist ui_templates;
@@ -1273,7 +1274,7 @@ void color_manager::show_gui_novo()
             ui_templates.query();
             if( ui_templates.ret >= 0 && static_cast<size_t>( ui_templates.ret ) < vFiles.size() ) {
                 copy_file( vFiles[ui_templates.ret], PATH_INFO::base_colors() );
-                popup( "Cores básicas trocadas. Elas valem depois de reiniciar o jogo." );
+                popup( _d( "Cores básicas trocadas. Elas valem depois de reiniciar o jogo." ) );
             }
         }
     }

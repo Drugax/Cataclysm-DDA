@@ -1,4 +1,5 @@
 #include "ui_roupas.h"
+#include "traducao_doug.h"
 
 #include <imgui/imgui.h>
 #include <imgui/imgui_internal.h>
@@ -96,7 +97,7 @@ class roupas_janela : public cataimgui::window
 {
     public:
         explicit roupas_janela( avatar &personagem ) :
-            cataimgui::window( "Roupas", ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoNavInputs |
+            cataimgui::window( _d( "Roupas" ), ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoNavInputs |
                                ImGuiWindowFlags_NoNavFocus ), u( personagem ) {
             ctxt = input_context( "default", keyboard_mode::keychar );
             ctxt.register_action( "SELECT" );
@@ -161,19 +162,19 @@ class roupas_janela : public cataimgui::window
 
         void draw_controls() override {
             ImGui::PushStyleColor( ImGuiCol_Text, tema_roupa.texto_claro );
-            ImGui::TextUnformatted( "O que você quer vestir ou tirar?" );
+            ImGui::TextUnformatted( _d( "O que você quer vestir ou tirar?" ) );
             ImGui::PopStyleColor();
             ImGui::SameLine();
-            ui_estilo::suave( "estorvo alto deixa você mais lento e desajeitado naquela parte do corpo" );
+            ui_estilo::suave( _d( "estorvo alto deixa você mais lento e desajeitado naquela parte do corpo" ) );
             ImGui::Spacing();
             const float alt_total = ImGui::GetContentRegionAvail().y - ImGui::GetTextLineHeightWithSpacing() * 1.8f;
             const float alt_listas = alt_total * 0.62f;
             ImGui::PushStyleVar( ImGuiStyleVar_CellPadding, ImVec2( 10.0f, 0.0f ) );
             ImGui::PushStyleColor( ImGuiCol_ChildBg, ui_estilo::cor_cartao );
             if( ImGui::BeginTable( "colunas", 3, ImGuiTableFlags_Resizable ) ) {
-                ImGui::TableSetupColumn( "Corpo", ImGuiTableColumnFlags_WidthStretch, 0.22f );
-                ImGui::TableSetupColumn( "Vestindo", ImGuiTableColumnFlags_WidthStretch, 0.39f );
-                ImGui::TableSetupColumn( "Para vestir", ImGuiTableColumnFlags_WidthStretch, 0.39f );
+                ImGui::TableSetupColumn( _d( "Corpo" ), ImGuiTableColumnFlags_WidthStretch, 0.22f );
+                ImGui::TableSetupColumn( _d( "Vestindo" ), ImGuiTableColumnFlags_WidthStretch, 0.39f );
+                ImGui::TableSetupColumn( _d( "Para vestir" ), ImGuiTableColumnFlags_WidthStretch, 0.39f );
                 ImGui::TableNextRow();
                 ImGui::PushStyleVar( ImGuiStyleVar_WindowPadding, ImVec2( 12.0f, 10.0f ) );
                 ImGui::TableSetColumnIndex( 0 );
@@ -183,11 +184,11 @@ class roupas_janela : public cataimgui::window
                 }
                 ImGui::EndChild();
                 ImGui::TableSetColumnIndex( 1 );
-                titulo( "Vestindo", 0 );
+                titulo( _d( "Vestindo" ), 0 );
                 ImGui::SameLine();
-                ui_estilo::suave( "(de dentro para fora)" );
+                ui_estilo::suave( _d( "(de dentro para fora)" ) );
                 if( !vestindo.empty() ) {
-                    const char *rot = "Arrumar por camada";
+                    const char *rot = _d( "Arrumar por camada" );
                     ImGui::SameLine( ImGui::GetContentRegionMax().x - ImGui::CalcTextSize( rot ).x -
                                      ImGui::GetStyle().FramePadding.x * 2.0f );
                     ImGui::PushStyleVar( ImGuiStyleVar_FramePadding, ImVec2( 6.0f, 0.0f ) );
@@ -195,8 +196,8 @@ class roupas_janela : public cataimgui::window
                         pedir( vestindo.front(), tipo_pedido::ordenar );
                     }
                     if( ImGui::IsItemHovered() ) {
-                        ImGui::SetTooltip( "Põe cada peça na sua camada (roupa de baixo, normal, por cima…).\n"
-                                           "Peças fora de ordem aumentam o estorvo." );
+                        ImGui::SetTooltip( "%s", _d( "Põe cada peça na sua camada (roupa de baixo, normal, por cima…).\n"
+                                           "Peças fora de ordem aumentam o estorvo." ) );
                     }
                     ImGui::PopStyleVar();
                 }
@@ -207,7 +208,7 @@ class roupas_janela : public cataimgui::window
                 ImGui::EndChild();
                 alvo_coluna( 0 );
                 ImGui::TableSetColumnIndex( 2 );
-                titulo( "Para vestir", 1 );
+                titulo( _d( "Para vestir" ), 1 );
                 if( ImGui::BeginChild( "para_vestir", ImVec2( 0, alt_listas - ImGui::GetTextLineHeightWithSpacing() ),
                                        ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding, ImGuiWindowFlags_NoNavInputs ) ) {
                     desenhar_lista( para_vestir, 1 );
@@ -229,9 +230,9 @@ class roupas_janela : public cataimgui::window
             ImGui::PopStyleColor();
             ImGui::PopStyleVar();
             ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
-            ImGui::TextWrapped( "8/2: escolher  ·  4/6 ou Tab: coluna  ·  Enter, Espaço ou 5: vestir/tirar  ·  "
+            ImGui::TextWrapped( "%s", _d( "8/2: escolher  ·  4/6 ou Tab: coluna  ·  Enter, Espaço ou 5: vestir/tirar  ·  "
                                 "9/3 ou PgUp/PgDn: subir/descer a camada  ·  c: trocar de lado  ·  h: esconder no boneco  ·  "
-                                "s: arrumar tudo por camada  ·  Esc: fechar" );
+                                "s: arrumar tudo por camada  ·  Esc: fechar" ) );
             ImGui::PopStyleColor();
         }
 
@@ -268,7 +269,7 @@ class roupas_janela : public cataimgui::window
                 if( loc && !loc->is_null() && loc->is_armor() && !u.is_worn( *loc ) &&
                     loc.get_item() != u.get_wielded_item().get_item() ) {
                     const std::string onde = loc.has_parent() ? remove_color_tags( loc.parent_item()->tname( 1,
-                                             false ) ) : std::string( "com você" );
+                                             false ) ) : std::string( _d( "com você" ) );
                     para_vestir.push_back( montar( u, loc, false, onde ) );
                 }
             }
@@ -281,7 +282,7 @@ class roupas_janela : public cataimgui::window
                 for( item &it : here.i_at( p ) ) {
                     if( it.is_armor() ) {
                         para_vestir.push_back( montar( u, item_location( map_cursor( p ), &it ), false,
-                                                       "chão · " + direcao( ( p - eu ).xy() ) ) );
+                                                       _d( "chão · " ) + direcao( ( p - eu ).xy() ) ) );
                     }
                 }
             }
@@ -327,7 +328,7 @@ class roupas_janela : public cataimgui::window
 
         // Estorvo de cada parte do corpo, em barras (0–10 bom, 11–20 atenção, >20 ruim).
         void desenhar_corpo() {
-            ui_estilo::suave( "Estorvo por parte do corpo" );
+            ui_estilo::suave( _d( "Estorvo por parte do corpo" ) );
             ImGui::Spacing();
             ImDrawList *dl = ImGui::GetWindowDrawList();
             // Peça escolhida: mostra quais partes ela cobre.
@@ -341,7 +342,7 @@ class roupas_janela : public cataimgui::window
                 ImGui::PopStyleColor();
                 const auto pen = penalidade.find( bp );
                 const int extra = pen == penalidade.end() ? 0 : pen->second;
-                const std::string v = extra > 0 ? string_format( "%d  (+%d camadas)", e, extra ) : std::to_string( e );
+                const std::string v = extra > 0 ? string_format( _d( "%d  (+%d camadas)" ), e, extra ) : std::to_string( e );
                 ImGui::SameLine( ImGui::GetWindowWidth() - ImGui::GetStyle().WindowPadding.x -
                                  ImGui::CalcTextSize( v.c_str() ).x );
                 const ImVec4 cor = e <= 10 ? ui_estilo::cor_tem : e <= 20 ? ImVec4( 0.94f, 0.62f, 0.15f,
@@ -372,8 +373,8 @@ class roupas_janela : public cataimgui::window
 
         void desenhar_lista( std::vector<peca> &lista, int qual ) {
             if( lista.empty() ) {
-                ui_estilo::suave( qual == 0 ? "Você não está vestindo nada." :
-                                  "Nada para vestir com você ou no chão em volta." );
+                ui_estilo::suave( qual == 0 ? _d( "Você não está vestindo nada." ) :
+                                  _d( "Nada para vestir com você ou no chão em volta." ) );
                 return;
             }
             marcada[qual] = std::clamp( marcada[qual], 0, static_cast<int>( lista.size() ) - 1 );
@@ -405,8 +406,8 @@ class roupas_janela : public cataimgui::window
                     const int nada = 0;
                     ImGui::SetDragDropPayload( "roupa", &nada, sizeof( nada ) );
                     ImGui::TextUnformatted( p.nome.c_str() );
-                    ui_estilo::suave( qual == 0 ? "solte em \"Para vestir\" para tirar" :
-                                      "solte em \"Vestindo\" para vestir" );
+                    ui_estilo::suave( qual == 0 ? _d( "solte em \"Para vestir\" para tirar" ) :
+                                      _d( "solte em \"Vestindo\" para vestir" ) );
                     ImGui::EndDragDropSource();
                 }
                 const bool eh = coluna == qual && static_cast<int>( k ) == marcada[qual];
@@ -420,16 +421,16 @@ class roupas_janela : public cataimgui::window
                 const float x = centro.x + lado_icone * 0.5f + 8.0f;
                 const float y = a.y + ( b.y - a.y - ImGui::GetTextLineHeight() ) * 0.5f;
                 // À direita: o estorvo desta peça e onde ela está.
-                const std::string dir = string_format( "estorvo %d%s", p.loc->get_avg_encumber( u ),
+                const std::string dir = string_format( _d( "estorvo %d%s" ), p.loc->get_avg_encumber( u ),
                                                        qual == 1 ? "  ·  " + p.onde : std::string() );
                 const float x_dir = b.x - 8.0f - ImGui::CalcTextSize( dir.c_str() ).x;
                 dl->AddText( ImVec2( x_dir, y ), ImGui::GetColorU32( ui_estilo::cor_suave ), dir.c_str() );
                 std::string nome = p.nome;
                 if( p.vestindo && p.loc->has_flag( flag_escondido ) ) {
-                    nome += "  (escondido)";
+                    nome += _d( "  (escondido)" );
                 }
                 if( !p.pode ) {
-                    nome += "  —  " + ( p.motivo.empty() ? std::string( "não dá" ) : p.motivo );
+                    nome += "  —  " + ( p.motivo.empty() ? std::string( _d( "não dá" ) ) : p.motivo );
                 }
                 ImGui::PushStyleColor( ImGuiCol_Text, p.pode ? ui_estilo::cor_texto : ui_estilo::cor_falta );
                 const float lim = std::max( x + 20.0f, x_dir - 10.0f );
@@ -443,7 +444,7 @@ class roupas_janela : public cataimgui::window
         void desenhar_detalhes() {
             const peca *p = selecionada();
             if( p == nullptr ) {
-                ui_estilo::suave( "Escolha uma peça para ver os detalhes." );
+                ui_estilo::suave( _d( "Escolha uma peça para ver os detalhes." ) );
                 return;
             }
             const item &it = *p->loc;
@@ -472,14 +473,14 @@ class roupas_janela : public cataimgui::window
             };
             if( ImGui::BeginTable( "numeros", 2, ImGuiTableFlags_SizingStretchSame ) ) {
                 ImGui::TableNextColumn();
-                linha( "Cobre", cobre.empty() ? std::string( "—" ) : cobre );
-                linha( "Cobertura", string_format( "%d%%", it.get_avg_coverage() ) );
-                linha( "Estorvo", std::to_string( it.get_avg_encumber( u ) ) );
-                linha( "Calor", std::to_string( it.get_warmth() ) );
+                linha( _d( "Cobre" ), cobre.empty() ? std::string( "—" ) : cobre );
+                linha( _d( "Cobertura" ), string_format( "%d%%", it.get_avg_coverage() ) );
+                linha( _d( "Estorvo" ), std::to_string( it.get_avg_encumber( u ) ) );
+                linha( _d( "Calor" ), std::to_string( it.get_warmth() ) );
                 ImGui::TableNextColumn();
-                linha( "Pancada", string_format( "%.1f", it.resist( damage_bash ) ) );
-                linha( "Corte", string_format( "%.1f", it.resist( damage_cut ) ) );
-                linha( "Tiro", string_format( "%.1f", it.resist( damage_bullet ) ) );
+                linha( _d( "Pancada" ), string_format( "%.1f", it.resist( damage_bash ) ) );
+                linha( _d( "Corte" ), string_format( "%.1f", it.resist( damage_cut ) ) );
+                linha( _d( "Tiro" ), string_format( "%.1f", it.resist( damage_bullet ) ) );
                 ImGui::EndTable();
             }
             if( !p->pode ) {
@@ -489,29 +490,29 @@ class roupas_janela : public cataimgui::window
             }
             ImGui::Spacing();
             ImGui::BeginDisabled( !p->pode );
-            if( ui_estilo::botao_principal( p->vestindo ? "Tirar" : "Vestir", tema_roupa, ImVec2( 220.0f, 0.0f ) ) ) {
+            if( ui_estilo::botao_principal( p->vestindo ? _d( "Tirar" ) : _d( "Vestir" ), tema_roupa, ImVec2( 220.0f, 0.0f ) ) ) {
                 agir( *p );
             }
             ImGui::EndDisabled();
             if( p->vestindo ) {
                 const ImVec2 tam( 150.0f, 0.0f );
                 ImGui::SameLine();
-                if( ui_estilo::botao_secundario( "Subir camada  9", tam ) ) {
+                if( ui_estilo::botao_secundario( _d( "Subir camada  9" ), tam ) ) {
                     pedir( *p, tipo_pedido::subir );
                 }
                 ImGui::SameLine();
-                if( ui_estilo::botao_secundario( "Descer camada  3", tam ) ) {
+                if( ui_estilo::botao_secundario( _d( "Descer camada  3" ), tam ) ) {
                     pedir( *p, tipo_pedido::descer );
                 }
                 if( it.is_sided() ) {
                     ImGui::SameLine();
-                    if( ui_estilo::botao_secundario( "Trocar de lado  c", tam ) ) {
+                    if( ui_estilo::botao_secundario( _d( "Trocar de lado  c" ), tam ) ) {
                         pedir( *p, tipo_pedido::lado );
                     }
                 }
                 ImGui::SameLine();
                 const bool esc = it.has_flag( flag_escondido );
-                if( ui_estilo::botao_secundario( esc ? "Mostrar no boneco  h" : "Esconder no boneco  h",
+                if( ui_estilo::botao_secundario( esc ? _d( "Mostrar no boneco  h" ) : _d( "Esconder no boneco  h" ),
                                                  ImVec2( 190.0f, 0.0f ) ) ) {
                     pedir( *p, tipo_pedido::esconder );
                 }
@@ -557,7 +558,7 @@ void roupas_ui::abrir( bool /*reaberta*/ )
         case tipo_pedido::descer:
             if( !u.worn.mover_na_ordem( *peca_item, pedido->tipo == tipo_pedido::subir ? -1 : 1 ) ) {
                 if( peca_item->has_flag( flag_INTEGRATED ) ) {
-                    add_msg( m_info, "Isso faz parte do seu corpo; não dá para mudar a ordem." );
+                    add_msg( m_info, _d( "Isso faz parte do seu corpo; não dá para mudar a ordem." ) );
                 }
             }
             u.calc_encumbrance();

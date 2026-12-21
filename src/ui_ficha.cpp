@@ -1,4 +1,5 @@
 #include "ui_ficha.h"
+#include "traducao_doug.h"
 
 #include <imgui/imgui.h>
 #include <algorithm>
@@ -36,7 +37,7 @@ class ficha_janela : public cataimgui::window
 {
     public:
         explicit ficha_janela( avatar &personagem ) :
-            cataimgui::window( "Personagem", ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoNavInputs |
+            cataimgui::window( _d( "Personagem" ), ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoNavInputs |
                                ImGuiWindowFlags_NoNavFocus ), u( personagem ) {
             ctxt = input_context( "default", keyboard_mode::keychar );
             ctxt.register_action( "SELECT" );
@@ -92,13 +93,13 @@ class ficha_janela : public cataimgui::window
             ImGui::SameLine( 0.0f, 16.0f );
             ui_estilo::suave( remove_color_tags( u.male ? "homem" : "mulher" ).c_str() );
             ImGui::SameLine( ImGui::GetWindowWidth() - 200.0f );
-            if( ui_estilo::botao_secundario( "Ficha clássica", ImVec2( 180.0f, 0.0f ) ) ) {
+            if( ui_estilo::botao_secundario( _d( "Ficha clássica" ), ImVec2( 180.0f, 0.0f ) ) ) {
                 classica = true;
             }
             if( ImGui::BeginTabBar( "abas" ) ) {
                 for( int i = 0; i < total_abas; ++i ) {
                     ImGuiTabItemFlags f = trocou && aba == i ? ImGuiTabItemFlags_SetSelected : 0;
-                    if( ImGui::BeginTabItem( abas[i], nullptr, f ) ) {
+                    if( ImGui::BeginTabItem( _d( abas[i] ), nullptr, f ) ) {
                         if( !trocou ) {
                             aba = i;
                         }
@@ -136,7 +137,7 @@ class ficha_janela : public cataimgui::window
             ImGui::PopStyleVar();
             ImGui::PopStyleColor();
             ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
-            ImGui::TextWrapped( "4/6 ou Tab: trocar de aba  ·  Setas ou 8/2: rolar  ·  Esc: fechar" );
+            ImGui::TextWrapped( "%s", _d( "4/6 ou Tab: trocar de aba  ·  Setas ou 8/2: rolar  ·  Esc: fechar" ) );
             ImGui::PopStyleColor();
         }
 
@@ -165,7 +166,7 @@ class ficha_janela : public cataimgui::window
         void atributo( const char *nome, int atual, int base, const char *explica ) {
             std::string v = std::to_string( atual );
             if( atual != base ) {
-                v += string_format( "  (normal %d)", base );
+                v += string_format( _d( "  (normal %d)" ), base );
             }
             valor( nome, v, atual < base ? ui_estilo::cor_falta : atual > base ? ui_estilo::cor_tem : ui_estilo::cor_texto );
             ImGui::SameLine( 320.0f );
@@ -173,28 +174,28 @@ class ficha_janela : public cataimgui::window
         }
 
         void resumo() {
-            titulo( "Atributos" );
-            atributo( "Força", u.get_str(), u.get_str_base(), "carregar peso, dano corpo a corpo" );
-            atributo( "Destreza", u.get_dex(), u.get_dex_base(), "acertar golpes e tiros, esquivar" );
-            atributo( "Inteligência", u.get_int(), u.get_int_base(), "aprender, ler, fabricar" );
-            atributo( "Percepção", u.get_per(), u.get_per_base(), "mirar, enxergar, perceber armadilhas" );
-            titulo( "Estado" );
-            valor( "Velocidade", std::to_string( u.get_speed() ), u.get_speed() < 100 ? ui_estilo::cor_falta :
+            titulo( _d( "Atributos" ) );
+            atributo( _d( "Força" ), u.get_str(), u.get_str_base(), _d( "carregar peso, dano corpo a corpo" ) );
+            atributo( _d( "Destreza" ), u.get_dex(), u.get_dex_base(), _d( "acertar golpes e tiros, esquivar" ) );
+            atributo( _d( "Inteligência" ), u.get_int(), u.get_int_base(), _d( "aprender, ler, fabricar" ) );
+            atributo( _d( "Percepção" ), u.get_per(), u.get_per_base(), _d( "mirar, enxergar, perceber armadilhas" ) );
+            titulo( _d( "Estado" ) );
+            valor( _d( "Velocidade" ), std::to_string( u.get_speed() ), u.get_speed() < 100 ? ui_estilo::cor_falta :
                    ui_estilo::cor_texto );
-            valor( "Vigor", string_format( "%d%%", 100 * u.get_stamina() / std::max( 1, u.get_stamina_max() ) ) );
-            valor( "Humor", std::to_string( u.get_morale_level() ) );
-            valor( "Dor", std::to_string( u.get_perceived_pain() ) );
+            valor( _d( "Vigor" ), string_format( "%d%%", 100 * u.get_stamina() / std::max( 1, u.get_stamina_max() ) ) );
+            valor( _d( "Humor" ), std::to_string( u.get_morale_level() ) );
+            valor( _d( "Dor" ), std::to_string( u.get_perceived_pain() ) );
             const auto par = []( const std::pair<std::string, nc_color> &p ) {
                 return remove_color_tags( p.first );
             };
             const std::string fome = par( display::hunger_text_color( u ) );
             const std::string sede = par( display::thirst_text_color( u ) );
             const std::string sono = par( display::sleepiness_text_color( u ) );
-            valor( "Fome", fome.empty() ? std::string( "normal" ) : fome );
-            valor( "Sede", sede.empty() ? std::string( "normal" ) : sede );
-            valor( "Sono", sono.empty() ? std::string( "descansado" ) : sono );
-            valor( "Corpo", remove_color_tags( display::weight_string( u ) ) );
-            valor( "Carga", string_format( "%.1f de %.1f kg", units::to_kilogram( u.weight_carried() ),
+            valor( _d( "Fome" ), fome.empty() ? std::string( "normal" ) : fome );
+            valor( _d( "Sede" ), sede.empty() ? std::string( "normal" ) : sede );
+            valor( _d( "Sono" ), sono.empty() ? std::string( "descansado" ) : sono );
+            valor( _d( "Corpo" ), remove_color_tags( display::weight_string( u ) ) );
+            valor( _d( "Carga" ), string_format( _d( "%.1f de %.1f kg" ), units::to_kilogram( u.weight_carried() ),
                                            units::to_kilogram( u.weight_capacity() ) ) );
         }
 
@@ -237,7 +238,7 @@ class ficha_janela : public cataimgui::window
                     if( teoria > nivel ) {
                         ImGui::SameLine();
                         ImGui::PushStyleColor( ImGuiCol_Text, tema_ficha.texto_claro );
-                        ImGui::Text( "  teoria %d (dos livros: praticando sobe mais rápido)", teoria );
+                        ImGui::Text( _d( "  teoria %d (dos livros: praticando sobe mais rápido)" ), teoria );
                         ImGui::PopStyleColor();
                     }
                 }
@@ -247,7 +248,7 @@ class ficha_janela : public cataimgui::window
         void caracteristicas() {
             const std::vector<trait_id> lista = u.get_mutations( false );
             if( lista.empty() ) {
-                ui_estilo::suave( "Nenhuma característica." );
+                ui_estilo::suave( _d( "Nenhuma característica." ) );
                 return;
             }
             for( const trait_id &t : lista ) {
@@ -278,7 +279,7 @@ class ficha_janela : public cataimgui::window
                 ImGui::Spacing();
             }
             if( !algum ) {
-                ui_estilo::suave( "Nenhum efeito no momento." );
+                ui_estilo::suave( _d( "Nenhum efeito no momento." ) );
             }
         }
 };

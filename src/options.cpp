@@ -1,4 +1,5 @@
 #include "options.h"
+#include "traducao_doug.h"
 
 #include <cfloat>
 #include <climits>
@@ -3484,11 +3485,11 @@ std::string options_manager::show( bool ingame, const bool world_options_only, b
             montar();
             ImGui::SetWindowFontScale( 1.4f );
             ImGui::PushStyleColor( ImGuiCol_Text, tema.texto_claro );
-            ImGui::TextUnformatted( world_options_only ? "Opções do mundo" : "Configurações" );
+            ImGui::TextUnformatted( world_options_only ? _d( "Opções do mundo" ) : _d( "Configurações" ) );
             ImGui::PopStyleColor();
             ImGui::SetWindowFontScale( 1.0f );
-            ui_estilo::suave( world_options_only ? "Regras deste mundo. Elas valem para todos os personagens dele." :
-                              "As mudanças são aplicadas quando você salvar." );
+            ui_estilo::suave( world_options_only ? _d( "Regras deste mundo. Elas valem para todos os personagens dele." ) :
+                              _d( "As mudanças são aplicadas quando você salvar." ) );
             ImGui::Spacing();
             if( !world_options_only ) {
                 for( int i = 0; i < static_cast<int>( pages_.size() ); ++i ) {
@@ -3515,7 +3516,7 @@ std::string options_manager::show( bool ingame, const bool world_options_only, b
             if( ImGui::BeginChild( "lista", ImVec2( esq, alt ), ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding,
                                    ImGuiWindowFlags_NoNavInputs ) ) {
                 if( linhas.empty() ) {
-                    ui_estilo::suave( "Nenhuma opção encontrada com essa busca (a busca olha só esta aba)." );
+                    ui_estilo::suave( _d( "Nenhuma opção encontrada com essa busca (a busca olha só esta aba)." ) );
                 }
                 for( int l = 0; l < static_cast<int>( linhas.size() ); ++l ) {
                     const PageItem &it = itens[linhas[l]];
@@ -3542,7 +3543,7 @@ std::string options_manager::show( bool ingame, const bool world_options_only, b
                             ImGui::TextUnformatted( find_group( it.data ).name_.translated().c_str() );
                             ImGui::PopStyleColor();
                             ImGui::SameLine();
-                            ui_estilo::suave( aberto ? "(clique para fechar)" : "(clique para abrir)" );
+                            ui_estilo::suave( aberto ? _d( "(clique para fechar)" ) : _d( "(clique para abrir)" ) );
                         } );
                         if( h && ImGui::IsMouseClicked( ImGuiMouseButton_Left ) && j.acao.empty() ) {
                             sel = l;
@@ -3575,7 +3576,7 @@ std::string options_manager::show( bool ingame, const bool world_options_only, b
                                 ImGui::PushStyleColor( ImGuiCol_ButtonHovered, desligado ? ImVec4( 0.24f, 0.26f, 0.29f, 1.0f ) :
                                                        ImVec4( 0.22f, 0.55f, 0.3f, 1.0f ) );
                                 ImGui::PushStyleVar( ImGuiStyleVar_FrameRounding, 12.0f );
-                                if( ImGui::Button( desligado ? "Desligado" : "Ligado", ImVec2( 110.0f, 0.0f ) ) ) {
+                                if( ImGui::Button( desligado ? _d( "Desligado" ) : _d( "Ligado" ), ImVec2( 110.0f, 0.0f ) ) ) {
                                     sel = l;
                                     j.acao = "CONFIRM";
                                 }
@@ -3584,7 +3585,7 @@ std::string options_manager::show( bool ingame, const bool world_options_only, b
                             } else if( opt.getType() == "string_input" ) {
                                 // Texto livre: um botão que abre a caixa de digitar.
                                 const std::string vn = remove_color_tags( opt.getValueName() );
-                                const std::string rot = ( vn.empty() ? std::string( "(vazio)" ) : vn ) + "   ·   Escrever";
+                                const std::string rot = ( vn.empty() ? std::string( "(vazio)" ) : vn ) + _d( "   ·   Escrever" );
                                 if( ImGui::Button( rot.c_str(), ImVec2( std::max( 120.0f, w - ImGui::GetCursorPosX() ), 0.0f ) ) ) {
                                     sel = l;
                                     j.acao = "CONFIRM";
@@ -3608,7 +3609,7 @@ std::string options_manager::show( bool ingame, const bool world_options_only, b
                                 }
                                 ImGui::PopStyleColor( 3 );
                                 if( numero && ImGui::IsItemHovered() ) {
-                                    ImGui::SetTooltip( "Clique para digitar o valor" );
+                                    ImGui::SetTooltip( "%s", _d( "Clique para digitar o valor" ) );
                                 }
                                 ImGui::SameLine( 0.0f, 6.0f );
                                 if( ImGui::SmallButton( ">" ) ) {
@@ -3672,28 +3673,28 @@ std::string options_manager::show( bool ingame, const bool world_options_only, b
             ImGui::SetCursorPosX( ImGui::GetWindowContentRegionMax().x - lb * nbot - 8.0f * ( nbot - 1 ) );
             if( world_options_only ) {
                 if( with_tabs ) {
-                    if( ui_estilo::botao_secundario( "Voltar", ImVec2( lb, 0.0f ) ) ) {
+                    if( ui_estilo::botao_secundario( _d( "Voltar" ), ImVec2( lb, 0.0f ) ) ) {
                         j.acao = "PREV_TAB";
                     }
                     ImGui::SameLine( 0.0f, 8.0f );
                 }
-                if( ui_estilo::botao_principal( with_tabs ? "Próximo" : "Pronto", tema, ImVec2( lb, 0.0f ) ) ) {
+                if( ui_estilo::botao_principal( with_tabs ? _d( "Próximo" ) : _d( "Pronto" ), tema, ImVec2( lb, 0.0f ) ) ) {
                     j.acao = with_tabs ? "NEXT_TAB" : "QUIT";
                 }
             } else {
-                if( ui_estilo::botao_secundario( "Cancelar", ImVec2( lb, 0.0f ) ) ) {
+                if( ui_estilo::botao_secundario( _d( "Cancelar" ), ImVec2( lb, 0.0f ) ) ) {
                     j.acao = "CANCELAR";
                 }
                 ImGui::SameLine( 0.0f, 8.0f );
-                if( ui_estilo::botao_principal( "Salvar", tema, ImVec2( lb, 0.0f ) ) ) {
+                if( ui_estilo::botao_principal( _d( "Salvar" ), tema, ImVec2( lb, 0.0f ) ) ) {
                     j.acao = "SALVAR";
                 }
             }
             ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_suave );
             ImGui::TextUnformatted( world_options_only ?
-                                    "Setas ou 8/2: escolher  ·  4/6: mudar  ·  Enter, Espaço ou 5: usar  ·  / ou F: buscar  ·  Esc: fechar" :
-                                    "Setas ou 8/2: escolher  ·  4/6: mudar  ·  Enter, Espaço ou 5: usar  ·  7/9 ou Q/E: aba  ·  "
-                                    "/ ou F: buscar  ·  Esc: fechar (pergunta se quer salvar)" );
+                                    _d( "Setas ou 8/2: escolher  ·  4/6: mudar  ·  Enter, Espaço ou 5: usar  ·  / ou F: buscar  ·  Esc: fechar" ) :
+                                    _d( "Setas ou 8/2: escolher  ·  4/6: mudar  ·  Enter, Espaço ou 5: usar  ·  7/9 ou Q/E: aba  ·  "
+                                    "/ ou F: buscar  ·  Esc: fechar (pergunta se quer salvar)" ) );
             ImGui::PopStyleColor();
         };
 
