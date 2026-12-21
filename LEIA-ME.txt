@@ -1,5 +1,6 @@
 ﻿CATACLYSM: DARK DAYS AHEAD — DOUG EDITION
-Versão não oficial, feita por fãs
+Versão não oficial, feita por fãs  ·  Unofficial fan-made version
+(English below)
 ============================================================
 
 O QUE É
@@ -28,6 +29,15 @@ criadas ao lado do executável na primeira vez que você joga.
 Som: esta versão não traz pacote de som. Se quiser, instale um pacote de som
 do Cataclysm: DDA dentro da pasta data\sound e escolha-o nas Configurações.
 
+IDIOMA
+------
+No canto de cima do menu principal há os botões "Português", "English" e
+"Mais idiomas…". O jogo troca de idioma na hora e lembra da escolha.
+Em "Mais idiomas…" estão os idiomas oficiais do jogo e as traduções feitas
+por jogadores. Para fazer a sua: Configurações → Traduzir o jogo (e, dentro de
+um jogo, Esc → Traduzir o jogo para itens, monstros e terreno).
+Se uma tradução ficar confusa, um clique em "Português" ou "English" volta ao normal.
+
 TECLAS ÚTEIS DA DOUG EDITION
 ------------------------------
 - Teclado numérico: 8/2 andam nas listas, 4/6 mudam de lado ou de valor,
@@ -37,15 +47,52 @@ TECLAS ÚTEIS DA DOUG EDITION
 - Botão direito no mapa: menu com as ações possíveis naquela casa.
 - Espaço: ações na casa ao lado (abrir porta, pegar itens...).
 
-CRÉDITOS E LICENÇA
-------------------
+============================================================
+ENGLISH
+============================================================
+
+Doug Edition is a modified version (a fork) of Cataclysm: Dark Days Ahead 0.I with
+a new interface instead of the text (ASCII) screens: colored windows, cards and
+UltiCa tileset drawings, usable with mouse and keyboard. The game itself (world,
+rules, items, monsters) is the same as Cataclysm: DDA 0.I.
+
+This is NOT an official version. Please don't report problems with it to the
+Cataclysm: DDA team.
+
+How to play: extract the .zip anywhere and open cataclysm-tiles.exe. If Windows
+shows "Windows protected your PC", click "More info" and then "Run anyway" (the
+program has no paid digital signature). Your worlds, characters and settings go
+to the "save" and "config" folders next to the executable.
+
+Language: at the top of the main menu there are the buttons "Português",
+"English" and "More languages…". The game switches right away and remembers it.
+"More languages…" lists the official game languages and translations made by
+players. To make your own: Settings → Translate the game. If a translation gets
+messy, one click on "English" brings everything back.
+
+Useful keys: numpad 8/2 move in lists, 4/6 change side or value, 5 confirms,
+7/9 switch tabs; top-row keys 1 to 0 are the shortcut bar; right click on the
+map opens the actions for that tile; Space acts on the tile next to you.
+
+============================================================
+CRÉDITOS E LICENÇA  ·  CREDITS AND LICENSE
+============================================================
 Cataclysm: Dark Days Ahead é criado e mantido pela equipe e pela comunidade do
 CleverRaven: https://github.com/CleverRaven/Cataclysm-DDA
 O tileset UltiCa e as artes originais (incluindo o logo e as artes em ASCII
 mantidas nesta versão) são trabalho dos seus autores na comunidade do jogo.
+Os desenhos extras da Doug Edition (gfx\DougEdition) foram feitos no estilo do
+UltiCa, muitos a partir de pedaços dos próprios desenhos do UltiCa, e seguem a
+mesma licença.
 
 O Cataclysm: DDA é distribuído sob a licença Creative Commons
 Atribuição-CompartilhaIgual 3.0 (CC BY-SA 3.0). Esta versão modificada usa a
 mesma licença: você pode copiar, distribuir e modificar, desde que dê os
 créditos e mantenha a mesma licença. Veja LICENSE.txt (e os demais arquivos
 LICENSE*) para os detalhes, inclusive das fontes incluídas.
+
+Cataclysm: Dark Days Ahead is made by the CleverRaven team and community. The
+UltiCa tileset and the original art belong to their authors in the game's
+community; the extra Doug Edition drawings are made in UltiCa's style, many from
+pieces of UltiCa's own drawings, under the same license. This modified version
+is distributed under CC BY-SA 3.0, like the original.

@@ -31,7 +31,13 @@
      "fg": 4
     },
     {
-     "id": "iv_mutagen",
+     "id": [
+      "iv_mutagen",
+      "iv_mutagen_horns",
+      "iv_mutagen_stego",
+      "iv_mutagen_tyrant",
+      "manatouched_serum"
+     ],
      "fg": 5
     },
     {
@@ -95,7 +101,10 @@
      "fg": 20
     },
     {
-     "id": "cestus",
+     "id": [
+      "cestus",
+      "rune_earthshaper_weapon"
+     ],
      "fg": 21
     },
     {
@@ -504,7 +513,9 @@
     {
      "id": [
       "quiver",
-      "quiver_large"
+      "quiver_large",
+      "druid_quiver",
+      "druid_quiver_plus"
      ],
      "fg": 79
     },
@@ -921,15 +932,26 @@
      "fg": 146
     },
     {
-     "id": "dao",
+     "id": [
+      "dao",
+      "dao_plus_one",
+      "dao_plus_two"
+     ],
      "fg": 147
     },
     {
-     "id": "kris",
+     "id": [
+      "kris",
+      "kris_plus_one"
+     ],
      "fg": 148
     },
     {
-     "id": "khopesh",
+     "id": [
+      "khopesh",
+      "khopesh_plus_one",
+      "khopesh_plus_two"
+     ],
      "fg": 149
     },
     {
@@ -1137,12 +1159,651 @@
      "fg": 186
     },
     {
-     "id": "super_glue",
+     "id": "mithril_ingot",
      "fg": 187
     },
     {
-     "id": "money",
+     "id": "orichalcum_ingot",
      "fg": 188
+    },
+    {
+     "id": "crimsonite_ingot",
+     "fg": 189
+    },
+    {
+     "id": [
+      "denarius",
+      "tacoma_drink_token"
+     ],
+     "fg": 190
+    },
+    {
+     "id": "rubik_farthing",
+     "fg": 191
+    },
+    {
+     "id": [
+      "mana_potion",
+      "mana_potion_greater",
+      "mana_potion_lesser",
+      "manatouched_mutagen"
+     ],
+     "fg": 192
+    },
+    {
+     "id": "flask_fireball",
+     "fg": 193
+    },
+    {
+     "id": "flask_spear",
+     "fg": 194
+    },
+    {
+     "id": "flask_ethereal_rebreather",
+     "fg": 195
+    },
+    {
+     "id": "dragon_essence",
+     "fg": 196
+    },
+    {
+     "id": [
+      "item_druid_disinfectant",
+      "nectar"
+     ],
+     "fg": 197
+    },
+    {
+     "id": [
+      "purifier",
+      "iv_purifier"
+     ],
+     "fg": 198
+    },
+    {
+     "id": [
+      "spellcraft_theory",
+      "spellcraft_theory_basic"
+     ],
+     "fg": 199
+    },
+    {
+     "id": [
+      "black_dragons",
+      "black_dragons_historical"
+     ],
+     "fg": 200
+    },
+    {
+     "id": [
+      "alchemy_illegal",
+      "alchemy_master"
+     ],
+     "fg": 201
+    },
+    {
+     "id": [
+      "forge_return_warp_scroll",
+      "mana_leech_unlock_scroll"
+     ],
+     "fg": 202
+    },
+    {
+     "id": [
+      "item_earthshaper_map_01",
+      "item_earthshaper_map_02",
+      "item_earthshaper_map_03",
+      "item_earthshaper_map_04",
+      "item_earthshaper_map_05",
+      "item_earthshaper_map_06"
+     ],
+     "fg": 203
+    },
+    {
+     "id": [
+      "magic_lamp",
+      "magic_light"
+     ],
+     "fg": 204
+    },
+    {
+     "id": "everburning_sconce",
+     "fg": 205
+    },
+    {
+     "id": "cauldron_orichalcum",
+     "fg": 206
+    },
+    {
+     "id": "holy_shield",
+     "fg": 207
+    },
+    {
+     "id": "bonespear",
+     "fg": 208
+    },
+    {
+     "id": "bronze_atlatl_spear",
+     "fg": 209
+    },
+    {
+     "id": "flarewhip",
+     "fg": 210
+    },
+    {
+     "id": "tentacle_whip",
+     "fg": 211
+    },
+    {
+     "id": [
+      "animist_doll_decayed_pouncer",
+      "animist_doll_skeleton",
+      "animist_doll_zombie"
+     ],
+     "fg": 212
+    },
+    {
+     "id": [
+      "dragon_black_scale",
+      "dragon_shell_black"
+     ],
+     "fg": 213
+    },
+    {
+     "id": [
+      "dragon_nail",
+      "subzero_talons"
+     ],
+     "fg": 214
+    },
+    {
+     "id": [
+      "golemcore",
+      "item_kelvinist_frozen_heart"
+     ],
+     "fg": 215
+    },
+    {
+     "id": "ephemeral_gem",
+     "fg": 216
+    },
+    {
+     "id": "egg_void_spider",
+     "fg": 217
+    },
+    {
+     "id": "mammoth_tusk",
+     "fg": 218
+    },
+    {
+     "id": "glypto_shell",
+     "fg": 219
+    },
+    {
+     "id": "hairball",
+     "fg": 220
+    },
+    {
+     "id": [
+      "bronze_armor_cow",
+      "bronze_armor_horse",
+      "bronze_armor_bear",
+      "bronze_armor_elephant",
+      "bronze_armor_ostrich"
+     ],
+     "fg": 221
+    },
+    {
+     "id": [
+      "kevlar_armor_cow",
+      "kevlar_armor_horse",
+      "kevlar_armor_elephant",
+      "kevlar_armor_ostrich"
+     ],
+     "fg": 222
+    },
+    {
+     "id": [
+      "leather_armor_cow",
+      "leather_armor_horse",
+      "leather_armor_elephant",
+      "leather_armor_ostrich",
+      "leatherbone_armor_elephant",
+      "leatherbone_armor_ostrich"
+     ],
+     "fg": 223
+    },
+    {
+     "id": "ayran",
+     "fg": 224
+    },
+    {
+     "id": [
+      "gravy_prepared",
+      "melitzanosalata"
+     ],
+     "fg": 225
+    },
+    {
+     "id": "haggis",
+     "fg": 226
+    },
+    {
+     "id": "royal_beef",
+     "fg": 227
+    },
+    {
+     "id": "rose_hips_cut",
+     "fg": 228
+    },
+    {
+     "id": [
+      "gateau_st_honore",
+      "religieuse_au_chocolat"
+     ],
+     "fg": 229
+    },
+    {
+     "id": "gelatin_extracted",
+     "fg": 230
+    },
+    {
+     "id": [
+      "underbrush",
+      "butternut_husk",
+      "stick_fiber"
+     ],
+     "fg": 231
+    },
+    {
+     "id": "e_handcuffs",
+     "fg": 232
+    },
+    {
+     "id": "mannequin",
+     "fg": 233
+    },
+    {
+     "id": [
+      "distaff_spindle",
+      "tonewood",
+      "tuning_pegs"
+     ],
+     "fg": 234
+    },
+    {
+     "id": [
+      "disinrag",
+      "gambeson_batting",
+      "combo_cover"
+     ],
+     "fg": 235
+    },
+    {
+     "id": [
+      "inj_iron",
+      "serum_regen",
+      "migo_bio_tech",
+      "biomancer_booster_2"
+     ],
+     "fg": 236
+    },
+    {
+     "id": [
+      "gasfilter_med",
+      "filter_port_40mm",
+      "inhalation_valve"
+     ],
+     "fg": 237
+    },
+    {
+     "id": [
+      "robofac_basic_skirt",
+      "robofac_military_skirt",
+      "robofac_rubber_skirt",
+      "legguard_metal_sheets_hip"
+     ],
+     "fg": 238
+    },
+    {
+     "id": [
+      "robofac_basic_mantle",
+      "robofac_rubber_mantle"
+     ],
+     "fg": 239
+    },
+    {
+     "id": "shed_snakeskin_scales",
+     "fg": 240
+    },
+    {
+     "id": [
+      "60mm_propellant",
+      "atgm_spent"
+     ],
+     "fg": 241
+    },
+    {
+     "id": [
+      "art_dagger",
+      "rune_animist_weapon",
+      "rune_animist_weapon_adept"
+     ],
+     "fg": 242
+    },
+    {
+     "id": "art_harp",
+     "fg": 243
+    },
+    {
+     "id": "ballista",
+     "fg": 244
+    },
+    {
+     "id": "mkey_opening",
+     "fg": 245
+    },
+    {
+     "id": [
+      "teleporter",
+      "resonance_measurement_device"
+     ],
+     "fg": 246
+    },
+    {
+     "id": "exodii_ingot_lead",
+     "fg": 247
+    },
+    {
+     "id": "exodii_ingot_tin",
+     "fg": 248
+    },
+    {
+     "id": "exodii_ingot_zinc",
+     "fg": 249
+    },
+    {
+     "id": [
+      "android_chassis",
+      "exodii_chassis",
+      "turret_chassis"
+     ],
+     "fg": 250
+    },
+    {
+     "id": "exodii_drone_chassis",
+     "fg": 251
+    },
+    {
+     "id": [
+      "exodii_computer",
+      "robofac_test_data"
+     ],
+     "fg": 252
+    },
+    {
+     "id": "yrax_computer",
+     "fg": 253
+    },
+    {
+     "id": [
+      "exodii_micro_module",
+      "yrax_electronics"
+     ],
+     "fg": 254
+    },
+    {
+     "id": [
+      "exodii_scanner_dish",
+      "exodii_sensor",
+      "yrax_sensor"
+     ],
+     "fg": 255
+    },
+    {
+     "id": "exodii_portalizer",
+     "fg": 256
+    },
+    {
+     "id": [
+      "exodii_ac_kit",
+      "exodii_wire_kit",
+      "wall_wiring"
+     ],
+     "fg": 257
+    },
+    {
+     "id": [
+      "char_kiln",
+      "exodii_kiln"
+     ],
+     "fg": 258
+    },
+    {
+     "id": [
+      "yrax_robotics",
+      "toolset"
+     ],
+     "fg": 259
+    },
+    {
+     "id": [
+      "bot_golden_monolith",
+      "broken_golden_monolith"
+     ],
+     "fg": 260
+    },
+    {
+     "id": [
+      "broken_yrax_quadraphract",
+      "broken_yrax_quadraphract_leg"
+     ],
+     "fg": 261
+    },
+    {
+     "id": "corpse_yugg_jade",
+     "fg": 262
+    },
+    {
+     "id": "corpse_yugg_mutflesh",
+     "fg": 263
+    },
+    {
+     "id": "corpse_yugg_rubber",
+     "fg": 264
+    },
+    {
+     "id": [
+      "alien_pod_resin",
+      "mag_sealed_glowing_gourd"
+     ],
+     "fg": 265
+    },
+    {
+     "id": "cyborg_matrix",
+     "fg": 266
+    },
+    {
+     "id": [
+      "arm",
+      "leg",
+      "nether_huntsman_arm"
+     ],
+     "fg": 267
+    },
+    {
+     "id": [
+      "barb_paralysis",
+      "gene_sting_barb",
+      "nether_huntsman_spike"
+     ],
+     "fg": 268
+    },
+    {
+     "id": [
+      "barb_launcher",
+      "nether_huntsman_organ",
+      "mutagen_jabberblood",
+      "stirge_proboscis"
+     ],
+     "fg": 269
+    },
+    {
+     "id": "nether_grub",
+     "fg": 270
+    },
+    {
+     "id": [
+      "nether_huntsman_statuette",
+      "void_spider_test_item"
+     ],
+     "fg": 271
+    },
+    {
+     "id": "betavoltaic",
+     "fg": 272
+    },
+    {
+     "id": "burnt_out_bionic",
+     "fg": 273
+    },
+    {
+     "id": [
+      "fema_data",
+      "standard_template_construct",
+      "standard_template_construct_combat_exoskeleton",
+      "template_photonics"
+     ],
+     "fg": 274
+    },
+    {
+     "id": "id_LIXA_mil",
+     "fg": 275
+    },
+    {
+     "id": "pedal_grindstone",
+     "fg": 276
+    },
+    {
+     "id": [
+      "snow_machine_home",
+      "rotovap",
+      "extinguishing_agent"
+     ],
+     "fg": 277
+    },
+    {
+     "id": "cigar_cutter",
+     "fg": 278
+    },
+    {
+     "id": [
+      "counterweight",
+      "oven_cabinet"
+     ],
+     "fg": 279
+    },
+    {
+     "id": "tearer",
+     "fg": 280
+    },
+    {
+     "id": [
+      "small_turbine_engine",
+      "v2_combustion_magic"
+     ],
+     "fg": 281
+    },
+    {
+     "id": "v_table",
+     "fg": 282
+    },
+    {
+     "id": "programmable_autopilot",
+     "fg": 283
+    },
+    {
+     "id": [
+      "oven_stovetop",
+      "oven_broiler_pan"
+     ],
+     "fg": 284
+    },
+    {
+     "id": "panoramic_eyepiece",
+     "fg": 285
+    },
+    {
+     "id": "mana_dust",
+     "fg": 286
+    },
+    {
+     "id": [
+      "druid_dust",
+      "parabolan_wool_staple"
+     ],
+     "fg": 287
+    },
+    {
+     "id": [
+      "druid_seed",
+      "wood_barnacle"
+     ],
+     "fg": 288
+    },
+    {
+     "id": [
+      "pocket_sun",
+      "pocket_sun_cover"
+     ],
+     "fg": 289
+    },
+    {
+     "id": [
+      "mana_leech_shackle",
+      "mana_leech_shackle_unlocked"
+     ],
+     "fg": 290
+    },
+    {
+     "id": "mbelt_thor",
+     "fg": 291
+    },
+    {
+     "id": "orrery_item",
+     "fg": 292
+    },
+    {
+     "id": "m47a1",
+     "fg": 293
+    },
+    {
+     "id": "druid_chair_item",
+     "fg": 294
+    },
+    {
+     "id": "teeth_macuahuitl",
+     "fg": 295
+    },
+    {
+     "id": "swarm_bees",
+     "fg": 296
+    },
+    {
+     "id": "feral_human_thrown_rock",
+     "fg": 297
+    },
+    {
+     "id": "imperfect_doll_features",
+     "fg": 298
+    },
+    {
+     "id": "super_glue",
+     "fg": 299
+    },
+    {
+     "id": "money",
+     "fg": 300
     }
    ]
   },
@@ -1155,78 +1816,78 @@
    "tiles": [
     {
      "id": "mon_cave_lion",
-     "fg": 192
+     "fg": 304
     },
     {
      "id": "mon_sabcat",
-     "fg": 193
+     "fg": 305
     },
     {
      "id": "mon_american_zebra",
-     "fg": 194
+     "fg": 306
     },
     {
      "id": [
       "mon_bison",
       "mon_bison_calf"
      ],
-     "fg": 195
+     "fg": 307
     },
     {
      "id": "mon_catoblepas",
-     "fg": 196
+     "fg": 308
     },
     {
      "id": "mon_mammoth",
-     "fg": 197
+     "fg": 309
     },
     {
      "id": "mon_mastodon",
-     "fg": 198
+     "fg": 310
     },
     {
      "id": "mon_crocodile",
-     "fg": 199
+     "fg": 311
     },
     {
      "id": "mon_electric_demon",
-     "fg": 200
+     "fg": 312
     },
     {
      "id": "mon_nightmare_sheep",
-     "fg": 201
+     "fg": 313
     },
     {
      "id": "mon_large_claw_sloth",
-     "fg": 202
+     "fg": 314
     },
     {
      "id": "mon_owlbear",
-     "fg": 203
+     "fg": 315
     },
     {
      "id": "mon_shrubox",
-     "fg": 204
+     "fg": 316
     },
     {
      "id": "mon_woodox",
-     "fg": 205
+     "fg": 317
     },
     {
      "id": "mon_glyptotherium",
-     "fg": 206
+     "fg": 318
     },
     {
      "id": "mon_shambling_mound",
-     "fg": 207
+     "fg": 319
     },
     {
      "id": "mon_treant",
-     "fg": 208
+     "fg": 320
     },
     {
      "id": "mon_brackenwight",
-     "fg": 209
+     "fg": 321
     },
     {
      "id": [
@@ -1237,15 +1898,15 @@
       "mon_toad_zombie",
       "mon_zombtreefrog"
      ],
-     "fg": 210
+     "fg": 322
     },
     {
      "id": "mon_frog_shocker",
-     "fg": 211
+     "fg": 323
     },
     {
      "id": "mon_balrog",
-     "fg": 212
+     "fg": 324
     }
    ]
   },
@@ -1258,46 +1919,46 @@
    "tiles": [
     {
      "id": "mon_titanis_walleri",
-     "fg": 217
+     "fg": 329
     },
     {
      "id": "mon_dilophosaurus",
-     "fg": 218
+     "fg": 330
     },
     {
      "id": "mon_rattlesnake_mega",
-     "fg": 219
+     "fg": 331
     },
     {
      "id": "mon_ferret",
-     "fg": 220
+     "fg": 332
     },
     {
      "id": "mon_skunk",
-     "fg": 221
+     "fg": 333
     },
     {
      "id": "mon_octupus_stalker",
-     "fg": 222
+     "fg": 334
     },
     {
      "id": "mon_wisp",
-     "fg": 223
+     "fg": 335
     },
     {
      "id": "mon_dimorphodon",
-     "fg": 224
+     "fg": 336
     },
     {
      "id": [
       "mon_shrubox_calf",
       "mon_woodox_calf"
      ],
-     "fg": 225
+     "fg": 337
     },
     {
      "id": "mon_dragon_black_wyrmling",
-     "fg": 226
+     "fg": 338
     }
    ]
   },
@@ -1310,7 +1971,7 @@
    "tiles": [
     {
      "id": "mon_stirge",
-     "fg": 227
+     "fg": 339
     }
    ]
   },
@@ -1323,15 +1984,15 @@
    "tiles": [
     {
      "id": "mon_goblin_warrior",
-     "fg": 237
+     "fg": 349
     },
     {
      "id": "mon_orc_warrior",
-     "fg": 238
+     "fg": 350
     },
     {
      "id": "mon_goblin_bugbear",
-     "fg": 239
+     "fg": 351
     }
    ]
   },
@@ -1344,31 +2005,31 @@
    "tiles": [
     {
      "id": "mon_stegosaurus",
-     "fg": 247
+     "fg": 359
     },
     {
      "id": "mon_ankylosaurus",
-     "fg": 248
+     "fg": 360
     },
     {
      "id": "mon_apatosaurus",
-     "fg": 249
+     "fg": 361
     },
     {
      "id": "mon_tyrannosaurus",
-     "fg": 250
+     "fg": 362
     },
     {
      "id": "mon_allosaurus",
-     "fg": 251
+     "fg": 363
     },
     {
      "id": "mon_spinosaurus",
-     "fg": 252
+     "fg": 364
     },
     {
      "id": "mon_utahraptor",
-     "fg": 253
+     "fg": 365
     }
    ]
   }
