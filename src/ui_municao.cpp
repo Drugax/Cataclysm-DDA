@@ -50,12 +50,12 @@ struct carregavel {
 std::string direcao( const point_rel_ms &d )
 {
     if( d.y() < 0 ) {
-        return d.x() < 0 ? "noroeste" : d.x() > 0 ? "nordeste" : "norte";
+        return d.x() < 0 ? _d( "noroeste" ) : d.x() > 0 ? _d( "nordeste" ) : _d( "norte" );
     }
     if( d.y() > 0 ) {
-        return d.x() < 0 ? "sudoeste" : d.x() > 0 ? "sudeste" : "sul";
+        return d.x() < 0 ? _d( "sudoeste" ) : d.x() > 0 ? _d( "sudeste" ) : _d( "sul" );
     }
-    return d.x() < 0 ? "oeste" : d.x() > 0 ? "leste" : "aqui";
+    return d.x() < 0 ? _d( "oeste" ) : d.x() > 0 ? _d( "leste" ) : _d( "aqui" );
 }
 
 // Procura com você um carregador ou bateria que encaixa no item mas está vazio

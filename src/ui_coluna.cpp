@@ -399,19 +399,19 @@ std::string estado_parte( const avatar &u, const bodypart_id &bp )
 {
     std::vector<std::string> s;
     if( u.get_part_hp_cur( bp ) <= 0 ) {
-        s.emplace_back( "quebrado" );
+        s.emplace_back( _d( "quebrado" ) );
     }
     if( u.has_effect( effect_bleed, bp.id() ) ) {
-        s.emplace_back( "sangrando" );
+        s.emplace_back( _d( "sangrando" ) );
     }
     if( u.has_effect( effect_infected, bp.id() ) ) {
-        s.emplace_back( "infeccionado" );
+        s.emplace_back( _d( "infeccionado" ) );
     }
     if( u.has_effect( effect_bandaged, bp.id() ) ) {
-        s.emplace_back( "enfaixado" );
+        s.emplace_back( _d( "enfaixado" ) );
     }
     if( u.has_effect( effect_disinfected, bp.id() ) ) {
-        s.emplace_back( "desinfetado" );
+        s.emplace_back( _d( "desinfetado" ) );
     }
     std::string r;
     for( size_t i = 0; i < s.size(); ++i ) {
@@ -427,13 +427,13 @@ std::string humor_texto( int moral, ImVec4 &cor )
         return _d( "ótimo" );
     } else if( moral >= 10 ) {
         cor = verde;
-        return "bem";
+        return _d( "bem" );
     } else if( moral > -10 ) {
         cor = ui_estilo::cor_texto;
         return "normal";
     } else if( moral > -50 ) {
         cor = amarelo;
-        return "triste";
+        return _d( "triste" );
     }
     cor = vermelho;
     return _d( "péssimo" );
@@ -830,9 +830,9 @@ float cartao_sons( ImDrawList *dl, const ImVec2 &p, float largura, const avatar 
             desc += string_format( "  ×%d", s->vezes );
         }
         const float h1 = texto( dl, ImVec2( tx, y ), cor, desc, largura - ( tx - p.x ) );
-        std::string quando = idade <= 1 ? std::string( "agora" ) : idade < 60 ? string_format( _d( "há %ds" ), idade ) :
+        std::string quando = idade <= 1 ? std::string( _d( "agora" ) ) : idade < 60 ? string_format( _d( "há %ds" ), idade ) :
                              string_format( _d( "há %d min" ), idade / 60 );
-        std::string onde = dist == 0 ? std::string( "aqui" ) : string_format( _d( "%d casas, %s" ), dist,
+        std::string onde = dist == 0 ? std::string( _d( "aqui" ) ) : string_format( _d( "%d casas, %s" ), dist,
                            direction_name( direction_from( eu.raw(), s->onde.raw() ) ) );
         const float h2 = texto( dl, ImVec2( tx, y + h1 ), ui_estilo::cor_suave, onde + "  ·  " + quando,
                                 largura - ( tx - p.x ) );

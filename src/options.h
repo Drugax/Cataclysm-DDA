@@ -24,6 +24,8 @@ class cata_path;
 class options_manager
 {
     public:
+        // Doug Edition: público para o menu de idiomas poder trocar o idioma.
+        void update_global_locale();
         // first is internal value, second is text
         using id_and_option = std::pair<std::string, translation>;
         using int_and_option = std::pair<int, translation>;
@@ -51,8 +53,6 @@ class options_manager
 
         void enable_json( const std::string &var );
         void add_retry( const std::string &var, const std::string &val );
-
-        void update_global_locale();
 
         std::map<std::string, std::string> post_json_verify; // NOLINT(cata-serialize)
 

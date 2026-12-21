@@ -61,12 +61,12 @@ struct grupo {
 std::string direcao( const point_rel_ms &d )
 {
     if( d.y() < 0 ) {
-        return d.x() < 0 ? "noroeste" : d.x() > 0 ? "nordeste" : "norte";
+        return d.x() < 0 ? _d( "noroeste" ) : d.x() > 0 ? _d( "nordeste" ) : _d( "norte" );
     }
     if( d.y() > 0 ) {
-        return d.x() < 0 ? "sudoeste" : d.x() > 0 ? "sudeste" : "sul";
+        return d.x() < 0 ? _d( "sudoeste" ) : d.x() > 0 ? _d( "sudeste" ) : _d( "sul" );
     }
-    return d.x() < 0 ? "oeste" : d.x() > 0 ? "leste" : "aqui";
+    return d.x() < 0 ? _d( "oeste" ) : d.x() > 0 ? _d( "leste" ) : _d( "aqui" );
 }
 
 // Junta os itens de um mesmo lugar (mesma bolsa) em grupos de itens iguais.
@@ -296,7 +296,7 @@ class largar_janela : public cataimgui::window
 
             ImGui::Spacing();
             const int n = quantos_marcados();
-            const std::string rot = n > 0 ? string_format( _d( "Largar %d %s" ), n, n == 1 ? "item" : "itens" ) :
+            const std::string rot = n > 0 ? string_format( _d( "Largar %d %s" ), n, n == 1 ? _d( "item" ) : _d( "itens" ) ) :
                                     std::string( _d( "Marque o que quer largar" ) );
             ImGui::BeginDisabled( n == 0 );
             if( ui_estilo::botao_principal( rot.c_str(), tema_col, ImVec2( 260.0f, 0.0f ) ) ) {

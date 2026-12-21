@@ -121,12 +121,12 @@ estado_avisos &estado()
 std::string direcao( const point &d )
 {
     if( d.y < 0 ) {
-        return d.x < 0 ? "noroeste" : d.x > 0 ? "nordeste" : "norte";
+        return d.x < 0 ? _d( "noroeste" ) : d.x > 0 ? _d( "nordeste" ) : _d( "norte" );
     }
     if( d.y > 0 ) {
-        return d.x < 0 ? "sudoeste" : d.x > 0 ? "sudeste" : "sul";
+        return d.x < 0 ? _d( "sudoeste" ) : d.x > 0 ? _d( "sudeste" ) : _d( "sul" );
     }
-    return d.x < 0 ? "oeste" : "leste";
+    return d.x < 0 ? _d( "oeste" ) : _d( "leste" );
 }
 
 // Ações do quadro que valem um aviso (andar, olhar, inventário etc. ficam de fora).
@@ -429,7 +429,7 @@ void atualizar_chao()
         if( !here.inbounds( p ) || !u.sees( here, p ) ) {
             continue;
         }
-        const std::string onde = d == point::zero ? std::string( "aqui" ) : direcao( d );
+        const std::string onde = d == point::zero ? std::string( _d( "aqui" ) ) : direcao( d );
         // Dá para colher agora? (Planta silvestre, arbusto, árvore com fruta, horta madura.)
         const bool horta = here.has_flag_furn( ter_furn_flag::TFLAG_GROWTH_HARVEST, p );
         if( horta || ( here.is_harvestable( p ) && !here.has_flag( ter_furn_flag::TFLAG_HARVESTED, p ) ) ) {
@@ -533,7 +533,7 @@ void desenhar_ao_redor( ImDrawList *dl, const ImVec2 &tela )
     const std::string titulo = _d( "Ao redor" );
     std::string contagem;
     if( e.total_chao > 0 ) {
-        contagem = string_format( "%d %s", e.total_chao, e.total_chao == 1 ? "item" : "itens" );
+        contagem = string_format( "%d %s", e.total_chao, e.total_chao == 1 ? _d( "item" ) : _d( "itens" ) );
     }
     if( !e.colher.empty() ) {
         contagem += string_format( _d( "%s%d para colher" ), contagem.empty() ? "" : " · ",
@@ -652,7 +652,7 @@ void desenhar_ao_redor( ImDrawList *dl, const ImVec2 &tela )
         const float y_texto = y + ( alt_linha - ImGui::GetTextLineHeight() ) * 0.5f;
         const ImVec2 t_onde = ImGui::CalcTextSize( l.onde.c_str() );
         const float x_onde = b.x - pad - t_onde.x;
-        dl->AddText( ImVec2( x_onde, y_texto ), ImGui::GetColorU32( com_alfa( l.onde == "aqui" ?
+        dl->AddText( ImVec2( x_onde, y_texto ), ImGui::GetColorU32( com_alfa( l.onde == _d( "aqui" ) ?
                      ui_estilo::turquesa.destaque_claro : ui_estilo::cor_suave, a_linha ) ), l.onde.c_str() );
         std::string qtd;
         if( l.quantidade > 1 ) {
@@ -679,7 +679,7 @@ void desenhar_ao_redor( ImDrawList *dl, const ImVec2 &tela )
     if( linha_extra ) {
         std::string mais;
         if( junta_lixo ) {
-            mais = string_format( _d( "+ %d %s apagados" ), qtd_lixo, qtd_lixo == 1 ? "item" : "itens" );
+            mais = string_format( _d( "+ %d %s apagados" ), qtd_lixo, qtd_lixo == 1 ? _d( "item" ) : _d( "itens" ) );
             if( escondidos_bons > 0 ) {
                 mais += string_format( _d( "  ·  +%d mais" ), static_cast<int>( escondidos_bons ) );
             }
@@ -719,7 +719,7 @@ void desenhar_ao_redor( ImDrawList *dl, const ImVec2 &tela )
             const float y_texto = y + ( alt_linha - ImGui::GetTextLineHeight() ) * 0.5f;
             const ImVec2 t_onde = ImGui::CalcTextSize( c.onde.c_str() );
             const float x_onde = b.x - pad - t_onde.x;
-            dl->AddText( ImVec2( x_onde, y_texto ), ImGui::GetColorU32( com_alfa( c.onde == "aqui" ?
+            dl->AddText( ImVec2( x_onde, y_texto ), ImGui::GetColorU32( com_alfa( c.onde == _d( "aqui" ) ?
                          ui_estilo::turquesa.destaque_claro : ui_estilo::cor_suave, alfa ) ), c.onde.c_str() );
             const float x_nome = a.x + pad + lado_icone + 8.0f;
             const float limite = std::max( x_nome + 20.0f, x_onde - 10.0f );
@@ -734,7 +734,7 @@ void desenhar_ao_redor( ImDrawList *dl, const ImVec2 &tela )
         }
         if( e.colher.size() > colher_max ) {
             const std::string mais = string_format( "+%d %s", static_cast<int>( e.colher.size() - colher_max ),
-                                                    e.colher.size() - colher_max == 1 ? "planta" : "plantas" );
+                                                    e.colher.size() - colher_max == 1 ? _d( "planta" ) : _d( "plantas" ) );
             dl->AddText( ImVec2( a.x + pad + 2.0f, y + ( alt_linha - ImGui::GetTextLineHeight() ) * 0.5f ),
                          ImGui::GetColorU32( com_alfa( ui_estilo::cor_suave, alfa * 0.8f ) ), mais.c_str() );
             y += alt_linha;
@@ -868,7 +868,7 @@ void desenhar_dirigindo( ImDrawList *dl, const ImVec2 &tela )
                      veh->face.to_string_azimuth_from_north().c_str() );
         y += alt_txt + 6.0f;
     }
-    linha( _d( "Motor" ), veh->engine_on ? std::string( "ligado" ) : std::string( "desligado" ),
+    linha( _d( "Motor" ), veh->engine_on ? std::string( _d( "ligado" ) ) : std::string( _d( "desligado" ) ),
            veh->engine_on ? ImVec4( 0.45f, 0.80f, 0.42f, 1.0f ) : ui_estilo::cor_falta );
 
     // Coluna da direita: combustível e bateria em barras.
@@ -993,8 +993,8 @@ void desenhar_visao_mouse( ImDrawList *dl, const ImVec2 &tela )
                 sprite_id = m->type->id.str();
                 sprite_tipo = 1;
             }
-            linhas.emplace_back( _d( "Atitude" ), at == Creature::Attitude::HOSTILE ? "hostil" :
-                                 at == Creature::Attitude::FRIENDLY ? _d( "amigável" ) : "neutro" );
+            linhas.emplace_back( _d( "Atitude" ), at == Creature::Attitude::HOSTILE ? _d( "hostil" ) :
+                                 at == Creature::Attitude::FRIENDLY ? _d( "amigável" ) : _d( "neutro" ) );
         } else if( c == &u ) {
             titulo = _d( "Você" );
             cor_titulo = ui_estilo::turquesa.texto_claro;

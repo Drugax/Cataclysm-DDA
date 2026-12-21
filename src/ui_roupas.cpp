@@ -59,12 +59,12 @@ struct peca {
 std::string direcao( const point_rel_ms &d )
 {
     if( d.y() < 0 ) {
-        return d.x() < 0 ? "noroeste" : d.x() > 0 ? "nordeste" : "norte";
+        return d.x() < 0 ? _d( "noroeste" ) : d.x() > 0 ? _d( "nordeste" ) : _d( "norte" );
     }
     if( d.y() > 0 ) {
-        return d.x() < 0 ? "sudoeste" : d.x() > 0 ? "sudeste" : "sul";
+        return d.x() < 0 ? _d( "sudoeste" ) : d.x() > 0 ? _d( "sudeste" ) : _d( "sul" );
     }
-    return d.x() < 0 ? "oeste" : d.x() > 0 ? "leste" : "aqui";
+    return d.x() < 0 ? _d( "oeste" ) : d.x() > 0 ? _d( "leste" ) : _d( "aqui" );
 }
 
 peca montar( avatar &u, const item_location &loc, bool vestindo, const std::string &onde )
@@ -262,7 +262,7 @@ class roupas_janela : public cataimgui::window
         void juntar() {
             for( item_location &loc : u.worn.top_items_loc( u ) ) {
                 if( loc && loc->is_armor() ) {
-                    vestindo.push_back( montar( u, loc, true, "vestindo" ) );
+                    vestindo.push_back( montar( u, loc, true, _d( "vestindo" ) ) );
                 }
             }
             for( item_location &loc : u.all_items_loc() ) {
@@ -456,7 +456,7 @@ class roupas_janela : public cataimgui::window
             ImGui::TextWrapped( "%s", p->nome.c_str() );
             ImGui::SetWindowFontScale( 1.0f );
             ImGui::PopStyleColor();
-            ui_estilo::suave( p->vestindo ? "vestindo" : p->onde.c_str() );
+            ui_estilo::suave( p->vestindo ? _d( "vestindo" ) : p->onde.c_str() );
             ImGui::Unindent( 52.0f );
             ImGui::Spacing();
             // O que cobre.

@@ -91,7 +91,7 @@ class ficha_janela : public cataimgui::window
             ImGui::SetWindowFontScale( 1.0f );
             ImGui::PopStyleColor();
             ImGui::SameLine( 0.0f, 16.0f );
-            ui_estilo::suave( remove_color_tags( u.male ? "homem" : "mulher" ).c_str() );
+            ui_estilo::suave( remove_color_tags( u.male ? _d( "homem" ) : _d( "mulher" ) ).c_str() );
             ImGui::SameLine( ImGui::GetWindowWidth() - 200.0f );
             if( ui_estilo::botao_secundario( _d( "Ficha clássica" ), ImVec2( 180.0f, 0.0f ) ) ) {
                 classica = true;
@@ -193,7 +193,7 @@ class ficha_janela : public cataimgui::window
             const std::string sono = par( display::sleepiness_text_color( u ) );
             valor( _d( "Fome" ), fome.empty() ? std::string( "normal" ) : fome );
             valor( _d( "Sede" ), sede.empty() ? std::string( "normal" ) : sede );
-            valor( _d( "Sono" ), sono.empty() ? std::string( "descansado" ) : sono );
+            valor( _d( "Sono" ), sono.empty() ? std::string( _d( "descansado" ) ) : sono );
             valor( _d( "Corpo" ), remove_color_tags( display::weight_string( u ) ) );
             valor( _d( "Carga" ), string_format( _d( "%.1f de %.1f kg" ), units::to_kilogram( u.weight_carried() ),
                                            units::to_kilogram( u.weight_capacity() ) ) );

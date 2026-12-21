@@ -272,7 +272,7 @@ class missoes_janela : public cataimgui::window
                 }
                 if( aba == 0 && m.has_target() ) {
                     const int d = rl_dist( eu, m.get_target() );
-                    l2 += ( l2.empty() ? "" : "  ·  " ) + string_format( "%s", d == 0 ? std::string( "aqui" ) :
+                    l2 += ( l2.empty() ? "" : "  ·  " ) + string_format( "%s", d == 0 ? std::string( _d( "aqui" ) ) :
                             length_to_string_approx( d * 24_meter ) );
                 }
                 bool urgente = false;
@@ -280,7 +280,7 @@ class missoes_janela : public cataimgui::window
                     const time_duration falta = m.get_deadline() - calendar::turn;
                     urgente = falta < 1_days;
                     l2 += ( l2.empty() ? "" : "  ·  " ) + std::string( _d( "prazo: " ) ) + ( falta <= 0_turns ?
-                            std::string( "acabou" ) : tempo( falta ) );
+                            std::string( _d( "acabou" ) ) : tempo( falta ) );
                 }
                 ImGui::PushStyleColor( ImGuiCol_Text, urgente ? ui_estilo::cor_falta : ui_estilo::cor_suave );
                 ImGui::RenderTextEllipsis( dl, ImVec2( a.x + 10.0f, y2 ), ImVec2( b.x - 10.0f, y2 + ImGui::GetTextLineHeight() ),

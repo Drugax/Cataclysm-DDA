@@ -60,12 +60,12 @@ struct grupo {
 std::string direcao( const point_rel_ms &d )
 {
     if( d.y() < 0 ) {
-        return d.x() < 0 ? "noroeste" : d.x() > 0 ? "nordeste" : "norte";
+        return d.x() < 0 ? _d( "noroeste" ) : d.x() > 0 ? _d( "nordeste" ) : _d( "norte" );
     }
     if( d.y() > 0 ) {
-        return d.x() < 0 ? "sudoeste" : d.x() > 0 ? "sudeste" : "sul";
+        return d.x() < 0 ? _d( "sudoeste" ) : d.x() > 0 ? _d( "sudeste" ) : _d( "sul" );
     }
-    return d.x() < 0 ? "oeste" : d.x() > 0 ? "leste" : "aqui";
+    return d.x() < 0 ? _d( "oeste" ) : d.x() > 0 ? _d( "leste" ) : _d( "aqui" );
 }
 
 std::string motivo_negado( const item &it )
@@ -288,7 +288,7 @@ class coleta_janela : public cataimgui::window
 
             ImGui::Spacing();
             const int n = quantos_marcados();
-            const std::string rot = n > 0 ? string_format( _d( "Pegar %d %s" ), n, n == 1 ? "item" : "itens" ) :
+            const std::string rot = n > 0 ? string_format( _d( "Pegar %d %s" ), n, n == 1 ? _d( "item" ) : _d( "itens" ) ) :
                                     std::string( _d( "Marque o que quer pegar" ) );
             ImGui::BeginDisabled( n == 0 );
             if( ui_estilo::botao_principal( rot.c_str(), tema_col, ImVec2( 260.0f, 0.0f ) ) ) {
@@ -465,7 +465,7 @@ class coleta_janela : public cataimgui::window
                 const bool mao_livre = !u.get_wielded_item();
                 ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_falta );
                 ImGui::TextWrapped( "%s", string_format( _d( "Atenção: %d %s não %s nas suas bolsas. %s" ), nao_cabem,
-                                    nao_cabem == 1 ? _d( "item marcado" ) : _d( "itens marcados" ), nao_cabem == 1 ? "cabe" : "cabem",
+                                    nao_cabem == 1 ? _d( "item marcado" ) : _d( "itens marcados" ), nao_cabem == 1 ? _d( "cabe" ) : _d( "cabem" ),
                                     mao_livre ? _d( "Um pode ir para a mão; o resto fica onde está." ) :
                                     _d( "Sua mão está ocupada, então fica(m) onde está(ão)." ) ).c_str() );
                 ImGui::PopStyleColor();

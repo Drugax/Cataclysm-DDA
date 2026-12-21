@@ -63,7 +63,7 @@ std::vector<resposta_vista> preparar( const std::vector<talk_data> &respostas, c
             v.aviso = _d( "pode haver briga" );
             v.cor_aviso = cor_perigo;
         } else if( mesma_cor( t.color, c_light_red ) ) {
-            v.aviso = "arriscado";
+            v.aviso = _d( "arriscado" );
             v.cor_aviso = cor_cuidado;
         } else if( mesma_cor( t.color, c_green ) ) {
             v.aviso = _d( "ação" );

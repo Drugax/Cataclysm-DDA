@@ -113,10 +113,10 @@ void resumo( avatar &u )
             const int minutos = to_minutes<int>( vivido ) % 60;
             numero( dias > 0 ? string_format( "%d d %d h", dias, horas ) : horas > 0 ?
                     string_format( _d( "%d h %d min" ), horas, minutos ) : string_format( _d( "%d min" ), minutos ),
-                    "sobrevivendo" );
+                    _d( "sobrevivendo" ) );
             numero( std::to_string( kt.monster_kill_count() ), _d( "monstros abatidos" ) );
             numero( std::to_string( kt.npc_kill_count() ), _d( "pessoas abatidas" ) );
-            numero( std::to_string( conquistas.size() ), "conquistas" );
+            numero( std::to_string( conquistas.size() ), _d( "conquistas" ) );
             ImGui::NewLine();
             ImGui::EndGroup();
         }

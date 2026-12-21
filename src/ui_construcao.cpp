@@ -705,12 +705,12 @@ class construcao_janela : public cataimgui::window
         }
 
         static void linha_com_pilula( bool tem, const std::string &texto ) {
-            const float largura_pilula = ImGui::CalcTextSize( "falta" ).x + 22.0f;
+            const float largura_pilula = ImGui::CalcTextSize( _d( "falta" ) ).x + 22.0f;
             const float x0 = ImGui::GetCursorPosX();
             if( tem ) {
-                ui_estilo::pilula( "tem", ui_estilo::cor_tem_fundo, ui_estilo::cor_tem );
+                ui_estilo::pilula( _d( "tem" ), ui_estilo::cor_tem_fundo, ui_estilo::cor_tem );
             } else {
-                ui_estilo::pilula( "falta", ui_estilo::cor_falta_fundo, ui_estilo::cor_falta );
+                ui_estilo::pilula( _d( "falta" ), ui_estilo::cor_falta_fundo, ui_estilo::cor_falta );
             }
             ImGui::SameLine( x0 + largura_pilula );
             ImGui::PushStyleColor( ImGuiCol_Text, tem ? ui_estilo::cor_texto : ui_estilo::cor_falta );

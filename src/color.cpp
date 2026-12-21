@@ -985,7 +985,7 @@ void color_manager::show_gui_novo()
             // ---- Escolher a cor nova ----
             const std::string &alvo = nomes[sel];
             ui_estilo::suave( string_format( _d( "Escolha a cor que vai aparecer no lugar de \"%s\" (%s)." ),
-                                             nome_cor_amigavel( alvo ), coluna == 0 ? "normal" : "invertida" ).c_str() );
+                                             nome_cor_amigavel( alvo ), coluna == 0 ? _d( "normal" ) : _d( "invertida" ) ).c_str() );
             ImGui::Spacing();
             ImGui::PushStyleColor( ImGuiCol_ChildBg, ui_estilo::cor_cartao );
             if( ImGui::BeginChild( "grade", ImVec2( 0.0f, ImGui::GetContentRegionAvail().y - rodape ),

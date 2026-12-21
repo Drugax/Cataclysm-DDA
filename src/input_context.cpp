@@ -1118,7 +1118,7 @@ action_id input_context::display_menu( bool permit_execute_action )
                         }
                         if( inf.mudada ) {
                             ImGui::SameLine( 0.0f, 8.0f );
-                            ui_estilo::pilula( "mudada", tema.fundo_suave, tema.texto_claro );
+                            ui_estilo::pilula( _d( "mudada" ), tema.fundo_suave, tema.texto_claro );
                         }
                     } );
                     ImGui::PopID();

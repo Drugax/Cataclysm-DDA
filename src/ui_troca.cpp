@@ -70,7 +70,7 @@ std::string onde_esta( const item_location &loc, const Character &dono )
         return _d( "na mão" );
     }
     if( dono.is_worn( *loc ) ) {
-        return "vestindo";
+        return _d( "vestindo" );
     }
     return std::string();
 }
@@ -119,8 +119,8 @@ std::vector<linha> montar( std::vector<item_location> todos, Character &dono, Ch
         if( a.negado.empty() != b.negado.empty() ) {
             return a.negado.empty();
         }
-        const bool a_fim = a.onde == "vestindo" || a.onde == _d( "na mão" );
-        const bool b_fim = b.onde == "vestindo" || b.onde == _d( "na mão" );
+        const bool a_fim = a.onde == _d( "vestindo" ) || a.onde == _d( "na mão" );
+        const bool b_fim = b.onde == _d( "vestindo" ) || b.onde == _d( "na mão" );
         if( a_fim != b_fim ) {
             return !a_fim;
         }
@@ -344,7 +344,7 @@ class troca_janela : public cataimgui::window
                 const int n_dentro = static_cast<int>( it.all_items_top( pocket_type::CONTAINER ).size() );
                 if( n_dentro > 0 ) {
                     aviso = string_format( _d( "Atenção: %s vai com tudo o que está dentro (%d %s)." ),
-                                           l.nome, n_dentro, n_dentro == 1 ? "item" : "itens" );
+                                           l.nome, n_dentro, n_dentro == 1 ? _d( "item" ) : _d( "itens" ) );
                 }
             }
         }

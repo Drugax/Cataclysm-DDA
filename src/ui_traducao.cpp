@@ -26,10 +26,13 @@
 #include "monstergenerator.h"
 #include "mtype.h"
 #include "mutation.h"
+#include "options.h"
 #include "output.h"
 #include "path_info.h"
 #include "popup.h"
 #include "string_formatter.h"
+#include "system_locale.h"
+#include "translation_cache.h"
 #include "translation.h"
 #include "translations.h"
 #include "ui_dialogos.h"
@@ -115,21 +118,76 @@ const char *traducao_doug::buscar( const char *contexto, const char *msg )
     return procurar( e, contexto, msg );
 }
 
+// Português → inglês dos textos da interface (montado uma vez).
+const std::unordered_map<std::string, const char *> &mapa_ingles()
+{
+    static const std::unordered_map<std::string, const char *> m = [] {
+        std::unordered_map<std::string, const char *> r;
+        std::size_t n = 0;
+        const traducao_doug::texto_interface *t = traducao_doug::textos_da_interface( n );
+        r.reserve( n );
+        for( std::size_t i = 0; i < n; ++i )
+        {
+            if( t[i].en != nullptr && *t[i].en != '\0' ) {
+                r.emplace( t[i].pt, t[i].en );
+            }
+        }
+        return r;
+    }();
+    return m;
+}
+
 const char *traducao_doug::texto_doug( const char *pt )
 {
     if( pt == nullptr || *pt == '\0' ) {
         return pt;
     }
     estado_t &e = E();
-    if( e.m != modo::normal ) {
-        return pt;
+    if( e.m == modo::ingles ) {
+        return pt;   // a tela de tradução quer o original
     }
-    std::lock_guard<std::mutex> l( trava() );
-    if( !e.ligado || e.indice.empty() ) {
-        return pt;
+    if( e.m == modo::normal ) {
+        std::lock_guard<std::mutex> l( trava() );
+        if( e.ligado && !e.indice.empty() ) {
+            if( const char *r = procurar( e, nullptr, pt ) ) {
+                return r;
+            }
+        }
     }
-    const char *r = procurar( e, nullptr, pt );
-    return r != nullptr ? r : pt;
+    if( !interface_em_portugues() ) {
+        const auto &m = mapa_ingles();
+        const auto it = m.find( pt );
+        if( it != m.end() ) {
+            return it->second;
+        }
+    }
+    return pt;
+}
+
+std::string traducao_doug::idioma_do_jogo()
+{
+#if defined(LOCALIZE)
+    std::string l = get_option<std::string>( "USE_LANG" );
+    if( l.empty() ) {
+        l = SystemLocale::Language().value_or( "en" );
+    }
+    return l;
+#else
+    return "en";
+#endif
+}
+
+bool traducao_doug::interface_em_portugues()
+{
+    // Só olha as opções quando o idioma muda (o jogo conta as trocas).
+    static int versao = -1;
+    static bool pt = true;
+    const int v = detail::get_current_language_version();
+    if( v != versao ) {
+        versao = v;
+        pt = idioma_do_jogo().rfind( "pt", 0 ) == 0;
+    }
+    return pt;
 }
 
 const char *traducao_doug::buscar_plural( const char *contexto, const char *singular,
@@ -742,18 +800,23 @@ std::vector<termo> montar_lista( const std::unordered_set<std::string> &vistos )
     // Textos da própria Doug Edition (o original já está em português).
     {
         std::size_t n = 0;
-        const char *const *lista = traducao_doug::textos_da_interface( n );
+        const traducao_doug::texto_interface *lista = traducao_doug::textos_da_interface( n );
+        const bool em_pt = traducao_doug::interface_em_portugues();
         std::vector<termo> interface;
         for( std::size_t i = 0; i < n; ++i ) {
-            if( lista[i] == nullptr || *lista[i] == '\0' || !ja.insert( lista[i] ).second ) {
+            if( lista[i].pt == nullptr || *lista[i].pt == '\0' || !ja.insert( lista[i].pt ).second ) {
                 continue;
             }
+            const bool tem_en = lista[i].en != nullptr && *lista[i].en != '\0';
             termo x;
             x.g = G_INTERFACE;
             x.dono = G_INTERFACE;
-            x.original = lista[i];
-            x.no_jogo = lista[i];
+            x.original = lista[i].pt;
+            x.no_jogo = !em_pt && tem_en ? lista[i].en : lista[i].pt;
             x.resumo_en = _d( "Texto da interface da Doug Edition (o original já está em português)." );
+            if( tem_en ) {
+                x.resumo_en += std::string( "\nEnglish: " ) + lista[i].en;
+            }
             interface.push_back( std::move( x ) );
         }
         std::sort( interface.begin(), interface.end(), []( const termo & a, const termo & b ) {
@@ -962,6 +1025,80 @@ void usar_idioma( const std::string &nome )
     traducao_doug::invalidar_cache();
 }
 
+} // namespace
+
+std::vector<traducao_doug::idioma_oficial> traducao_doug::idiomas_oficiais()
+{
+    std::vector<idioma_oficial> r;
+#if defined(LOCALIZE)
+    for( const options_manager::id_and_option &o : get_options().get_option( "USE_LANG" ).getItems() ) {
+        if( o.first.empty() ) {
+            continue;   // "idioma do sistema"
+        }
+        std::string nome = o.second.translated();
+        const size_t cor = nome.find( " <color" );
+        if( cor != std::string::npos ) {
+            nome.erase( cor );
+        }
+        r.push_back( { o.first, remove_color_tags( nome ) } );
+    }
+#endif
+    return r;
+}
+
+std::vector<std::string> traducao_doug::traducoes_de_jogador()
+{
+    return listar_idiomas();
+}
+
+std::string traducao_doug::traducao_em_uso()
+{
+    std::lock_guard<std::mutex> l( trava() );
+    const estado_t &e = E();
+    return e.ligado ? e.idioma : std::string();
+}
+
+namespace
+{
+void trocar_idioma_do_jogo( const std::string &codigo )
+{
+#if defined(LOCALIZE)
+    options_manager &o = get_options();
+    if( o.get_option( "USE_LANG" ).getValue() != codigo ) {
+        o.get_option( "USE_LANG" ).setValue( codigo );
+        o.update_global_locale();
+        set_language_from_options();
+        o.save();
+    }
+#else
+    ( void ) codigo;
+#endif
+}
+} // namespace
+
+void traducao_doug::escolher_idioma_do_jogo( const std::string &codigo )
+{
+    salvar_vistos();
+    {
+        std::lock_guard<std::mutex> l( trava() );
+        E().ligado = false;
+    }
+    salvar_config();
+    trocar_idioma_do_jogo( codigo );
+    invalidar_cache();
+}
+
+void traducao_doug::escolher_traducao_de_jogador( const std::string &nome )
+{
+    // O que o jogador não traduziu aparece em inglês, não em português.
+    if( interface_em_portugues() ) {
+        trocar_idioma_do_jogo( "en" );
+    }
+    usar_idioma( nome );
+}
+
+namespace
+{
 std::string texto_para_ia( const std::string &idioma, const std::string &arquivo )
 {
     return string_format(

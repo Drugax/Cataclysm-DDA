@@ -741,6 +741,7 @@ class menu_principal_novo : public cataimgui::window
         bool continuar = false;     // carregar o último jogo
         bool abrir_salvamentos = false;   // botão "Jogos salvos"
         std::string apagar_mundo;   // pedido de apagar este mundo (lixeira no cartão)
+        std::string pedido_idioma;  // código do idioma, ou "jogador:<nome>" (barra de idiomas)
         std::string continuar_mundo;
         std::string continuar_personagem;
 
@@ -1285,7 +1286,80 @@ class menu_principal_novo : public cataimgui::window
             ImGui::PopStyleColor();
         }
 
+        // Barra de idiomas, no canto de cima da direita. Os nomes "Português" e
+        // "English" nunca passam pela tradução: mesmo com uma tradução toda bagunçada,
+        // dá para voltar com um clique.
+        void barra_idiomas() {
+            const ImVec2 volta = ImGui::GetCursorPos();
+            const bool pt = traducao_doug::interface_em_portugues();
+            const std::string em_uso = traducao_doug::traducao_em_uso();
+            const std::string jogo = traducao_doug::idioma_do_jogo();
+            const bool eh_pt = em_uso.empty() && jogo == "pt_BR";
+            const bool eh_en = em_uso.empty() && ( jogo == "en" || jogo.rfind( "en_", 0 ) == 0 );
+            std::string mais = pt ? "Mais idiomas…" : "More languages…";
+            if( !em_uso.empty() ) {
+                mais = em_uso + "  …";
+            } else if( !eh_pt && !eh_en ) {
+                for( const traducao_doug::idioma_oficial &o : traducao_doug::idiomas_oficiais() ) {
+                    if( o.codigo == jogo ) {
+                        mais = o.nome + "  …";
+                    }
+                }
+            }
+            const ImGuiStyle &st = ImGui::GetStyle();
+            const auto larg = [&]( const std::string & s ) {
+                return ImGui::CalcTextSize( s.c_str() ).x + st.FramePadding.x * 2.0f + 16.0f;
+            };
+            const float total = larg( "Português" ) + larg( "English" ) + larg( mais ) + 16.0f;
+            ImGui::SetCursorPos( ImVec2( std::max( volta.x, ImGui::GetWindowContentRegionMax().x - total ), volta.y + 6.0f ) );
+            const ui_estilo::tema &t = ui_estilo::laranja;
+            if( ui_dialogos::pilula( "Português", eh_pt, t ) && !eh_pt ) {
+                pedido_idioma = "pt_BR";
+            }
+            if( ImGui::IsItemHovered() ) {
+                algum_hover = true;
+            }
+            ImGui::SameLine( 0.0f, 8.0f );
+            if( ui_dialogos::pilula( "English", eh_en, t ) && !eh_en ) {
+                pedido_idioma = "en";
+            }
+            if( ImGui::IsItemHovered() ) {
+                algum_hover = true;
+            }
+            ImGui::SameLine( 0.0f, 8.0f );
+            if( ui_dialogos::pilula( mais.c_str(), !eh_pt && !eh_en, t ) ) {
+                ImGui::OpenPopup( "idiomas" );
+            }
+            if( ImGui::IsItemHovered() ) {
+                algum_hover = true;
+            }
+            if( ImGui::BeginPopup( "idiomas" ) ) {
+                const std::vector<std::string> deles = traducao_doug::traducoes_de_jogador();
+                ImGui::TextDisabled( "%s", pt ? "Traduções feitas por jogadores" : "Player translations" );
+                if( deles.empty() ) {
+                    ImGui::TextDisabled( "%s", pt ? "  (nenhuma: crie a sua em Configurações → Traduzir o jogo)" :
+                                         "  (none yet: make one in Settings → Translate the game)" );
+                }
+                for( const std::string &n : deles ) {
+                    if( ImGui::Selectable( n.c_str(), em_uso == n ) ) {
+                        pedido_idioma = "jogador:" + n;
+                    }
+                }
+                ImGui::Separator();
+                ImGui::TextDisabled( "%s", pt ? "Idiomas do jogo (a interface nova fica em inglês)" :
+                                     "Game languages (the new interface stays in English)" );
+                for( const traducao_doug::idioma_oficial &o : traducao_doug::idiomas_oficiais() ) {
+                    if( ImGui::Selectable( o.nome.c_str(), em_uso.empty() && o.codigo == jogo ) ) {
+                        pedido_idioma = o.codigo;
+                    }
+                }
+                ImGui::EndPopup();
+            }
+            ImGui::SetCursorPos( volta );
+        }
+
         void coluna_direita() {
+            barra_idiomas();
             rolar = sel2_visto != mm.sel2;
             sel2_visto = mm.sel2;
             const int opt = item_esquerda();
@@ -1544,6 +1618,29 @@ bool main_menu::opening_screen()
             } else {
                 novo = std::make_unique<menu_principal_novo>( *this );
             }
+            continue;
+        }
+        if( novo && !novo->pedido_idioma.empty() ) {
+            // Barra de idiomas: troca o idioma e monta o menu de novo.
+            const std::string pedido = novo->pedido_idioma;
+            const int foco_antes = novo->foco;
+            const int marcado_antes = novo->marcado_esquerda;
+            novo.reset();
+            if( pedido.rfind( "jogador:", 0 ) == 0 ) {
+                traducao_doug::escolher_traducao_de_jogador( pedido.substr( 8 ) );
+            } else {
+                traducao_doug::escolher_idioma_do_jogo( pedido );
+                // Letras que não são do alfabeto latino só aparecem depois de reabrir o jogo.
+                for( const char *c : { "ar", "el", "ja", "ko", "ru", "sr", "uk_UA", "zh_CN", "zh_TW" } ) {
+                    if( pedido == c ) {
+                        popup( "%s", "Restart the game to load all the letters of this language." );
+                    }
+                }
+            }
+            init_strings();
+            novo = std::make_unique<menu_principal_novo>( *this );
+            novo->foco = foco_antes;
+            novo->marcado_esquerda = marcado_antes;
             continue;
         }
         if( novo && !novo->apagar_mundo.empty() ) {

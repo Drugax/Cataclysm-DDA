@@ -1,0 +1,13 @@
+Doug Edition: textos da interface em inglês
+==========================================
+
+Os textos da interface nova são escritos em português no código, marcados com _d( "..." ).
+
+- interface_en.csv: a versão em inglês de cada texto (colunas pt;en).
+  É usada quando o jogo está em qualquer idioma que não seja português.
+- gerar_lista.py: lê os textos marcados no código e o interface_en.csv e gera
+  src/traducao_doug_textos.cpp. Rode de dentro da pasta src:
+      python3 ../tools/doug_traducao/gerar_lista.py .
+  Ele grava em /tmp/faltam_en.txt os textos que ainda não têm inglês.
+
+Texto sem inglês no csv continua aparecendo em português (não quebra nada).

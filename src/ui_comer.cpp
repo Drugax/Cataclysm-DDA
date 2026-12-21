@@ -63,12 +63,12 @@ struct opcao {
 std::string direcao( const point_rel_ms &d )
 {
     if( d.y() < 0 ) {
-        return d.x() < 0 ? "noroeste" : d.x() > 0 ? "nordeste" : "norte";
+        return d.x() < 0 ? _d( "noroeste" ) : d.x() > 0 ? _d( "nordeste" ) : _d( "norte" );
     }
     if( d.y() > 0 ) {
-        return d.x() < 0 ? "sudoeste" : d.x() > 0 ? "sudeste" : "sul";
+        return d.x() < 0 ? _d( "sudoeste" ) : d.x() > 0 ? _d( "sudeste" ) : _d( "sul" );
     }
-    return d.x() < 0 ? "oeste" : d.x() > 0 ? "leste" : "aqui";
+    return d.x() < 0 ? _d( "oeste" ) : d.x() > 0 ? _d( "leste" ) : _d( "aqui" );
 }
 
 bool consumivel( const item &it )
@@ -103,7 +103,7 @@ opcao montar( avatar &u, const item_location &loc, const std::string &onde )
     }
     if( it.is_frozen_liquid() ) {
         o.pode = false;
-        o.motivo = "congelado";
+        o.motivo = _d( "congelado" );
     }
     o.estraga = it.goes_bad();
     o.estragado = it.rotten();
@@ -382,7 +382,7 @@ class comer_janela : public cataimgui::window
                 r.emplace_back( string_format( _d( "alegria %d" ), o.alegria ), ui_estilo::cor_falta );
             }
             if( o.estragado ) {
-                r.emplace_back( "estragado", ui_estilo::cor_falta );
+                r.emplace_back( _d( "estragado" ), ui_estilo::cor_falta );
             } else if( o.estraga && o.falta_estragar < 3_days ) {
                 r.emplace_back( _d( "estraga em " ) + tempo_curto( o.falta_estragar ), ImVec4( 0.94f, 0.62f, 0.15f, 1.0f ) );
             }
@@ -511,7 +511,7 @@ class comer_janela : public cataimgui::window
                 linha( _d( "Alegria" ), string_format( "%+d", o.alegria ), o.alegria > 0 ? ui_estilo::cor_tem : ui_estilo::cor_falta );
             }
             if( o.estragado ) {
-                linha( _d( "Validade" ), "estragado", ui_estilo::cor_falta );
+                linha( _d( "Validade" ), _d( "estragado" ), ui_estilo::cor_falta );
             } else if( o.estraga ) {
                 linha( _d( "Validade" ), _d( "estraga em " ) + tempo_curto( o.falta_estragar ), ui_estilo::cor_texto );
             } else {

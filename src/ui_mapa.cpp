@@ -35,13 +35,13 @@ mapa_ui::janela_mapa *painel_aberto = nullptr;
 std::string direcao( int dx, int dy )
 {
     if( dx == 0 && dy == 0 ) {
-        return "aqui";
+        return _d( "aqui" );
     }
     const double ang = std::atan2( static_cast<double>( -dy ), static_cast<double>( dx ) ) * 180.0 / M_PI;
     static const char *nomes[] = { "leste", "nordeste", "norte", "noroeste", "oeste", "sudoeste", "sul", "sudeste" };
     int i = static_cast<int>( std::lround( ang / 45.0 ) );
     i = ( ( i % 8 ) + 8 ) % 8;
-    return nomes[i];
+    return _d( nomes[i] );
 }
 
 std::string nome_nivel( int z )
@@ -247,7 +247,7 @@ class janela_mapa : public cataimgui::window
                 ui_estilo::suave( _d( "Você está aqui." ) );
             } else {
                 const std::string longe = dist == 0 ? std::string( _d( "bem aqui" ) ) :
-                                          string_format( "%d %s · %s · %s", dist, dist == 1 ? "quadrado" : "quadrados",
+                                          string_format( "%d %s · %s · %s", dist, dist == 1 ? _d( "quadrado" ) : _d( "quadrados" ),
                                                   length_to_string_approx( dist * 24_meter ),
                                                   direcao( curs.x() - orig.x(), curs.y() - orig.y() ) );
                 ui_estilo::suave( ( _d( "De você: " ) + longe ).c_str() );
@@ -314,7 +314,7 @@ class janela_mapa : public cataimgui::window
             } else {
                 const tripoint_abs_omt destino = u.omt_path.front();
                 const int passos = static_cast<int>( u.omt_path.size() );
-                ImGui::Text( _d( "Destino a %d %s pelo caminho (%s)" ), passos, passos == 1 ? "quadrado" : "quadrados",
+                ImGui::Text( _d( "Destino a %d %s pelo caminho (%s)" ), passos, passos == 1 ? _d( "quadrado" ) : _d( "quadrados" ),
                              length_to_string_approx( passos * 24_meter ).c_str() );
                 if( destino == curs ) {
                     if( ui_estilo::botao_principal( _d( "Viajar até aqui" ), tema_mapa ) ) {

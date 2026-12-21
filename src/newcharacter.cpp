@@ -5581,9 +5581,9 @@ class janela_lista : public cataimgui::window
             ImGui::AlignTextToFramePadding();
             ui_estilo::suave( _d( "Roupas iniciais:" ) );
             ImGui::SameLine();
-            pilula( "masculinas", outfit, "CHANGE_OUTFIT" );
+            pilula( _d( "masculinas" ), outfit, "CHANGE_OUTFIT" );
             ImGui::SameLine( 0.0f, 4.0f );
-            pilula( "femininas", !outfit, "CHANGE_OUTFIT" );
+            pilula( _d( "femininas" ), !outfit, "CHANGE_OUTFIT" );
             if( extras_cabecalho ) {
                 ImGui::SameLine( 0.0f, 20.0f );
                 extras_cabecalho();
@@ -5640,7 +5640,7 @@ class janela_lista : public cataimgui::window
                 ImGui::PopStyleColor();
                 std::string l2 = sem_pontos_nos_cartoes ? std::string() : texto_pontos( it.pontos );
                 if( it.ativo ) {
-                    l2 = l2.empty() ? std::string( "escolhido" ) : _d( "escolhido  ·  " ) + l2;
+                    l2 = l2.empty() ? std::string( _d( "escolhido" ) ) : _d( "escolhido  ·  " ) + l2;
                 }
                 if( !it.disponivel ) {
                     l2 += _d( "  ·  indisponível" );
@@ -5680,7 +5680,7 @@ void secao( const char *t )
 void etiquetas( const std::vector<std::string> &ts, const ImVec4 &cor = ui_estilo::cor_texto )
 {
     if( ts.empty() ) {
-        ui_estilo::suave( "nenhum" );
+        ui_estilo::suave( _d( "nenhum" ) );
         return;
     }
     ImDrawList *dl = ImGui::GetWindowDrawList();
@@ -5722,7 +5722,7 @@ void cabecalho_detalhe( const std::string &nome, int pontos, bool ativo, const s
     ui_estilo::pilula( texto_pontos( pontos ).c_str(), ImVec4( cor.x, cor.y, cor.z, 0.18f ), cor );
     if( ativo ) {
         ImGui::SameLine();
-        ui_estilo::pilula( "escolhido", tema.fundo_suave, tema.texto_claro );
+        ui_estilo::pilula( _d( "escolhido" ), tema.fundo_suave, tema.texto_claro );
     }
     if( !origem.empty() ) {
         ImGui::SameLine();
@@ -6042,7 +6042,7 @@ static itens_profissao montar_itens_profissao( const profession &p, const avatar
 static void grade_itens( const std::vector<itens_profissao::um> &v )
 {
     if( v.empty() ) {
-        ui_estilo::suave( "nada" );
+        ui_estilo::suave( _d( "nada" ) );
         return;
     }
     ImDrawList *dl = ImGui::GetWindowDrawList();
@@ -7022,7 +7022,7 @@ static void set_traits_novo( tab_manager &tabs, avatar &u, pool_type pool )
                     ImGui::SameLine();
                 }
                 if( u.has_trait( t ) ) {
-                    ui_estilo::pilula( "escolhida", tema.fundo_suave, tema.texto_claro );
+                    ui_estilo::pilula( _d( "escolhida" ), tema.fundo_suave, tema.texto_claro );
                     ImGui::SameLine();
                 }
                 const std::string bloq = bloqueio( t );
@@ -7600,7 +7600,7 @@ static void set_skills_novo( tab_manager &tabs, avatar &u, pool_type pool )
                 const int custo = skill_increment_cost( u, sk->ident() );
                 const int niveis = meu == 0 ? 2 : 1;
                 texto( string_format( niveis == 1 ? _d( "Subir %d nível custa %d %s." ) : _d( "Subir %d níveis custa %d %s." ), niveis, custo,
-                                      custo == 1 ? "ponto" : "pontos" ),
+                                      custo == 1 ? _d( "ponto" ) : _d( "pontos" ) ),
                        skill_points_left( u, pool ) >= custo ? ImVec4( 0.55f, 0.85f, 0.55f, 1.0f ) : ui_estilo::cor_falta );
             }
             ImGui::Spacing();
@@ -8027,11 +8027,11 @@ static void set_description_novo( tab_manager &tabs, avatar &you, const bool all
             fim( C_GENERO );
             inicio();
             rotulo( _d( "Roupas iniciais" ) );
-            if( pilula( "masculinas", outfit ) && !outfit ) {
+            if( pilula( _d( "masculinas" ), outfit ) && !outfit ) {
                 j.acao = "CHANGE_OUTFIT";
             }
             ImGui::SameLine( 0.0f, 4.0f );
-            if( pilula( "femininas", !outfit ) && outfit ) {
+            if( pilula( _d( "femininas" ), !outfit ) && outfit ) {
                 j.acao = "CHANGE_OUTFIT";
             }
             fim( C_ROUPAS );
@@ -8165,7 +8165,7 @@ static void set_description_novo( tab_manager &tabs, avatar &you, const bool all
                 for( const profession *p : you.hobbies ) {
                     h += ( h.empty() ? "" : ", " ) + p->gender_appropriate_name( you.male );
                 }
-                texto( _d( "Passado: " ) + ( h.empty() ? std::string( "nenhum" ) : h ) );
+                texto( _d( "Passado: " ) + ( h.empty() ? std::string( _d( "nenhum" ) ) : h ) );
             }
             texto( string_format( _d( "Força %d  ·  Destreza %d  ·  Inteligência %d  ·  Percepção %d" ), you.str_max, you.dex_max,
                                   you.int_max, you.per_max ) );

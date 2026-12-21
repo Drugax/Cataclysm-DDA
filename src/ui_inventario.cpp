@@ -96,14 +96,14 @@ struct pedido_acao {
 std::string nome_direcao( const point_rel_ms &d )
 {
     if( d.x() == 0 && d.y() == 0 ) {
-        return "aqui";
+        return _d( "aqui" );
     }
     static const char *const nomes[3][3] = {
         { "noroeste", "norte", "nordeste" },
         { "oeste", "aqui", "leste" },
         { "sudoeste", "sul", "sudeste" }
     };
-    return nomes[d.y() + 1][d.x() + 1];
+    return _d( nomes[d.y() + 1][d.x() + 1] );
 }
 
 // Borda direita útil da janela (ou cartão) atual, em coordenadas da janela.
@@ -571,7 +571,7 @@ class inventario_janela : public cataimgui::window
             std::vector<item_location> soltos;
             for( item_location &loc : u.top_items_loc() ) {
                 if( eh_bolsa( *loc ) ) {
-                    cartao_de_bolsa( loc, "vestindo" );
+                    cartao_de_bolsa( loc, _d( "vestindo" ) );
                 } else if( corresponde_ao_filtro( *loc ) ) {
                     soltos.push_back( loc );
                 }
@@ -832,12 +832,12 @@ class inventario_janela : public cataimgui::window
         static void pilulas_de_estado( const item &it ) {
             if( it.goes_bad() ) {
                 ImGui::SameLine( 0.0f, 6.0f );
-                ui_estilo::pilula( it.rotten() ? "estragado" : _d( "perecível" ), ui_estilo::cor_falta_fundo,
+                ui_estilo::pilula( it.rotten() ? _d( "estragado" ) : _d( "perecível" ), ui_estilo::cor_falta_fundo,
                                    ui_estilo::cor_falta );
             }
             if( it.damage_level() > 0 ) {
                 ImGui::SameLine( 0.0f, 6.0f );
-                ui_estilo::pilula( "danificado", ui_estilo::cor_falta_fundo, ui_estilo::cor_falta );
+                ui_estilo::pilula( _d( "danificado" ), ui_estilo::cor_falta_fundo, ui_estilo::cor_falta );
             }
         }
 
@@ -889,11 +889,11 @@ class inventario_janela : public cataimgui::window
                 direita -= w + 8.0f;
             }
             if( it.goes_bad() ) {
-                direita = pilula_a_direita( direita, y_texto, it.rotten() ? "estragado" : _d( "perecível" ),
+                direita = pilula_a_direita( direita, y_texto, it.rotten() ? _d( "estragado" ) : _d( "perecível" ),
                                             ui_estilo::cor_falta_fundo, ui_estilo::cor_falta ) - 6.0f;
             }
             if( it.damage_level() > 0 ) {
-                direita = pilula_a_direita( direita, y_texto, "danificado", ui_estilo::cor_falta_fundo,
+                direita = pilula_a_direita( direita, y_texto, _d( "danificado" ), ui_estilo::cor_falta_fundo,
                                             ui_estilo::cor_falta ) - 6.0f;
             }
             const float x_nome = a.x + lado_icone + 10.0f;

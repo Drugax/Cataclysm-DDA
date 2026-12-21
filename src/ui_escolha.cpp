@@ -57,12 +57,12 @@ struct entrada {
 std::string direcao( const point_rel_ms &d )
 {
     if( d.y() < 0 ) {
-        return d.x() < 0 ? "noroeste" : d.x() > 0 ? "nordeste" : "norte";
+        return d.x() < 0 ? _d( "noroeste" ) : d.x() > 0 ? _d( "nordeste" ) : _d( "norte" );
     }
     if( d.y() > 0 ) {
-        return d.x() < 0 ? "sudoeste" : d.x() > 0 ? "sudeste" : "sul";
+        return d.x() < 0 ? _d( "sudoeste" ) : d.x() > 0 ? _d( "sudeste" ) : _d( "sul" );
     }
-    return d.x() < 0 ? "oeste" : d.x() > 0 ? "leste" : "aqui";
+    return d.x() < 0 ? _d( "oeste" ) : d.x() > 0 ? _d( "leste" ) : _d( "aqui" );
 }
 
 void agrupar( const escolha_ui::config &c, const std::vector<item_location> &itens, const std::string &lugar,
@@ -398,7 +398,7 @@ std::vector<size_t> executar( const escolha_ui::config &c, std::vector<entrada> 
         std::string verbo = c.verbo + _d( "  (Enter)" );
         if( varios && marcados > 0 ) {
             verbo = string_format( _d( "%s %d %s  (Enter)" ), c.verbo, static_cast<int>( marcados ),
-                                   marcados == 1 ? "item" : "itens" );
+                                   marcados == 1 ? _d( "item" ) : _d( "itens" ) );
         }
         if( !pronto ) {
             ImGui::PushStyleVar( ImGuiStyleVar_Alpha, 0.45f );
@@ -725,7 +725,7 @@ item_location escolha_ui::para_arremessar( const std::optional<tripoint_bub_ms> 
     config c;
     c.titulo = alvo ? _d( "Arremessar no alvo" ) : _d( "Arremessar" );
     c.dica = alvo ? string_format( _d( "O alvo está a %d %s. Só aparece o que você consegue jogar até lá." ), distancia,
-                                   distancia == 1 ? "casa" : "casas" ) :
+                                   distancia == 1 ? _d( "casa" ) : _d( "casas" ) ) :
              _d( "Escolha o que jogar; depois você mira onde." );
     c.tema = &ui_estilo::coral;
     c.verbo = _d( "Arremessar" );
@@ -747,7 +747,7 @@ item_location escolha_ui::para_arremessar( const std::optional<tripoint_bub_ms> 
         }
         if( alvo && alcance < distancia )
         {
-            return string_format( _d( "Não alcança: você joga isto a %d %s." ), alcance, alcance == 1 ? "casa" : "casas" );
+            return string_format( _d( "Não alcança: você joga isto a %d %s." ), alcance, alcance == 1 ? _d( "casa" ) : _d( "casas" ) );
         }
         return std::string();
     };
@@ -759,7 +759,7 @@ item_location escolha_ui::para_arremessar( const std::optional<tripoint_bub_ms> 
     }
     c.resumo = [&u]( const item_location & loc ) {
         const int alcance = u.throw_range( *loc );
-        return alcance > 0 ? string_format( _d( "alcance %d" ), alcance ) : std::string( "pesado" );
+        return alcance > 0 ? string_format( _d( "alcance %d" ), alcance ) : std::string( _d( "pesado" ) );
     };
     // No topo: o que é parecido com o último arremesso e o que é feito para jogar,
     // juntando o que está espalhado em bolsos e bolsas diferentes.

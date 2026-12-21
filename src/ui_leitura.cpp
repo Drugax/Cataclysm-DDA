@@ -77,12 +77,12 @@ struct livro {
 std::string direcao( const point_rel_ms &d )
 {
     if( d.y() < 0 ) {
-        return d.x() < 0 ? "noroeste" : d.x() > 0 ? "nordeste" : "norte";
+        return d.x() < 0 ? _d( "noroeste" ) : d.x() > 0 ? _d( "nordeste" ) : _d( "norte" );
     }
     if( d.y() > 0 ) {
-        return d.x() < 0 ? "sudoeste" : d.x() > 0 ? "sudeste" : "sul";
+        return d.x() < 0 ? _d( "sudoeste" ) : d.x() > 0 ? _d( "sudeste" ) : _d( "sul" );
     }
-    return d.x() < 0 ? "oeste" : d.x() > 0 ? "leste" : "aqui";
+    return d.x() < 0 ? _d( "oeste" ) : d.x() > 0 ? _d( "leste" ) : _d( "aqui" );
 }
 
 bool e_livro( const item &it )
@@ -400,7 +400,7 @@ class leitura_janela : public cataimgui::window
                     sub = l.habilidade;
                     if( l.receitas_novas > 0 ) {
                         sub += ( sub.empty() ? "" : "  ·  " ) + string_format( _d( "%d %s nova%s" ), l.receitas_novas,
-                                l.receitas_novas == 1 ? "receita" : "receitas", l.receitas_novas == 1 ? "" : "s" );
+                                l.receitas_novas == 1 ? _d( "receita" ) : _d( "receitas" ), l.receitas_novas == 1 ? "" : _d( "s" ) );
                     }
                     if( l.alegria != 0 ) {
                         sub += ( sub.empty() ? "" : "  ·  " ) + string_format( _d( "alegria %+d" ), l.alegria );
@@ -455,7 +455,7 @@ class leitura_janela : public cataimgui::window
                 if( l.receitas_novas > 0 ) {
                     linha( _d( "Receitas" ), string_format( _d( "%d que você ainda não sabe" ), l.receitas_novas ) );
                 }
-                linha( _d( "Alegria" ), l.alegria == 0 ? std::string( "nenhuma" ) : string_format( "%+d", l.alegria ) );
+                linha( _d( "Alegria" ), l.alegria == 0 ? std::string( _d( "nenhuma" ) ) : string_format( "%+d", l.alegria ) );
                 if( !l.capitulo.empty() ) {
                     linha( _d( "Um capítulo" ), l.capitulo + ( l.capitulo_lento ? _d( "  (difícil para você: demora mais)" ) : "" ) );
                 }

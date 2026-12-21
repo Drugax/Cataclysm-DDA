@@ -2817,7 +2817,7 @@ target_handler::trajectory target_ui::run()
             } else if( status == Status::BadTarget ) {
                 ui_estilo::pilula( _d( "alvo inválido" ), ui_estilo::cor_falta_fundo, ui_estilo::cor_falta );
             } else {
-                ui_estilo::pilula( "pronto", t.fundo_suave, t.texto_claro );
+                ui_estilo::pilula( _d( "pronto" ), t.fundo_suave, t.texto_claro );
             }
             // O conteúdo de sempre (alcance, arma, recuo, alvo, chances), lido da janela invisível.
             werase( w_target );

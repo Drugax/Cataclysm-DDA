@@ -1207,7 +1207,7 @@ void veh_interact::do_main_loop_novo( map &here )
                 dl->AddText( ImVec2( c0.x + lado + 14.0f, y_txt ),
                              ImGui::GetColorU32( fraco ? ui_estilo::cor_suave : ui_estilo::cor_texto ), nome.c_str() );
                 if( saude >= 0.0 ) {
-                    const std::string pct = saude <= 0.0 ? std::string( "quebrada" ) :
+                    const std::string pct = saude <= 0.0 ? std::string( _d( "quebrada" ) ) :
                                             string_format( "%d%%", static_cast<int>( std::lround( saude * 100.0 ) ) );
                     const float lx = ImGui::CalcTextSize( pct.c_str() ).x;
                     const float xd = c0.x + ImGui::GetContentRegionAvail().x - lx - 6.0f;
@@ -1273,7 +1273,7 @@ void veh_interact::do_main_loop_novo( map &here )
             ImGui::PopStyleColor();
             ImGui::SameLine( 0.0f, 14.0f );
             const bool seu = veh->is_owned_by( player_character, true );
-            const std::string dono = seu ? std::string( "seu" ) : _d( "de " ) + veh->get_owner_name();
+            const std::string dono = seu ? std::string( _d( "seu" ) ) : _d( "de " ) + veh->get_owner_name();
             ui_estilo::pilula( dono.c_str(), seu ? ui_estilo::verde.fundo_suave : ui_estilo::cor_falta_fundo,
                                seu ? ui_estilo::verde.texto_claro : ui_estilo::cor_falta );
             ImGui::SameLine( 0.0f, 8.0f );
@@ -1283,7 +1283,7 @@ void veh_interact::do_main_loop_novo( map &here )
             if( palavra == _( "like new" ) ) {
                 palavra = _d( "como novo" );
             } else if( palavra == _( "dented" ) ) {
-                palavra = "amassado";
+                palavra = _d( "amassado" );
             } else if( palavra == _( "battered" ) ) {
                 palavra = _d( "bem estragado" );
             } else if( palavra == _( "wrecked" ) ) {
@@ -1406,7 +1406,7 @@ void veh_interact::do_main_loop_novo( map &here )
                 dl->AddTriangleFilled( ImVec2( c.x, c.y - 5.0f ), ImVec2( c.x - 6.0f, c.y + 4.0f ),
                                        ImVec2( c.x + 6.0f, c.y + 4.0f ), ImGui::GetColorU32( ui_estilo::cor_suave ) );
                 dl->AddText( ImVec2( c.x + 10.0f, c.y - ImGui::GetTextLineHeight() * 0.5f ),
-                             ImGui::GetColorU32( ui_estilo::cor_suave ), "frente" );
+                             ImGui::GetColorU32( ui_estilo::cor_suave ), _d( "frente" ) );
             }
             if( clicou ) {
                 const ImVec2 m = ImGui::GetIO().MousePos;
@@ -1443,7 +1443,7 @@ void veh_interact::do_main_loop_novo( map &here )
                     ui_estilo::barra( static_cast<float>( saude ), 80.0f, cor_saude( saude ) );
                     ImGui::SameLine( 0.0f, 8.0f );
                     ImGui::PushStyleColor( ImGuiCol_Text, cor_saude( saude ) );
-                    ImGui::TextUnformatted( p.is_broken() ? "quebrada" : string_format( "%d%%",
+                    ImGui::TextUnformatted( p.is_broken() ? _d( "quebrada" ) : string_format( "%d%%",
                                             static_cast<int>( std::lround( saude * 100.0 ) ) ).c_str() );
                     ImGui::PopStyleColor();
                 }
@@ -1521,7 +1521,7 @@ void veh_interact::do_main_loop_novo( map &here )
                 if( !veh->sufficient_wheel_config() ) {
                     rodas = barco ? _d( "sem rodas (só água)" ) : _d( "faltam rodas" );
                 } else if( !veh->balanced_wheel_config( here ) ) {
-                    rodas = "desequilibradas";
+                    rodas = _d( "desequilibradas" );
                 } else if( direcao < 0 ) {
                     rodas = _d( "sem direção" );
                 } else if( direcao < 0.033 ) {
@@ -1529,16 +1529,16 @@ void veh_interact::do_main_loop_novo( map &here )
                 } else if( direcao < 0.5 ) {
                     rodas = _d( "direção ruim" );
                 } else {
-                    rodas = "boas";
+                    rodas = _d( "boas" );
                 }
-                if( rodas != "boas" ) {
+                if( rodas != _d( "boas" ) ) {
                     cor_rodas = ui_estilo::cor_falta;
                 }
                 if( terra ) {
                     linha_valor( _d( "Rodas" ), rodas, cor_rodas );
                 }
                 if( barco ) {
-                    linha_valor( _d( "Flutua" ), veh->can_float( here ) ? "sim" : _d( "não, afunda" ),
+                    linha_valor( _d( "Flutua" ), veh->can_float( here ) ? _d( "sim" ) : _d( "não, afunda" ),
                                  veh->can_float( here ) ? ImVec4( 0.45f, 0.80f, 0.42f, 1.0f ) : ui_estilo::cor_falta );
                 }
                 vehicle_part *pior = get_most_damaged_part();
@@ -1580,7 +1580,7 @@ void veh_interact::do_main_loop_novo( map &here )
                     } else if( tem > 0 && !p.ammo_current().is_null() ) {
                         conteudo = item::nname( p.ammo_current() );
                     } else {
-                        conteudo = "vazio";
+                        conteudo = _d( "vazio" );
                     }
                     ImGui::TextUnformatted( nome.c_str() );
                     ImGui::SameLine( 0.0f, 8.0f );
@@ -1606,9 +1606,9 @@ void veh_interact::do_main_loop_novo( map &here )
                     ImGui::TextUnformatted( remove_color_tags( p.name( false ) ).c_str() );
                     ImGui::SameLine( 0.0f, 8.0f );
                     if( p.is_broken() ) {
-                        ui_estilo::pilula( "quebrado", ui_estilo::cor_falta_fundo, ui_estilo::cor_falta );
+                        ui_estilo::pilula( _d( "quebrado" ), ui_estilo::cor_falta_fundo, ui_estilo::cor_falta );
                     } else if( !p.enabled ) {
-                        ui_estilo::pilula( "desligado", ui_estilo::cor_cartao_claro, ui_estilo::cor_suave );
+                        ui_estilo::pilula( _d( "desligado" ), ui_estilo::cor_cartao_claro, ui_estilo::cor_suave );
                     } else {
                         ImGui::PushStyleColor( ImGuiCol_Text, cor_saude( saude ) );
                         ImGui::TextUnformatted( string_format( "%d%%", static_cast<int>( std::lround( saude * 100.0 ) ) ).c_str() );

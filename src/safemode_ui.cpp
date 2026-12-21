@@ -83,9 +83,9 @@ void safemode::show( const std::string &custom_name_in, bool is_safemode_in )
             switch( a )
             {
                 case Creature::Attitude::HOSTILE:
-                    return "hostis";
+                    return _d( "hostis" );
                 case Creature::Attitude::NEUTRAL:
-                    return "neutros";
+                    return _d( "neutros" );
                 case Creature::Attitude::FRIENDLY:
                     return _d( "amigáveis" );
                 default:

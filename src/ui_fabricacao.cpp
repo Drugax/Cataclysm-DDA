@@ -687,13 +687,13 @@ class fabricacao_janela : public cataimgui::window
             }
             ImGui::Spacing();
             ui_estilo::suave( titulo );
-            const float largura_pilula = ImGui::CalcTextSize( "falta" ).x + 22.0f;
+            const float largura_pilula = ImGui::CalcTextSize( _d( "falta" ) ).x + 22.0f;
             for( const linha_req &l : linhas ) {
                 const float x0 = ImGui::GetCursorPosX();
                 if( l.tem ) {
-                    ui_estilo::pilula( "tem", ui_estilo::cor_tem_fundo, ui_estilo::cor_tem );
+                    ui_estilo::pilula( _d( "tem" ), ui_estilo::cor_tem_fundo, ui_estilo::cor_tem );
                 } else {
-                    ui_estilo::pilula( "falta", ui_estilo::cor_falta_fundo, ui_estilo::cor_falta );
+                    ui_estilo::pilula( _d( "falta" ), ui_estilo::cor_falta_fundo, ui_estilo::cor_falta );
                 }
                 ImGui::SameLine( x0 + largura_pilula );
                 const std::string chave = std::string( titulo ) + "#" + std::to_string( &l - linhas.data() );
