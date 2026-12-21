@@ -951,6 +951,57 @@
     {
      "id": "mon_nightmare_sheep",
      "fg": 153
+    },
+    {
+     "id": "mon_large_claw_sloth",
+     "fg": 154
+    },
+    {
+     "id": "mon_owlbear",
+     "fg": 155
+    },
+    {
+     "id": "mon_shrubox",
+     "fg": 156
+    },
+    {
+     "id": "mon_woodox",
+     "fg": 157
+    },
+    {
+     "id": "mon_glyptotherium",
+     "fg": 158
+    },
+    {
+     "id": "mon_shambling_mound",
+     "fg": 159
+    },
+    {
+     "id": "mon_treant",
+     "fg": 160
+    },
+    {
+     "id": "mon_brackenwight",
+     "fg": 161
+    },
+    {
+     "id": [
+      "mon_gastro_bufo",
+      "mon_toad_bloat",
+      "mon_toad_bone",
+      "mon_toad_wart",
+      "mon_toad_zombie",
+      "mon_zombtreefrog"
+     ],
+     "fg": 162
+    },
+    {
+     "id": "mon_frog_shocker",
+     "fg": 163
+    },
+    {
+     "id": "mon_balrog",
+     "fg": 164
     }
    ]
   },
@@ -963,31 +1014,46 @@
    "tiles": [
     {
      "id": "mon_titanis_walleri",
-     "fg": 154
+     "fg": 169
     },
     {
      "id": "mon_dilophosaurus",
-     "fg": 155
+     "fg": 170
     },
     {
      "id": "mon_rattlesnake_mega",
-     "fg": 156
+     "fg": 171
     },
     {
      "id": "mon_ferret",
-     "fg": 157
+     "fg": 172
     },
     {
      "id": "mon_skunk",
-     "fg": 158
+     "fg": 173
     },
     {
      "id": "mon_octupus_stalker",
-     "fg": 159
+     "fg": 174
     },
     {
      "id": "mon_wisp",
-     "fg": 160
+     "fg": 175
+    },
+    {
+     "id": "mon_dimorphodon",
+     "fg": 176
+    },
+    {
+     "id": [
+      "mon_shrubox_calf",
+      "mon_woodox_calf"
+     ],
+     "fg": 177
+    },
+    {
+     "id": "mon_dragon_black_wyrmling",
+     "fg": 178
     }
    ]
   },
@@ -1000,7 +1066,7 @@
    "tiles": [
     {
      "id": "mon_stirge",
-     "fg": 164
+     "fg": 179
     }
    ]
   },
@@ -1013,15 +1079,36 @@
    "tiles": [
     {
      "id": "mon_goblin_warrior",
-     "fg": 174
+     "fg": 189
     },
     {
      "id": "mon_orc_warrior",
-     "fg": 175
+     "fg": 190
     },
     {
      "id": "mon_goblin_bugbear",
-     "fg": 176
+     "fg": 191
+    }
+   ]
+  },
+  {
+   "file": "doug_gigante.png",
+   "sprite_width": 96,
+   "sprite_height": 96,
+   "sprite_offset_x": -32,
+   "sprite_offset_y": -64,
+   "tiles": [
+    {
+     "id": "mon_stegosaurus",
+     "fg": 199
+    },
+    {
+     "id": "mon_ankylosaurus",
+     "fg": 200
+    },
+    {
+     "id": "mon_apatosaurus",
+     "fg": 201
     }
    ]
   }
