@@ -104,6 +104,432 @@
       "household_water_heater_family"
      ],
      "fg": 22
+    },
+    {
+     "id": [
+      "wand_cone_cold_minor",
+      "wand_cone_cold_lesser",
+      "wand_cone_cold_greater",
+      "wand_disp_cone_cold_minor",
+      "wand_disp_cone_cold_lesser",
+      "wand_disp_cone_cold_greater"
+     ],
+     "fg": 23
+    },
+    {
+     "id": [
+      "wand_fireball_minor",
+      "wand_fireball_lesser",
+      "wand_fireball_greater",
+      "wand_disp_fireball_minor",
+      "wand_disp_fireball_lesser",
+      "wand_disp_fireball_greater"
+     ],
+     "fg": 24
+    },
+    {
+     "id": [
+      "wand_hoaryblast_minor",
+      "wand_hoaryblast_lesser",
+      "wand_hoaryblast_greater",
+      "wand_disp_hoaryblast_minor",
+      "wand_disp_hoaryblast_lesser",
+      "wand_disp_hoaryblast_greater"
+     ],
+     "fg": 25
+    },
+    {
+     "id": [
+      "wand_knock_minor",
+      "wand_improved_knock_minor",
+      "wand_knock_lesser",
+      "wand_improved_knock_lesser",
+      "wand_knock_greater",
+      "wand_improved_knock_greater",
+      "wand_disp_knock_minor",
+      "wand_disp_improved_knock_minor",
+      "wand_disp_knock_lesser",
+      "wand_disp_improved_knock_lesser",
+      "wand_disp_knock_greater",
+      "wand_disp_improved_knock_greater"
+     ],
+     "fg": 26
+    },
+    {
+     "id": [
+      "wand_magic_missile_minor",
+      "wand_magic_missile_lesser",
+      "wand_magic_missile_greater",
+      "wand_disp_magic_missile_minor",
+      "wand_disp_magic_missile_lesser",
+      "wand_disp_magic_missile_greater"
+     ],
+     "fg": 27
+    },
+    {
+     "id": [
+      "wand_mana_beam_minor",
+      "wand_mana_beam_lesser",
+      "wand_mana_beam_greater",
+      "wand_disp_mana_beam_minor",
+      "wand_disp_mana_beam_lesser",
+      "wand_disp_mana_beam_greater"
+     ],
+     "fg": 28
+    },
+    {
+     "id": [
+      "wand_point_flare_minor",
+      "wand_point_flare_lesser",
+      "wand_point_flare_greater",
+      "wand_disp_point_flare_minor",
+      "wand_disp_point_flare_lesser",
+      "wand_disp_point_flare_greater"
+     ],
+     "fg": 29
+    },
+    {
+     "id": [
+      "mtoken_arming_sword",
+      "mtoken_battleaxe",
+      "mtoken_broadsword",
+      "mtoken_crowbar",
+      "mtoken_hammer",
+      "mtoken_longsword",
+      "mtoken_mace",
+      "mtoken_pike"
+     ],
+     "fg": 30
+    },
+    {
+     "id": "rune_alchemist",
+     "fg": 31
+    },
+    {
+     "id": "rune_animist",
+     "fg": 32
+    },
+    {
+     "id": "rune_biomancer",
+     "fg": 33
+    },
+    {
+     "id": "rune_druid",
+     "fg": 34
+    },
+    {
+     "id": "rune_earthshaper",
+     "fg": 35
+    },
+    {
+     "id": "rune_kelvinist",
+     "fg": 36
+    },
+    {
+     "id": "rune_magus",
+     "fg": 37
+    },
+    {
+     "id": "rune_stormshaper",
+     "fg": 38
+    },
+    {
+     "id": "rune_technomancer",
+     "fg": 39
+    },
+    {
+     "id": "rune_wildwood",
+     "fg": 40
+    },
+    {
+     "id": "paint_black",
+     "fg": 41
+    },
+    {
+     "id": "paint_cyan",
+     "fg": 42
+    },
+    {
+     "id": "paint_gray",
+     "fg": 43
+    },
+    {
+     "id": "paint_pink",
+     "fg": 44
+    },
+    {
+     "id": "paint_purple",
+     "fg": 45
+    },
+    {
+     "id": "paint_red",
+     "fg": 46
+    },
+    {
+     "id": [
+      "retool_ar15_22",
+      "retool_ar15_223rem",
+      "retool_ar15_223rem_extended",
+      "retool_ar15_223rem_medium",
+      "retool_ar15_223rem_pistol",
+      "retool_ar15_223rem_short",
+      "retool_ar15_300blk",
+      "retool_ar15_300blk_medium",
+      "retool_ar15_300blk_short",
+      "retool_ar15_450",
+      "retool_ar15_450_medium",
+      "retool_ar15_450_short",
+      "retool_ar15_50beowulf",
+      "retool_ar15_50beowulf_medium",
+      "retool_ar15_50beowulf_short",
+      "retool_ar15_762",
+      "retool_mdrx_223rem",
+      "retool_mdrx_223rem_medium",
+      "retool_mdrx_223rem_short",
+      "retool_mdrx_300blk",
+      "retool_mdrx_308win",
+      "retool_mdrx_308win_medium"
+     ],
+     "fg": 47
+    },
+    {
+     "id": [
+      "retool_axmc_300win",
+      "retool_axmc_308win",
+      "retool_axmc_338lapua",
+      "retool_cz600_223rem",
+      "retool_cz600_762"
+     ],
+     "fg": 48
+    },
+    {
+     "id": [
+      "retool_deagle_357",
+      "retool_deagle_44",
+      "retool_deagle_50",
+      "retool_ump_40",
+      "retool_ump_45",
+      "retool_ump_9"
+     ],
+     "fg": 49
+    },
+    {
+     "id": [
+      "software_archived_data",
+      "software_blood_data",
+      "software_encryption_codes",
+      "software_hacking",
+      "software_math",
+      "software_medical",
+      "efile_junk",
+      "efile_lore",
+      "efile_map",
+      "efile_photos",
+      "efile_recipes",
+      "efile_recipes_medical",
+      "efile_recipes_science",
+      "abstract_software"
+     ],
+     "fg": 50
+    },
+    {
+     "id": [
+      "agricola",
+      "feast_for_odin",
+      "gloomhaven",
+      "nemo",
+      "world_nations"
+     ],
+     "fg": 51
+    },
+    {
+     "id": [
+      "ambush",
+      "snakesnladders",
+      "spirit_island",
+      "terraforming_mercury"
+     ],
+     "fg": 52
+    },
+    {
+     "id": [
+      "pandemic",
+      "knight_mage",
+      "friday",
+      "scythe_game"
+     ],
+     "fg": 53
+    },
+    {
+     "id": [
+      "poppirate",
+      "ranger",
+      "soyang",
+      "viticulture"
+     ],
+     "fg": 54
+    },
+    {
+     "id": "ludo",
+     "fg": 55
+    },
+    {
+     "id": [
+      "buylocalpamphlet",
+      "furniturebrochure",
+      "getactivepamphlet",
+      "nightlifepamphlet",
+      "petpamphlet",
+      "technologybrochure"
+     ],
+     "fg": 56
+    },
+    {
+     "id": [
+      "touristmap",
+      "retreat_map"
+     ],
+     "fg": 57
+    },
+    {
+     "id": [
+      "ai_module",
+      "ai_module_advanced",
+      "gun_module",
+      "identification_module",
+      "memory_module",
+      "pathfinding_module",
+      "self_monitoring_module",
+      "sensor_module",
+      "targeting_module"
+     ],
+     "fg": 58
+    },
+    {
+     "id": [
+      "medium_printout_portal_storm_data",
+      "small_printout_portal_storm_data",
+      "nre_anomaly_printout_data",
+      "signed_chit",
+      "labmap"
+     ],
+     "fg": 59
+    },
+    {
+     "id": "metaprolol",
+     "fg": 60
+    },
+    {
+     "id": "prozac",
+     "fg": 61
+    },
+    {
+     "id": "thorazine",
+     "fg": 62
+    },
+    {
+     "id": "poppy_pain",
+     "fg": 63
+    },
+    {
+     "id": "vitc_fragment",
+     "fg": 64
+    },
+    {
+     "id": "melon",
+     "fg": 65
+    },
+    {
+     "id": "noodles_fast",
+     "fg": 66
+    },
+    {
+     "id": "pretzels",
+     "fg": 67
+    },
+    {
+     "id": "ravioli",
+     "fg": 68
+    },
+    {
+     "id": "pelmeni",
+     "fg": 69
+    },
+    {
+     "id": "pemmican",
+     "fg": 70
+    },
+    {
+     "id": "tofu",
+     "fg": 71
+    },
+    {
+     "id": "poutine",
+     "fg": 72
+    },
+    {
+     "id": [
+      "seaweed",
+      "bladderwrack",
+      "kombu"
+     ],
+     "fg": 73
+    },
+    {
+     "id": "peanut",
+     "fg": 74
+    },
+    {
+     "id": "smores",
+     "fg": 75
+    },
+    {
+     "id": [
+      "snowcone",
+      "snowcone_alcoholic"
+     ],
+     "fg": 76
+    },
+    {
+     "id": "granola",
+     "fg": 77
+    },
+    {
+     "id": [
+      "tanto",
+      "tanto_plus_one"
+     ],
+     "fg": 78
+    },
+    {
+     "id": [
+      "quiver",
+      "quiver_large"
+     ],
+     "fg": 79
+    },
+    {
+     "id": [
+      "pipe_quiver",
+      "pipe_quiver_large"
+     ],
+     "fg": 80
+    },
+    {
+     "id": "yoyo",
+     "fg": 81
+    },
+    {
+     "id": "ruler",
+     "fg": 82
+    },
+    {
+     "id": "super_glue",
+     "fg": 83
+    },
+    {
+     "id": "money",
+     "fg": 84
     }
    ]
   }
