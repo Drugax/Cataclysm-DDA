@@ -17,6 +17,7 @@
 #include "input.h"
 #include "input_context.h"
 #include "options.h"
+#include "path_info.h"
 #include "output.h"
 #include "string_formatter.h"
 #include "ui_estilo.h"
@@ -535,6 +536,30 @@ int janela_livre::proxima_tecla()
         return ctxt.get_raw_input().get_first_input();
     }
     return 0;
+}
+
+void anotar_desenho_estranho( const std::string &tipo, const std::string &id )
+{
+    const std::string arquivo = PATH_INFO::config_dir() + "desenhos_ruins.txt";
+    const std::string linha = tipo + " | " + id;
+    bool ja = false;
+    std::string antes;
+    read_from_file_optional( arquivo, [&]( std::istream & in ) {
+        std::string l;
+        while( std::getline( in, l ) ) {
+            if( !l.empty() && l.back() == '\r' ) {
+                l.pop_back();
+            }
+            ja = ja || l == linha;
+            antes += l + "\n";
+        }
+    } );
+    if( !ja ) {
+        write_to_file( arquivo, [&]( std::ostream & out ) {
+            out << antes << linha << "\n";
+        }, nullptr );
+    }
+    add_msg( m_info, "Anotado: esse desenho vai ser refeito." );
 }
 
 void texto_longo( const std::string &titulo, const std::string &texto )

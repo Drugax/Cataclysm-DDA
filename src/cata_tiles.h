@@ -346,6 +346,9 @@ class tileset_cache::loader
         void add_ascii_subtile( tile_type &curr_tile, const std::string &t_id, int sprite_id,
                                 const std::string &s_id );
         void load_ascii_set( const JsonObject &entry );
+        // Doug Edition: desenhos extras em gfx/DougEdition, só para o que falta no tileset.
+        void carregar_desenhos_doug( const std::string &tileset_id, const cata_path &img_path,
+                                     bool pump_events );
         /**
          * Create a new tile_type, add it to tile_ids (using <B>id</B>).
          * Set the fg and bg properties of it (loaded from the json object).

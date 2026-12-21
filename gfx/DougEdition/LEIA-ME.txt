@@ -1,0 +1,8 @@
+Desenhos da Doug Edition
+========================
+Desenhos extras para itens que o tileset UltimateCataclysm (UltiCa) ainda não tem.
+O jogo usa estes desenhos só para o que falta no UltiCa; nada do UltiCa é trocado.
+
+Para desligar: crie o arquivo config/nova_desenhos.txt com o conteúdo 0 e reinicie o jogo.
+
+Feitos para a Doug Edition, no estilo do UltiCa. Licença: CC BY-SA 3.0, como o jogo.

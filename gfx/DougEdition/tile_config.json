@@ -1,0 +1,111 @@
+{
+ "compatibility": [
+  "UltimateCataclysm"
+ ],
+ "tiles-new": [
+  {
+   "file": "doug_itens.png",
+   "sprite_width": 20,
+   "sprite_height": 20,
+   "sprite_offset_x": 6,
+   "sprite_offset_y": 0,
+   "tiles": [
+    {
+     "id": "1l_gold",
+     "fg": 0
+    },
+    {
+     "id": "1l_silver",
+     "fg": 1
+    },
+    {
+     "id": "1l_platinum",
+     "fg": 2
+    },
+    {
+     "id": "1l_tin",
+     "fg": 3
+    },
+    {
+     "id": "1l_lead",
+     "fg": 4
+    },
+    {
+     "id": "iv_mutagen",
+     "fg": 5
+    },
+    {
+     "id": "ibuprofen",
+     "fg": 6
+    },
+    {
+     "id": "acetaminophen",
+     "fg": 7
+    },
+    {
+     "id": "naproxen",
+     "fg": 8
+    },
+    {
+     "id": "hamburger",
+     "fg": 9
+    },
+    {
+     "id": "cheeseburger",
+     "fg": 10
+    },
+    {
+     "id": "guayaba",
+     "fg": 11
+    },
+    {
+     "id": "lulo",
+     "fg": 12
+    },
+    {
+     "id": "crutches",
+     "fg": 13
+    },
+    {
+     "id": "clothes_hanger",
+     "fg": 14
+    },
+    {
+     "id": "chalice",
+     "fg": 15
+    },
+    {
+     "id": "bench_vise",
+     "fg": 16
+    },
+    {
+     "id": "fidget_spinner",
+     "fg": 17
+    },
+    {
+     "id": "grass",
+     "fg": 18
+    },
+    {
+     "id": "wakizashi",
+     "fg": 19
+    },
+    {
+     "id": "kukri",
+     "fg": 20
+    },
+    {
+     "id": "cestus",
+     "fg": 21
+    },
+    {
+     "id": [
+      "household_water_heater",
+      "household_water_heater_family"
+     ],
+     "fg": 22
+    }
+   ]
+  }
+ ]
+}

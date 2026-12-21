@@ -400,6 +400,7 @@ static std::vector<opcao> montar_opcoes( const tripoint_bub_ms &alvo, std::strin
         if( u.sees( here, *bicho ) ) {
             opcoes.push_back( { escolha::arremessar, "Arremessar algo nele…" } );
         }
+        opcoes.push_back( { escolha::desenho_estranho, "Este desenho ficou estranho" } );
     } else {
         titulo = remove_color_tags( here.name( alvo ) );
         // Peça de veículo (porta do carro…): o nome da peça, não o do chão embaixo dela.

@@ -40,7 +40,8 @@ enum class escolha {
     cavar,       // cavar um buraco na casa ao lado (se der)
     construir,   // abrir a tela de construção mirando a casa ao lado
     beber_ate,   // beber da fonte (tanque, poça…) até matar a sede ou acabar
-    continuar_fabricacao   // voltar a trabalhar num item em progresso que está no chão
+    continuar_fabricacao,  // voltar a trabalhar num item em progresso que está no chão
+    desenho_estranho       // anotar que o desenho do monstro ficou estranho
 };
 
 // Bebe um gole da fonte em `fonte` e, quando terminar, bebe de novo, até matar a

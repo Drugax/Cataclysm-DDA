@@ -774,6 +774,12 @@ void tileset_cache::loader::load( const std::string &tileset_id, const bool prec
         }
     }
 
+    // Doug Edition: desenhos feitos para a Doug Edition (gfx/DougEdition), por cima do
+    // tileset, só para o que ele não tem. Desligável em config/nova_desenhos.txt ("0").
+    if( !terrain ) {
+        carregar_desenhos_doug( tileset_id, img_path, pump_events );
+    }
+
     // loop through all tile ids and eliminate empty/invalid things
     for( auto it = ts.tile_ids.begin(); it != ts.tile_ids.end(); ) {
         // second is the tile_type describing that id
@@ -892,6 +898,73 @@ void tileset_cache::loader::load_internal( const JsonObject &config,
     // offset should be the total number of sprites loaded from every tileset image
     // eliminate any sprite references that are too high to exist
     // also eliminate negative sprite references
+}
+
+static bool desenhos_doug_ligados()
+{
+    bool ligado = true;
+    read_from_file_optional( PATH_INFO::config_dir() + "nova_desenhos.txt", [&]( std::istream & in ) {
+        std::string linha;
+        std::getline( in, linha );
+        ligado = linha.empty() || linha[0] != '0';
+    } );
+    return ligado;
+}
+
+void tileset_cache::loader::carregar_desenhos_doug( const std::string &tileset_id,
+        const cata_path &img_path, const bool pump_events )
+{
+    if( !desenhos_doug_ligados() ) {
+        return;
+    }
+    const cata_path raiz = PATH_INFO::gfxdir() / "DougEdition";
+    const cata_path json_path = raiz / "tile_config.json";
+    if( !file_exist( json_path ) ) {
+        return;
+    }
+    try {
+        std::optional<JsonValue> conf = json_loader::from_path_opt( json_path );
+        if( !conf.has_value() ) {
+            return;
+        }
+        JsonObject config = conf->get_object();
+        config.allow_omitted_members();
+        if( config.has_array( "compatibility" ) ) {
+            const std::vector<std::string> comp = config.get_string_array( "compatibility" );
+            if( std::find( comp.begin(), comp.end(), tileset_id ) == comp.end() ) {
+                return;
+            }
+        }
+        // Não troca o que o tileset já desenha: guarda e devolve depois.
+        std::vector<std::pair<std::string, tile_type>> do_tileset;
+        for( const JsonObject parte : config.get_array( "tiles-new" ) ) {
+            parte.allow_omitted_members();
+            for( const JsonObject t : parte.get_array( "tiles" ) ) {
+                t.allow_omitted_members();
+                std::vector<std::string> ids;
+                if( t.has_string( "id" ) ) {
+                    ids.push_back( t.get_string( "id" ) );
+                } else if( t.has_array( "id" ) ) {
+                    ids = t.get_string_array( "id" );
+                }
+                for( const std::string &id : ids ) {
+                    const auto achou = ts.tile_ids.find( id );
+                    if( achou != ts.tile_ids.end() ) {
+                        do_tileset.emplace_back( id, achou->second );
+                    }
+                }
+            }
+        }
+        sprite_id_offset = offset;
+        load_internal( config, raiz, img_path, pump_events );
+        sprite_id_offset = 0;
+        for( std::pair<std::string, tile_type> &v : do_tileset ) {
+            ts.create_tile_type( v.first, std::move( v.second ) );
+            ts.duplicate_ids.erase( v.first );
+        }
+    } catch( const std::exception &e ) {
+        dbg( D_ERROR ) << "Desenhos da Doug Edition: " << e.what();
+    }
 }
 
 void tileset_cache::loader::load_layers( const JsonObject &config )

@@ -1234,6 +1234,10 @@ class inventario_janela : public cataimgui::window
             if( carregado && opcao( "Largar no chão" ) ) {
                 pedido = pedido_acao{ tipo_acao::largar, loc, item_location() };
             }
+            ImGui::Separator();
+            if( opcao( "Este desenho ficou estranho" ) ) {
+                ui_dialogos::anotar_desenho_estranho( "item", it.typeId().str() );
+            }
         }
 
         void lista_guardar_em( const item_location &loc ) {

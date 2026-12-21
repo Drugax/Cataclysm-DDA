@@ -35,6 +35,10 @@ bool ativo();
 // inimigo por perto (aí o jogador precisa ver o mapa).
 void reabrir_depois( const std::function<void()> &abrir );
 
+// Doug Edition: anota em config/desenhos_ruins.txt que o desenho de `id` ficou estranho
+// (tipo: "item" ou "monstro"), para ser refeito. Avisa com uma mensagem curta.
+void anotar_desenho_estranho( const std::string &tipo, const std::string &id );
+
 // Caixa para digitar um texto. Devolve std::nullopt se a pessoa cancelar.
 // `max_largura` <= 0: sem limite. `so_digitos`: aceita só números (e '-').
 // `proibidos`: caracteres que não podem ser digitados (ex.: '/' em nome de arquivo).

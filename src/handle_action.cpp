@@ -3603,6 +3603,11 @@ bool game::handle_action()
                     case escolha::continuar_fabricacao:
                         menu_mapa_ui::continuar_fabricacao( *mouse_target );
                         return false;
+                    case escolha::desenho_estranho:
+                        if( const monster *const bicho = get_creature_tracker().creature_at<monster>( *mouse_target ) ) {
+                            ui_dialogos::anotar_desenho_estranho( "monstro", bicho->type->id.str() );
+                        }
+                        return false;
                 }
             }
         } else if( act != ACTION_TIMEOUT ) {
