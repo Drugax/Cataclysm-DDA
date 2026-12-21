@@ -202,6 +202,21 @@ class fabricacao_janela : public cataimgui::window
         bool fabricar_tudo = false;
         int lote = 1;                     // quantas fazer de uma vez
         const recipe *lote_de = nullptr;  // a receita a que `lote` se refere
+        std::string aviso_lote;           // "só dá para fazer N" (quando passa do material)
+
+        // Mais um no lote, se o material der para todos.
+        void aumentar_lote() {
+            if( lote_de == nullptr || lote >= 50 ) {
+                return;
+            }
+            if( u.can_start_craft( lote_de, recipe_filter_flags::none, lote + 1 ) ) {
+                lote++;
+                aviso_lote.clear();
+            } else {
+                aviso_lote = lote == 1 ? std::string( "Só dá para fazer 1 com o material que você tem." ) :
+                             string_format( "Só dá para fazer %d com o material que você tem.", lote );
+            }
+        }
         int rolar_ate = -1;   // índice em `visiveis` para rolar a lista até lá (uma vez)
 
         // ---------- teclado ----------
@@ -749,6 +764,7 @@ class fabricacao_janela : public cataimgui::window
             if( lote_de != &r ) {
                 lote_de = &r;
                 lote = 1;
+                aviso_lote.clear();
             }
             const std::string rot_botao = eh_treino ? std::string( "Treinar" ) : fabricar_tudo ?
                                           std::string( "Fabricar o máximo" ) : lote > 1 ? string_format( "Fabricar %d", lote ) :
@@ -763,16 +779,24 @@ class fabricacao_janela : public cataimgui::window
                 ImGui::PushStyleVar( ImGuiStyleVar_FramePadding, ImVec2( 8.0f, 4.0f ) );
                 if( ImGui::Button( "−##lote" ) && lote > 1 ) {
                     lote--;
+                    aviso_lote.clear();
                 }
                 ImGui::SameLine( 0.0f, 4.0f );
                 ImGui::Text( "%d", lote );
                 ImGui::SameLine( 0.0f, 4.0f );
-                if( ImGui::Button( "+##lote" ) && lote < 50 ) {
-                    lote++;
+                if( ImGui::Button( "+##lote" ) ) {
+                    aumentar_lote();
                 }
                 ImGui::PopStyleVar();
                 if( ImGui::IsItemHovered() ) {
                     ImGui::SetTooltip( "Quantas fazer de uma vez (também: - e + no teclado)." );
+                }
+                if( !aviso_lote.empty() ) {
+                    ImGui::SameLine( 0.0f, 10.0f );
+                    ImGui::AlignTextToFramePadding();
+                    ImGui::PushStyleColor( ImGuiCol_Text, ui_estilo::cor_falta );
+                    ImGui::TextUnformatted( aviso_lote.c_str() );
+                    ImGui::PopStyleColor();
                 }
             }
             ImGui::Spacing();
@@ -920,10 +944,11 @@ void abrir_tela( const std::optional<itype_id> &componente, const std::optional<
             } else if( acao == "ANY_INPUT" ) {
                 const int ch = janela.ctxt.get_raw_input().get_first_input();
                 const int np = ui_dialogos::tecla_numpad( ch );
-                if( ( ch == '+' || ch == '=' ) && janela.lote < 50 ) {
-                    janela.lote++;
+                if( ch == '+' || ch == '=' ) {
+                    janela.aumentar_lote();
                 } else if( ch == '-' && janela.lote > 1 ) {
                     janela.lote--;
+                    janela.aviso_lote.clear();
                 } else if( ch == KEY_UP || np == '8' ) {
                     janela.mover_selecao( -1 );
                 } else if( ch == KEY_DOWN || np == '2' ) {
@@ -953,7 +978,13 @@ void abrir_tela( const std::optional<itype_id> &componente, const std::optional<
                 if( tudo ) {
                     u.make_all_craft( pedido->rec->ident(), 1, bancada );
                 } else {
-                    u.make_craft( pedido->rec->ident(), std::max( 1, pedido->lote ), bancada );
+                    // Garantia: nunca pedir mais do que o material dá (o jogo reclamava
+                    // "Tried to start craft without sufficient charges").
+                    int lote = std::max( 1, pedido->lote );
+                    while( lote > 1 && !u.can_start_craft( pedido->rec, recipe_filter_flags::none, lote ) ) {
+                        lote--;
+                    }
+                    u.make_craft( pedido->rec->ident(), lote, bancada );
                 }
                 if( !u.activity.is_null() ) {
                     // Terminou de fabricar: a tela volta, na mesma receita.
