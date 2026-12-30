@@ -455,28 +455,31 @@ void atualizar_chao()
                 e.colher.push_back( c );
             }
         }
-        for( const item &it : here.i_at( p ) ) {
-            const std::string nome = remove_color_tags( it.tname( 1, false ) );
-            const int qtd = std::max( 1, it.count() );
-            e.total_chao += 1;
-            bool juntou = false;
-            for( estado_avisos::linha_chao &l : e.chao ) {
-                if( l.onde == onde && l.nome == nome ) {
-                    l.quantidade += qtd;
-                    juntou = true;
-                    break;
+        // Cofre trancado e outros móveis lacrados: não dá para mexer no que está dentro.
+        if( here.accessible_items( p ) ) {
+            for( const item &it : here.i_at( p ) ) {
+                const std::string nome = remove_color_tags( it.tname( 1, false ) );
+                const int qtd = std::max( 1, it.count() );
+                e.total_chao += 1;
+                bool juntou = false;
+                for( estado_avisos::linha_chao &l : e.chao ) {
+                    if( l.onde == onde && l.nome == nome ) {
+                        l.quantidade += qtd;
+                        juntou = true;
+                        break;
+                    }
                 }
-            }
-            if( !juntou ) {
-                estado_avisos::linha_chao l;
-                l.nome = nome;
-                l.tipo = it.typeId().str();
-                l.variante = it.has_itype_variant() ? it.itype_variant().id : std::string();
-                l.quantidade = qtd;
-                l.onde = onde;
-                l.d = d;
-                l.valor = avaliar( it );
-                e.chao.push_back( l );
+                if( !juntou ) {
+                    estado_avisos::linha_chao l;
+                    l.nome = nome;
+                    l.tipo = it.typeId().str();
+                    l.variante = it.has_itype_variant() ? it.itype_variant().id : std::string();
+                    l.quantidade = qtd;
+                    l.onde = onde;
+                    l.d = d;
+                    l.valor = avaliar( it );
+                    e.chao.push_back( l );
+                }
             }
         }
     }
@@ -1021,7 +1024,7 @@ void desenhar_visao_mouse( ImDrawList *dl, const ImVec2 &tela )
             linhas.emplace_back( _d( "Veículo" ), remove_color_tags( vp->vehicle().disp_name() ) );
         }
         const map_stack itens = here.i_at( p );
-        if( !itens.empty() ) {
+        if( !itens.empty() && here.accessible_items( p ) ) {
             const item &primeiro = *itens.begin();
             const int n = static_cast<int>( itens.size() );
             std::string v = remove_color_tags( primeiro.tname( 1, false ) );

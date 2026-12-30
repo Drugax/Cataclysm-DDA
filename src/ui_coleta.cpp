@@ -152,8 +152,11 @@ std::vector<grupo> juntar_itens( const std::optional<tripoint_bub_ms> &onde )
         }
         // Chão (ou móvel).
         std::vector<item_location> itens;
-        for( item &it : here.i_at( p ) ) {
-            itens.emplace_back( map_cursor( p ), &it );
+        // Cofre trancado e outros móveis lacrados: não dá para mexer no que está dentro.
+        if( here.accessible_items( p ) ) {
+            for( item &it : here.i_at( p ) ) {
+                itens.emplace_back( map_cursor( p ), &it );
+            }
         }
         const std::string onde_txt = here.has_furn( p ) ? here.furnname( p ) : std::string( _d( "Chão" ) );
         agrupar( itens, onde_txt + " · " + dir, r );
@@ -507,6 +510,8 @@ class coleta_janela : public cataimgui::window
                     }
                 }
                 // Área clicável da linha (menos os botões de quantidade, que vêm depois).
+                // Deixa os botões − e + (desenhados depois, por cima) receberem o clique.
+                ImGui::SetNextItemAllowOverlap();
                 ImGui::InvisibleButton( "linha", ImVec2( largura, alt_linha ) );
                 const bool clicou = ImGui::IsItemClicked( ImGuiMouseButton_Left );
                 const ImVec2 delta = ImGui::GetIO().MouseDelta;

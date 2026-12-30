@@ -598,6 +598,10 @@ class game
          */
         void unload_npcs();
     public:
+        // Doug Edition: recarregar a partir das telas novas (o reload() é privado).
+        void recarregar_doug( item_location &loc ) {
+            reload( loc );
+        }
         /** Unloads, then loads the NPCs */
         void reload_npcs();
         void remove_npc( character_id const &id );

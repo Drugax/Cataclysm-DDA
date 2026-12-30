@@ -22,6 +22,9 @@
 #include "output.h"
 #include "recipe.h"
 #include "skill.h"
+#include "iuse.h"
+#include "iuse_actor.h"
+#include "magic.h"
 #include "string_formatter.h"
 #include "ui_estilo.h"
 #include "ui_manager.h"
@@ -108,6 +111,42 @@ livro montar( avatar &u, const item_location &loc, const std::string &onde )
         l.g = grupo::nao_da;
         l.motivo = remove_color_tags( motivos.front() );
     }
+    if( l.magia ) {
+        // Pergaminhos e livros de feitiço: o que importa é o feitiço, não "abrir o livro".
+        // Ensina enquanto houver feitiço que você não sabe ou que ainda não está no nível máximo.
+        const use_function *uso = it.type->get_use( "learn_spell" );
+        const learn_spell_actor *ator = uso != nullptr ? dynamic_cast<const learn_spell_actor *>
+                                        ( uso->get_actor_ptr() ) : nullptr;
+        bool falta = false;
+        std::vector<std::string> partes;
+        if( ator != nullptr ) {
+            for( const std::string &s : ator->spells ) {
+                const spell_id sp( s );
+                if( !sp.is_valid() ) {
+                    continue;
+                }
+                const std::string nome = sp->name.translated();
+                if( !u.magic->knows_spell( sp ) ) {
+                    falta = true;
+                    partes.push_back( string_format( _d( "%s (novo)" ), nome ) );
+                } else {
+                    const spell &f = u.magic->get_spell( sp );
+                    if( !f.is_max_level( u ) ) {
+                        falta = true;
+                    }
+                    partes.push_back( string_format( _d( "%s (nível %d de %d)" ), nome, f.get_level(),
+                                                     f.get_max_level( u ) ) );
+                }
+            }
+        }
+        l.conhecido = true;
+        l.habilidade = partes.empty() ? std::string( _d( "ensina uma magia" ) ) :
+                       _d( "feitiço: " ) + enumerate_as_string( partes );
+        if( l.g != grupo::nao_da ) {
+            l.g = falta || partes.empty() ? grupo::ensina : grupo::sabe_tudo;
+        }
+        return l;
+    }
     if( !it.is_book() ) {
         if( l.g != grupo::nao_da ) {
             l.g = grupo::ensina;
@@ -168,14 +207,17 @@ std::vector<livro> juntar( avatar &u )
             continue;
         }
         const std::string onde = _d( "chão · " ) + direcao( ( p - eu ).xy() );
-        for( item &it : here.i_at( p ) ) {
-            item_location loc( map_cursor( p ), &it );
-            if( e_livro( it ) ) {
-                r.push_back( montar( u, loc, onde ) );
-            }
-            for( item *dentro : it.all_items_top( pocket_type::CONTAINER ) ) {
-                if( dentro != nullptr && e_livro( *dentro ) ) {
-                    r.push_back( montar( u, item_location( loc, dentro ), onde ) );
+        // Cofre trancado e outros móveis lacrados: não dá para mexer no que está dentro.
+        if( here.accessible_items( p ) ) {
+            for( item &it : here.i_at( p ) ) {
+                item_location loc( map_cursor( p ), &it );
+                if( e_livro( it ) ) {
+                    r.push_back( montar( u, loc, onde ) );
+                }
+                for( item *dentro : it.all_items_top( pocket_type::CONTAINER ) ) {
+                    if( dentro != nullptr && e_livro( *dentro ) ) {
+                        r.push_back( montar( u, item_location( loc, dentro ), onde ) );
+                    }
                 }
             }
         }

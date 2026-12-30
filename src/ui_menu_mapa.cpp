@@ -378,7 +378,7 @@ static std::vector<opcao> montar_opcoes( const tripoint_bub_ms &alvo, std::strin
             opcoes.push_back( { escolha::continuar_fabricacao, rotulo_continuar( *em_progresso ) } );
         }
         opcoes.push_back( { escolha::inventario, _d( "Abrir o inventário" ) } );
-        if( !here.i_at( alvo ).empty() ) {
+        if( !here.i_at( alvo ).empty() && here.accessible_items( alvo ) ) {
             opcoes.push_back( { escolha::pegar, _d( "Pegar itens do chão" ) } );
         }
         opcoes.push_back( { escolha::examinar, _d( "Examinar este lugar" ) } );
@@ -446,7 +446,7 @@ static std::vector<opcao> montar_opcoes( const tripoint_bub_ms &alvo, std::strin
             if( const item *em_progresso = fabricacao_em( alvo ) ) {
                 opcoes.push_back( { escolha::continuar_fabricacao, rotulo_continuar( *em_progresso ) } );
             }
-            if( !here.i_at( alvo ).empty() ) {
+            if( !here.i_at( alvo ).empty() && here.accessible_items( alvo ) ) {
                 opcoes.push_back( { escolha::pegar, string_format( _d( "Pegar itens (%d)" ),
                                     static_cast<int>( here.i_at( alvo ).size() ) ) } );
             }

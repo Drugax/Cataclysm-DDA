@@ -1551,3 +1551,58 @@ Setas ou 8/2: escolher  ·  4/6: trocar de lista  ·  Enter, Espaço ou 5: ativa
 Mods ativos deste mundo;Active mods of this world
 Na ordem em que são carregados.;In the order in which they are loaded.
 Setas ou 8/2: escolher  ·  Enter ou Esc: fechar;Arrows or 8/2: choose  ·  Enter or Esc: close
+Passar o que tem dentro para:;Move what's inside to:
+Passar o que tem dentro para…;Move what's inside to…
+  (no chão);  (on the ground)
+  ·  %s %s livres;  ·  %s %s free
+Nada daqui cabe em outro lugar;Nothing from here fits anywhere else
+Passar para: %s;Move to: %s
+"Não cabe tudo: cabem %d de %d itens (%s %s livres). Já vem marcado o que cabe; troque o que quiser e confirme com Enter.";"Not everything fits: %d of %d items fit (%s %s free). What fits comes already marked; change what you like and confirm with Enter."
+Passar;Move
+Nada para passar.;Nothing to move.
+Não cabe lá nem sozinho.;Doesn't fit there even on its own.
+Escolha a munição. O que gasta menos tempo vem primeiro.;Choose the ammo. The quickest comes first.
+Munição que serve;Ammo that fits
+Nada serve para recarregar isso.;Nothing can reload that.
+  ·  dano %d;  ·  damage %d
+Onde está;Where it is
+Vai para;Goes into
+Quantidade;Amount
+Balas dentro;Rounds inside
+%d movimentos;%d moves
+Perfuração;Pierce
+Tomar ;Take 
+Beber ;Drink 
+Comer ;Eat 
+Ler ;Read 
+Recarregar ;Reload 
+Empunhar ;Wield 
+Usar ;Use 
+Vestir ;Wear 
+Ação principal;Main action
+%s (novo);%s (new)
+%s (nível %d de %d);%s (level %d of %d)
+feitiço: ;spell: 
+à vontade;plenty
+Lavar;Wash
+"Você tem água: %s  ·  sabão ou detergente: %s.  Marque o que lavar (Espaço ou 5, ""a"" marca tudo) e confirme com Enter.";"You have water: %s  ·  soap or detergent: %s.  Mark what to wash (Space or 5, ""a"" marks everything) and confirm with Enter."
+Nada sujo para lavar.;Nothing dirty to wash.
+água %d  ·  sabão %d  ·  %s;water %d  ·  soap %d  ·  %s
+Status do corpo;Body status
+Corpo inteiro;Whole body
+Voltar ao corpo inteiro;Back to the whole body
+8/2: escolher a parte  ·  6 ou Enter: ver em detalhe (partes com ›)  ·  4: voltar  ·  9/3: rolar os detalhes  ·  Esc: fechar;8/2: choose the part  ·  6 or Enter: see in detail (parts with ›)  ·  4: back  ·  9/3: scroll the details  ·  Esc: close
+Ver em detalhe  ›;See in detail  ›
+Cor: saúde da parte (verde = boa, vermelho = ferida);Color: health of the part (green = good, red = hurt)
+Você não tem esta parte.;You don't have this part.
+Faz parte de: %s;Part of: %s
+Umidade;Wetness
+Temperatura;Temperature
+Roupa e proteção;Clothing and protection
+Cobertura (média);Coverage (average)
+Sobrecarga;Encumbrance
+Proteção;Protection
+pior;worst
+média;median
+melhor;best
+Feitos por você;Made by you

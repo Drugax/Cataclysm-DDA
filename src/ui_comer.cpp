@@ -134,14 +134,17 @@ std::vector<opcao> juntar( avatar &u )
             continue;
         }
         const std::string onde = _d( "chão · " ) + direcao( ( p - eu ).xy() );
-        for( item &it : here.i_at( p ) ) {
-            item_location loc( map_cursor( p ), &it );
-            if( consumivel( it ) ) {
-                r.push_back( montar( u, loc, onde ) );
-            }
-            for( item *dentro : it.all_items_top( pocket_type::CONTAINER ) ) {
-                if( dentro != nullptr && consumivel( *dentro ) ) {
-                    r.push_back( montar( u, item_location( loc, dentro ), onde ) );
+        // Cofre trancado e outros móveis lacrados: não dá para mexer no que está dentro.
+        if( here.accessible_items( p ) ) {
+            for( item &it : here.i_at( p ) ) {
+                item_location loc( map_cursor( p ), &it );
+                if( consumivel( it ) ) {
+                    r.push_back( montar( u, loc, onde ) );
+                }
+                for( item *dentro : it.all_items_top( pocket_type::CONTAINER ) ) {
+                    if( dentro != nullptr && consumivel( *dentro ) ) {
+                        r.push_back( montar( u, item_location( loc, dentro ), onde ) );
+                    }
                 }
             }
         }

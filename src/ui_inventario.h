@@ -24,6 +24,9 @@ namespace inventario_ui
 void lembrar_pego( const item_location &loc );
 // Anota itens que acabaram de ser colocados no chão (largados ou fabricados no chão).
 void lembrar_no_chao( const std::vector<item_location> &locs );
+// Anota um item que você fabricou e que ficou fora do inventário (bancada, chão…):
+// ele aparece em "Feitos por você", no topo de "Ao redor".
+void lembrar_feito( const item_location &loc );
 } // namespace inventario_ui
 
 #endif // CATA_SRC_UI_INVENTARIO_H

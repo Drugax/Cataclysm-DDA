@@ -279,10 +279,13 @@ class roupas_janela : public cataimgui::window
                 if( !here.inbounds( p ) || !u.sees( here, p ) ) {
                     continue;
                 }
-                for( item &it : here.i_at( p ) ) {
-                    if( it.is_armor() ) {
-                        para_vestir.push_back( montar( u, item_location( map_cursor( p ), &it ), false,
-                                                       _d( "chão · " ) + direcao( ( p - eu ).xy() ) ) );
+                // Cofre trancado e outros móveis lacrados: não dá para mexer no que está dentro.
+                if( here.accessible_items( p ) ) {
+                    for( item &it : here.i_at( p ) ) {
+                        if( it.is_armor() ) {
+                            para_vestir.push_back( montar( u, item_location( map_cursor( p ), &it ), false,
+                                                           _d( "chão · " ) + direcao( ( p - eu ).xy() ) ) );
+                        }
                     }
                 }
             }

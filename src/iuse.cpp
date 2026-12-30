@@ -8690,7 +8690,33 @@ std::optional<int> iuse::wash_items( Character *p, bool soft_items, bool hard_it
         popup( std::string( _( "You have nothing to clean." ) ), PF_GET_KEY );
         return std::nullopt;
     }
-    const drop_locations to_clean = inv_s.execute();
+    drop_locations to_clean;
+    if( p->is_avatar() ) {
+        // Nova interface: a tela de escolha da Doug Edition no lugar da lista ASCII.
+        const auto quanto = []( int v ) {
+            return v == INT_MAX ? std::string( _d( "à vontade" ) ) : std::to_string( v );
+        };
+        escolha_ui::config c;
+        c.titulo = _d( "Lavar" );
+        c.dica = string_format( _d( "Você tem água: %s  ·  sabão ou detergente: %s.  Marque o que lavar (Espaço ou 5, \"a\" marca tudo) e confirme com Enter." ),
+                                quanto( available_water ), quanto( available_cleanser ) );
+        c.tema = &ui_estilo::azul;
+        c.verbo = _d( "Lavar" );
+        c.perto = true;
+        c.vazio = _d( "Nada sujo para lavar." );
+        c.mostrar = [soft_items, hard_items]( const item_location & location ) {
+            return location->has_flag( flag_FILTHY ) && !location->has_flag( flag_NO_CLEAN ) &&
+                   ( ( soft_items && location->is_soft() ) || ( hard_items && !location->is_soft() ) );
+        };
+        c.resumo = []( const item_location & l ) {
+            const washing_requirements r = washing_requirements_for_volume( l->volume( false, true, 1 ) );
+            return string_format( _d( "água %d  ·  sabão %d  ·  %s" ), r.water, r.cleanser,
+                                  to_string_clipped( time_duration::from_moves( r.time ) ) );
+        };
+        to_clean = escolha_ui::escolher_varios( c );
+    } else {
+        to_clean = inv_s.execute();
+    }
     if( to_clean.empty() ) {
         return std::nullopt;
     }

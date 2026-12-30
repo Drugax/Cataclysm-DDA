@@ -38,6 +38,7 @@
 #include "units_utility.h"
 #include "uistate.h"
 #include "ui_atalhos.h"
+#include "ui_escolha.h"
 #include "ui_estilo.h"
 #include "ui_dialogos.h"
 #include "input.h"
@@ -64,6 +65,13 @@ std::vector<pego> &colocados_recentes()
     return p;
 }
 
+// Itens que você fabricou e que ficaram no chão ou num móvel (bancada, mesa…).
+std::vector<pego> &feitos_recentes()
+{
+    static std::vector<pego> p;
+    return p;
+}
+
 // Cor do modo inventário: turquesa (a fabricação usa laranja). Ver ui_estilo.
 const ui_estilo::tema &tema_inv = ui_estilo::turquesa;
 const ImVec4 &cor_texto_suave = ui_estilo::cor_suave;
@@ -73,13 +81,14 @@ const char *const payload_item = "CDDA_NOVO_INV_ITEM";
 enum class tipo_acao {
     menu_do_item,   // abre o menu clássico de ações do item (comer, vestir, ler...)
     guardar,        // coloca o item dentro de uma bolsa
+    passar_conteudo,// passa tudo o que está dentro de `alvo` para `destino`
     pegar,          // pega um item do chão ou de um móvel
     largar,         // larga um item carregado no chão
     receitas,       // abre a fabricação mostrando as receitas que usam o item
     inventario_classico,
     inventario_avancado,
     // Ações diretas do botão direito (sem passar pelo menu clássico):
-    comer, usar, ler, vestir, tirar, empunhar
+    comer, usar, ler, vestir, tirar, empunhar, recarregar
 };
 
 struct pedido_acao {
@@ -308,6 +317,8 @@ class inventario_janela : public cataimgui::window
         int menu_quadro = -1;
         item_location guardar_alvo;
         int guardar_quadro = -1;
+        item_location passar_alvo;
+        int passar_quadro = -1;
 
 
         // ---------- partes da tela ----------
@@ -344,6 +355,27 @@ class inventario_janela : public cataimgui::window
             if( guardar_quadro >= 0 && quadro > guardar_quadro ) {
                 ImGui::OpenPopup( "guardar_em" );
                 guardar_quadro = -1;
+            }
+            if( passar_quadro >= 0 && quadro > passar_quadro ) {
+                ImGui::OpenPopup( "passar_para" );
+                passar_quadro = -1;
+            }
+            if( ImGui::BeginPopup( "passar_para" ) ) {
+                trazer_para_frente();
+                menu_aberto = true;
+                menu_n = 0;
+                if( passar_alvo ) {
+                    ImGui::TextUnformatted( _d( "Passar o que tem dentro para:" ) );
+                    ImGui::Separator();
+                    lista_passar_para( passar_alvo );
+                }
+                menu_total = menu_n;
+                menu_ativar = false;
+                if( fechar_menu ) {
+                    ImGui::CloseCurrentPopup();
+                    fechar_menu = false;
+                }
+                ImGui::EndPopup();
             }
             if( ImGui::BeginPopup( "guardar_em" ) ) {
                 trazer_para_frente();
@@ -670,11 +702,14 @@ class inventario_janela : public cataimgui::window
                             if( !here.inbounds( p ) ) {
                                 continue;
                             }
-                            for( item &i : here.i_at( p ) ) {
-                                if( &i == it->ptr && i.typeId().str() == it->tipo ) {
-                                    achados.emplace_back( map_cursor( p ), &i );
-                                    achou = true;
-                                    break;
+                            // Cofre trancado e outros móveis lacrados: não dá para mexer no que está dentro.
+                            if( here.accessible_items( p ) ) {
+                                for( item &i : here.i_at( p ) ) {
+                                    if( &i == it->ptr && i.typeId().str() == it->tipo ) {
+                                        achados.emplace_back( map_cursor( p ), &i );
+                                        achou = true;
+                                        break;
+                                    }
                                 }
                             }
                         }
@@ -692,10 +727,39 @@ class inventario_janela : public cataimgui::window
                     ui_estilo::terminar_cartao();
                 }
             }
+            {
+                // Sempre à mão: o que você fabricou e ficou aqui perto (na bancada, no chão…).
+                std::vector<item_location> feitos;
+                for( auto it = feitos_recentes().rbegin(); it != feitos_recentes().rend(); ++it ) {
+                    bool achou = false;
+                    for( int dy = -1; dy <= 1 && !achou; ++dy ) {
+                        for( int dx = -1; dx <= 1 && !achou; ++dx ) {
+                            const tripoint_bub_ms p = centro + tripoint_rel_ms( dx, dy, 0 );
+                            if( !here.inbounds( p ) || !here.accessible_items( p ) ) {
+                                continue;
+                            }
+                            for( item &i : here.i_at( p ) ) {
+                                if( &i == it->ptr && i.typeId().str() == it->tipo ) {
+                                    feitos.emplace_back( map_cursor( p ), &i );
+                                    achou = true;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+                if( !feitos.empty() ) {
+                    algo = true;
+                    ui_estilo::comecar_cartao( "feitos", false, tema_inv );
+                    ui_estilo::suave( _d( "Feitos por você" ) );
+                    grade( feitos, false, 1 );
+                    ui_estilo::terminar_cartao();
+                }
+            }
             for( int dy = -1; dy <= 1; ++dy ) {
                 for( int dx = -1; dx <= 1; ++dx ) {
                     const tripoint_bub_ms p = centro + tripoint_rel_ms( dx, dy, 0 );
-                    if( !here.inbounds( p ) || here.i_at( p ).empty() ) {
+                    if( !here.inbounds( p ) || here.i_at( p ).empty() || !here.accessible_items( p ) ) {
                         continue;
                     }
                     algo = true;
@@ -823,6 +887,17 @@ class inventario_janela : public cataimgui::window
             }
             if( carregado && ui_estilo::botao_secundario( _d( "Largar no chão" ) ) ) {
                 pedido = pedido_acao{ tipo_acao::largar, selecionado, item_location() };
+            }
+            // A ação principal do item, direto (tomar a aspirina, ler o livro, vestir a roupa…).
+            tipo_acao principal;
+            std::string rotulo_principal;
+            if( acao_principal( selecionado, principal, rotulo_principal ) ) {
+                ImGui::Spacing();
+                ImGui::Spacing();
+                ui_estilo::suave( _d( "Ação principal" ) );
+                if( ui_estilo::botao_principal( rotulo_principal.c_str(), ui_estilo::laranja ) ) {
+                    pedido = pedido_acao{ principal, selecionado, item_location() };
+                }
             }
         }
 
@@ -1183,6 +1258,66 @@ class inventario_janela : public cataimgui::window
             }
         }
 
+        // A ação para a qual o item serve (tomar remédio, ler livro, vestir roupa…).
+        // Devolve false se o item não tem uma ação principal clara.
+        bool acao_principal( const item_location &loc, tipo_acao &tipo, std::string &rotulo ) const {
+            const item &it = *loc;
+            const item *dentro = nullptr;
+            if( !it.is_comestible() && it.is_container() ) {
+                const std::list<const item *> conteudo = it.all_items_top();
+                if( conteudo.size() == 1 && conteudo.front()->is_comestible() ) {
+                    dentro = conteudo.front();
+                }
+            }
+            const item &comestivel = dentro != nullptr ? *dentro : it;
+            const item_location mao = u.get_wielded_item();
+            const bool na_mao = mao && mao.get_item() == loc.get_item();
+            const std::string nome = remove_color_tags( comestivel.tname( 1, false ) );
+            if( comestivel.is_comestible() ) {
+                tipo = tipo_acao::comer;
+                rotulo = ( comestivel.is_medication() ? _d( "Tomar " ) :
+                           comestivel.made_of( phase_id::LIQUID ) ? _d( "Beber " ) : _d( "Comer " ) ) + nome;
+                return true;
+            }
+            if( it.is_book() ) {
+                tipo = tipo_acao::ler;
+                rotulo = _d( "Ler " ) + nome;
+                return true;
+            }
+            if( it.is_magazine() || ( it.is_gun() && na_mao ) ) {
+                tipo = tipo_acao::recarregar;
+                rotulo = _d( "Recarregar " ) + nome;
+                return true;
+            }
+            if( it.is_gun() ) {
+                tipo = tipo_acao::empunhar;
+                rotulo = _d( "Empunhar " ) + nome;
+                return true;
+            }
+            if( it.type->has_use() ) {
+                tipo = tipo_acao::usar;
+                rotulo = _d( "Usar " ) + nome;
+                if( it.type->use_methods.size() == 1 ) {
+                    const std::string acao = remove_color_tags( it.type->use_methods.begin()->second.get_name() );
+                    if( !acao.empty() ) {
+                        rotulo = acao + ": " + nome;
+                    }
+                }
+                return true;
+            }
+            if( it.is_armor() && !u.is_worn( it ) ) {
+                tipo = tipo_acao::vestir;
+                rotulo = _d( "Vestir " ) + nome;
+                return true;
+            }
+            if( !it.type->weapon_category.empty() && !na_mao && !u.is_worn( it ) ) {
+                tipo = tipo_acao::empunhar;
+                rotulo = _d( "Empunhar " ) + nome;
+                return true;
+            }
+            return false;
+        }
+
         void menu_de_contexto( const item_location &loc, bool carregado ) {
             ImGui::TextUnformatted( nome_limpo( *loc ).c_str() );
             ImGui::Separator();
@@ -1232,6 +1367,12 @@ class inventario_janela : public cataimgui::window
                 guardar_quadro = ImGui::GetFrameCount();
                 menu_sel = 0;
             }
+            if( it.is_container() && !it.all_items_top( pocket_type::CONTAINER ).empty() &&
+                opcao( _d( "Passar o que tem dentro para…" ) ) ) {
+                passar_alvo = loc;
+                passar_quadro = ImGui::GetFrameCount();
+                menu_sel = 0;
+            }
             if( carregado && opcao( _d( "Largar no chão" ) ) ) {
                 pedido = pedido_acao{ tipo_acao::largar, loc, item_location() };
             }
@@ -1268,6 +1409,57 @@ class inventario_janela : public cataimgui::window
                     ImGui::TextUnformatted( linha.c_str() );
                     ImGui::PopStyleColor();
                 }
+            }
+        }
+
+        // Para onde dá para passar o conteúdo de `origem`: bolsas que você carrega e
+        // recipientes no chão em volta onde cabe pelo menos um dos itens.
+        void lista_passar_para( const item_location &origem ) {
+            std::vector<item_location> candidatos = bolsas_carregadas();
+            map &here = get_map();
+            for( const tripoint_bub_ms &p : here.points_in_radius( u.pos_bub(), 1 ) ) {
+                if( !here.inbounds( p ) || !here.accessible_items( p ) || !u.sees( here, p ) ) {
+                    continue;
+                }
+                for( item &it : here.i_at( p ) ) {
+                    if( it.is_container() ) {
+                        candidatos.emplace_back( map_cursor( p ), &it );
+                    }
+                }
+            }
+            const std::list<const item *> conteudo = origem->all_items_top( pocket_type::CONTAINER );
+            bool algum = false;
+            for( item_location &destino : candidatos ) {
+                if( destino.get_item() == origem.get_item() || origem->has_item( *destino ) ) {
+                    continue;
+                }
+                bool cabe_algo = false;
+                for( const item *c : conteudo ) {
+                    if( c != destino.get_item() && destino->can_contain( *c ).success() ) {
+                        cabe_algo = true;
+                        break;
+                    }
+                }
+                if( !cabe_algo ) {
+                    continue;
+                }
+                algum = true;
+                std::string nome = remove_color_tags( destino->display_name() );
+                if( destino.where() == item_location::type::map ) {
+                    nome += _d( "  (no chão)" );
+                }
+                nome += string_format( _d( "  ·  %s %s livres" ),
+                                       format_volume( destino->get_remaining_capacity() ), volume_units_abbr() );
+                ImGui::PushID( destino.get_item() );
+                if( opcao( nome.c_str() ) ) {
+                    pedido = pedido_acao{ tipo_acao::passar_conteudo, origem, destino };
+                }
+                ImGui::PopID();
+            }
+            if( !algum ) {
+                ImGui::BeginDisabled();
+                ImGui::MenuItem( _d( "Nada daqui cabe em outro lugar" ) );
+                ImGui::EndDisabled();
             }
         }
 
@@ -1384,6 +1576,18 @@ bool executar( avatar &u, const pedido_acao &p )
                 return false;
             }
             return true;
+        case tipo_acao::recarregar: {
+            if( !p.alvo ) {
+                return true;
+            }
+            item_location loc = p.alvo;
+            g->recarregar_doug( loc );
+            if( u.activity ) {
+                reabrir_depois();
+                return false;
+            }
+            return true;
+        }
         case tipo_acao::comer:
         case tipo_acao::usar:
         case tipo_acao::ler:
@@ -1434,6 +1638,63 @@ bool executar( avatar &u, const pedido_acao &p )
                 }
             } else {
                 itens.emplace_back( p.alvo, p.alvo->count() );
+            }
+            u.assign_activity( insert_item_activity_actor( p.destino, itens ) );
+            reabrir_depois();
+            return false;
+        }
+        case tipo_acao::passar_conteudo: {
+            if( !p.alvo || !p.destino ) {
+                return true;
+            }
+            std::vector<item_location> conteudo;
+            item_location origem = p.alvo;
+            for( item *c : origem->all_items_top( pocket_type::CONTAINER ) ) {
+                if( c != p.destino.get_item() ) {
+                    conteudo.emplace_back( origem, c );
+                }
+            }
+            // Simula numa cópia do destino o que cabe, um item depois do outro.
+            item copia = *p.destino;
+            std::set<const item *> cabem;
+            for( const item_location &l : conteudo ) {
+                if( copia.can_contain( *l ).success() &&
+                    copia.put_in( *l, pocket_type::CONTAINER ).success() ) {
+                    cabem.insert( l.get_item() );
+                }
+            }
+            drop_locations itens;
+            if( cabem.size() == conteudo.size() ) {
+                for( const item_location &l : conteudo ) {
+                    itens.emplace_back( l, l->count() );
+                }
+            } else {
+                // Não cabe tudo: o jogador escolhe (já vem marcado o que cabe).
+                escolha_ui::config c;
+                c.titulo = string_format( _d( "Passar para: %s" ), remove_color_tags( p.destino->tname( 1, false ) ) );
+                c.dica = string_format( _d( "Não cabe tudo: cabem %d de %d itens (%s %s livres). Já vem marcado o que cabe; troque o que quiser e confirme com Enter." ),
+                                        static_cast<int>( cabem.size() ), static_cast<int>( conteudo.size() ),
+                                        format_volume( p.destino->get_remaining_capacity() ), volume_units_abbr() );
+                c.tema = &ui_estilo::violeta;
+                c.verbo = _d( "Passar" );
+                c.so_estes = conteudo;
+                c.so_estes_lugar = _d( "Dentro de: " ) + remove_color_tags( p.alvo->tname( 1, false ) );
+                c.vazio = _d( "Nada para passar." );
+                const item_location destino = p.destino;
+                c.negar = [destino]( const item_location & l ) {
+                    return destino->can_contain( *l ).success() ? std::string() :
+                           std::string( _d( "Não cabe lá nem sozinho." ) );
+                };
+                c.resumo = []( const item_location & l ) {
+                    return string_format( "%s %s", format_volume( l->volume() ), volume_units_abbr() );
+                };
+                c.marcado_no_inicio = [cabem]( const item_location & l ) {
+                    return cabem.count( l.get_item() ) > 0;
+                };
+                itens = escolha_ui::escolher_varios( c );
+                if( itens.empty() ) {
+                    return true;
+                }
             }
             u.assign_activity( insert_item_activity_actor( p.destino, itens ) );
             reabrir_depois();
@@ -1587,6 +1848,22 @@ void inventario_ui::abrir()
         if( pedido ) {
             reabrir = executar( u, *pedido );
         }
+    }
+}
+
+void inventario_ui::lembrar_feito( const item_location &loc )
+{
+    if( !loc ) {
+        return;
+    }
+    std::vector<pego> &lista = feitos_recentes();
+    const item *ptr = loc.get_item();
+    lista.erase( std::remove_if( lista.begin(), lista.end(), [ptr]( const pego & p ) {
+        return p.ptr == ptr;
+    } ), lista.end() );
+    lista.push_back( { ptr, loc->typeId().str() } );
+    while( lista.size() > 30 ) {
+        lista.erase( lista.begin() );
     }
 }
 

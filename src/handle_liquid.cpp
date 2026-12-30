@@ -1,4 +1,5 @@
 #include "handle_liquid.h"
+#include "ui_escolha.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -303,6 +304,16 @@ static bool get_liquid_target( item &liquid, const item *const source, const int
     } else {
         //~ %s: liquid name
         menu.text = string_format( pgettext( "liquid", "What to do with the %s?" ), liquid_name );
+    }
+    // Encher vários de uma vez: se ainda há recipientes marcados para este líquido, segue
+    // direto para o próximo, sem perguntar de novo o que fazer.
+    {
+        item_location proximo = escolha_ui::proximo_da_fila( liquid, source );
+        if( proximo && proximo.get_item() != source && ( proximo->empty() || !proximo->has_item( liquid ) ) ) {
+            target.item_loc = proximo;
+            target.dest_opt = LD_ITEM;
+            return true;
+        }
     }
     std::vector<std::function<void()>> actions;
     if( player_character.can_consume_as_is( liquid ) && !source_mon && ( source_veh || source_pos ) ) {

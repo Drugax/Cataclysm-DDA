@@ -1,4 +1,5 @@
 #include "crafting.h"
+#include "ui_inventario.h"
 #include "ui_escolha.h"
 #include "ui_dialogos.h"
 #include "ui_fabricacao.h"
@@ -1531,7 +1532,11 @@ static void spawn_items( Character &guy, std::vector<item> &results,
         } else if( !loc ) {
             set_item_inventory( guy, newit );
         } else {
-            set_item_map_or_vehicle( guy, loc.value_or( guy.pos_bub() ), newit );
+            const item_location colocado = set_item_map_or_vehicle( guy, loc.value_or( guy.pos_bub() ), newit );
+            if( guy.is_avatar() && colocado ) {
+                // Nova interface: o que foi feito na bancada aparece em "Feitos por você".
+                inventario_ui::lembrar_feito( colocado );
+            }
         }
     }
 }

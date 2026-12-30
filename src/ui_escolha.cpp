@@ -117,6 +117,10 @@ std::vector<entrada> juntar( const escolha_ui::config &c )
 {
     std::vector<entrada> r;
     avatar &u = get_avatar();
+    if( !c.so_estes.empty() ) {
+        agrupar( c, c.so_estes, c.so_estes_lugar, r );
+        return r;
+    }
     if( !c.so_perto ) {
         std::vector<std::pair<std::string, std::vector<item_location>>> lugares;
         const auto lugar = [&lugares]( const std::string & nome ) -> std::vector<item_location> & {
@@ -188,8 +192,11 @@ std::vector<entrada> juntar( const escolha_ui::config &c )
                 }
             }
             std::vector<item_location> itens;
-            for( item &it : here.i_at( p ) ) {
-                itens.emplace_back( map_cursor( p ), &it );
+            // Cofre trancado e outros móveis lacrados: não dá para mexer no que está dentro.
+            if( here.accessible_items( p ) ) {
+                for( item &it : here.i_at( p ) ) {
+                    itens.emplace_back( map_cursor( p ), &it );
+                }
             }
             const std::string onde = here.has_furn( p ) ? here.furnname( p ) : std::string( _d( "Chão" ) );
             agrupar( c, itens, onde + " · " + dir, r );
@@ -573,6 +580,14 @@ item_location escolha_ui::escolher( const config &c )
 drop_locations escolha_ui::escolher_varios( const config &c )
 {
     std::vector<entrada> itens = juntar( c );
+    if( c.marcado_no_inicio ) {
+        for( entrada &g : itens ) {
+            if( g.negado.empty() && !g.locais.empty() && c.marcado_no_inicio( g.locais.front() ) ) {
+                g.marcado = true;
+                g.quantidade = g.maximo;
+            }
+        }
+    }
     const std::vector<size_t> r = executar( c, itens, true );
     drop_locations saida;
     for( const size_t i : r ) {
@@ -870,6 +885,17 @@ item_location tirar_da_fila( const item &liquido, const item *evitar )
     return item_location();
 }
 } // namespace
+
+item_location escolha_ui::proximo_da_fila( const item &liquido, const item *evitar )
+{
+    fila_de_encher &f = fila_encher();
+    // A fila vale para o mesmo líquido e enquanto você está enchendo (até 1 hora de jogo
+    // desde o último recipiente), para não reaproveitar uma fila velha de outra vez.
+    if( f.resto.empty() || f.liquido != liquido.typeId() || calendar::turn - f.turno > 1_hours ) {
+        return item_location();
+    }
+    return tirar_da_fila( liquido, evitar );
+}
 
 item_location escolha_ui::proximo_para_encher( const item *cheio, const item &liquido )
 {

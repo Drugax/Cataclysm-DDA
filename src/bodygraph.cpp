@@ -1,4 +1,5 @@
 #include "bodygraph.h"
+#include "ui_corpo.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -644,8 +645,8 @@ void bodygraph_display::display()
 
 void display_bodygraph( const Character &u, const bodygraph_id &id )
 {
-    bodygraph_display bgd( &u, id );
-    bgd.display();
+    // Nova interface: tela da Doug Edition (ui_corpo.cpp).
+    corpo_ui::abrir( u, id );
 }
 
 std::vector<std::string> get_bodygraph_lines( const Character &u,

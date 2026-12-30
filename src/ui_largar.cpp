@@ -470,6 +470,8 @@ class largar_janela : public cataimgui::window
                     }
                 }
                 // Área clicável da linha (menos os botões de quantidade, que vêm depois).
+                // Deixa os botões − e + (desenhados depois, por cima) receberem o clique.
+                ImGui::SetNextItemAllowOverlap();
                 ImGui::InvisibleButton( "linha", ImVec2( largura, alt_linha ) );
                 const bool clicou = ImGui::IsItemClicked( ImGuiMouseButton_Left );
                 const ImVec2 delta = ImGui::GetIO().MouseDelta;

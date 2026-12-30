@@ -133,8 +133,11 @@ std::vector<carregavel> juntar( avatar &u )
         if( !here.inbounds( p ) || !u.sees( here, p ) ) {
             continue;
         }
-        for( item &it : here.i_at( p ) ) {
-            talvez_incluir( u, item_location( map_cursor( p ), &it ), _d( "chão · " ) + direcao( ( p - eu ).xy() ), r );
+        // Cofre trancado e outros móveis lacrados: não dá para mexer no que está dentro.
+        if( here.accessible_items( p ) ) {
+            for( item &it : here.i_at( p ) ) {
+                talvez_incluir( u, item_location( map_cursor( p ), &it ), _d( "chão · " ) + direcao( ( p - eu ).xy() ), r );
+            }
         }
     }
     // A arma da mão primeiro; depois o nome.

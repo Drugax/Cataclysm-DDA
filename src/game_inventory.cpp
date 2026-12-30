@@ -66,6 +66,9 @@
 #include "translations.h"
 #include "type_id.h"
 #include "ui_manager.h"
+#include "traducao_doug.h"
+#include "ui_escolha.h"
+#include "ui_estilo.h"
 #include "units.h"
 #include "units_utility.h"
 #include "value_ptr.h"
@@ -3146,9 +3149,125 @@ class select_ammo_inventory_preset : public inventory_selector_preset
         bool empty;
 };
 
+// Nova interface: escolher a munição na tela de escolha da Doug Edition (no lugar da
+// lista ASCII). As regras do que aparece são as mesmas da tela antiga (o preset).
+static item::reload_option escolher_municao_doug( Character &you, const item_location &loc, bool prompt,
+        bool empty )
+{
+    const select_ammo_inventory_preset preset( you, loc, empty );
+    // Os mesmos lugares que a tela de escolha olha: o que você carrega e o chão em volta.
+    std::vector<item_location> opcoes;
+    for( item_location &l : you.all_items_loc() ) {
+        if( l && preset.is_shown( l ) ) {
+            opcoes.push_back( l );
+        }
+    }
+    map &here = get_map();
+    for( const tripoint_bub_ms &p : here.points_in_radius( you.pos_bub(), 1 ) ) {
+        if( !here.inbounds( p ) || !here.accessible_items( p ) ) {
+            continue;
+        }
+        for( item &it : here.i_at( p ) ) {
+            item_location l( map_cursor( p ), &it );
+            if( preset.is_shown( l ) ) {
+                opcoes.push_back( l );
+            }
+        }
+    }
+    if( opcoes.empty() ) {
+        popup( _( "You have nothing to reload." ), PF_GET_KEY );
+        return item::reload_option();
+    }
+    // Como a tela antiga: o que gasta menos tempo primeiro, depois o mais cheio; vazios por último.
+    std::stable_sort( opcoes.begin(), opcoes.end(), [&you]( const item_location & a, const item_location & b ) {
+        const bool va = a->ammo_remaining() == 0;
+        const bool vb = b->ammo_remaining() == 0;
+        if( va != vb ) {
+            return vb;
+        }
+        const int ca = a.obtain_cost( you );
+        const int cb = b.obtain_cost( you );
+        if( ca != cb ) {
+            return ca < cb;
+        }
+        return a->ammo_remaining() > b->ammo_remaining();
+    } );
+    // Para qual parte vai (a arma ou o carregador que está nela).
+    const auto destino_de = [loc]( const item_location & muni ) {
+        for( const item_location &opt : get_possible_reload_targets( loc ) ) {
+            if( opt.can_reload_with( muni, true ) ) {
+                return opt;
+            }
+        }
+        return item_location();
+    };
+    const auto dados_municao = []( const item_location & l ) -> const itype * {
+        return l->is_ammo_container() ? l->first_ammo().ammo_data() : l->ammo_data();
+    };
+    item_location escolhida;
+    if( !prompt && opcoes.size() == 1 ) {
+        escolhida = opcoes.front();
+    } else {
+        escolha_ui::config c;
+        c.titulo = string_format( loc->is_watertight_container() ? _( "Refill %s" ) :
+                                  loc->has_flag( flag_RELOAD_AND_SHOOT ) ? _( "Select ammo for %s" ) : _( "Reload %s" ),
+                                  remove_color_tags( loc->display_name() ) );
+        c.dica = _d( "Escolha a munição. O que gasta menos tempo vem primeiro." );
+        c.tema = &ui_estilo::laranja;
+        c.verbo = _d( "Recarregar" );
+        c.so_estes = opcoes;
+        c.so_estes_lugar = _d( "Munição que serve" );
+        c.vazio = _d( "Nada serve para recarregar isso." );
+        c.resumo = [&you, destino_de, dados_municao]( const item_location & l ) {
+            const item_location d = destino_de( l );
+            std::string r;
+            if( l->is_ammo() ) {
+                r = std::to_string( l->count() ) + "  ·  ";
+            }
+            r += string_format( _d( "%d mov" ), item::reload_option( &you, d, l ).moves() );
+            if( const itype *m = dados_municao( l ) ) {
+                r += string_format( _d( "  ·  dano %d" ), static_cast<int>( m->ammo->damage.total_damage() ) );
+            }
+            return r;
+        };
+        c.detalhes = [&you, loc, destino_de, dados_municao]( const item_location & l ) {
+            std::vector<std::pair<std::string, std::string>> d;
+            d.emplace_back( _d( "Onde está" ), remove_color_tags( l.describe( &you ) ) );
+            const item_location alvo = destino_de( l );
+            if( alvo && alvo != loc ) {
+                d.emplace_back( _d( "Vai para" ), remove_color_tags( alvo->tname( 1, false ) ) );
+            }
+            if( l->is_ammo() ) {
+                d.emplace_back( _d( "Quantidade" ), std::to_string( l->count() ) );
+            } else if( l->is_magazine() ) {
+                d.emplace_back( _d( "Balas dentro" ), std::to_string( l->ammo_remaining() ) );
+            }
+            d.emplace_back( _d( "Tempo" ), string_format( _d( "%d movimentos" ),
+                            item::reload_option( &you, alvo, l ).moves() ) );
+            if( const itype *m = dados_municao( l ) ) {
+                const damage_instance &dano = m->ammo->damage;
+                d.emplace_back( _d( "Dano" ), std::to_string( static_cast<int>( dano.total_damage() ) ) );
+                d.emplace_back( _d( "Perfuração" ), std::to_string( static_cast<int>( dano.empty() ? 0.0f :
+                                ( *dano.begin() ).res_pen ) ) );
+            }
+            return d;
+        };
+        escolhida = escolha_ui::escolher( c );
+    }
+    if( !escolhida ) {
+        return item::reload_option();
+    }
+    item::reload_option opt( &you, destino_de( escolhida ), escolhida );
+    opt.qty( escolhida->is_ammo() ? escolhida->count() : 1 );
+    return opt;
+}
+
 item::reload_option game_menus::inv::select_ammo( Character &you, const item_location &loc,
         bool prompt, bool empty )
 {
+    if( you.is_avatar() ) {
+        return escolher_municao_doug( you, loc, prompt, empty );
+    }
     const select_ammo_inventory_preset preset( you, loc, empty );
     ammo_inventory_selector inv_s( you, loc, preset );
 

@@ -47,6 +47,11 @@ struct config {
     bool perto = false;                  // também o chão e veículos em volta
     bool so_perto = false;               // só o chão e veículos em volta (sem o que você carrega)
     std::string vazio = "Nada para escolher.";
+    // Se não estiver vazio, a lista mostra só estes itens (no grupo `so_estes_lugar`).
+    std::vector<item_location> so_estes;
+    std::string so_estes_lugar;
+    // No modo de vários: itens que já vêm marcados quando a tela abre.
+    std::function<bool( const item_location & )> marcado_no_inicio;
 };
 
 // Prontos para cada tela do jogo:
@@ -65,6 +70,9 @@ drop_locations o_que_guardar( const item_location &recipiente );
 item_location recipiente_para_liquido( const item &liquido, const item *evitar );
 // Encher vários: `cheio` acabou de encher; devolve o próximo recipiente marcado em
 // que ainda cabe `liquido` (ou nada, e a fila acaba).
+// Ainda há recipientes marcados no "Encher" para este líquido? Devolve o próximo em que
+// cabe (e tira da fila), ou nada. Usado para não perguntar "O que fazer com…" a cada um.
+item_location proximo_da_fila( const item &liquido, const item *evitar );
 item_location proximo_para_encher( const item *cheio, const item &liquido );
 
 // Desmontar (tecla "("): o que dá para desmontar, com o que rende e o tempo.
